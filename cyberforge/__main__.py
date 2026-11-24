@@ -1,4 +1,5 @@
 import json
+from .providers import osv_lookup, assistant
 from .workspace import load, save
 import sqlite3
 from .intelligence import correlate, plan
@@ -60,6 +61,13 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Invalid origin")
             if self.path == "/api/workspace":
                 return self.reply(save(p["assets"]))
+            if self.path == "/api/osv":
+                if p.get("consent") is not True:
+                    raise ValueError("Explicit consent required to send package names and versions to OSV")
+                result=osv_lookup(p["assets"])
+                return self.reply(result | {"plan":plan(p["assets"],result["findings"])})
+            if self.path == "/api/assistant":
+                return self.reply(assistant(p["question"],p.get("context",{})))
             if self.path == "/api/intelligence":
                 findings=correlate(p["assets"],p["advisories"])
                 return self.reply({"findings":findings,"plan":plan(p["assets"],findings)})

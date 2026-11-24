@@ -23,14 +23,19 @@ Use Load example to populate synthetic inventory and advisories. Matching is off
 Add a JSON file to scenarios/ with id, title, role, briefing, assets, initial_failures, objectives and evidence. Restart to discover it. No executable plugins are loaded.
 
 ## Optional Kubernetes demonstration
-Requires Docker, kind and kubectl. Explicitly creates a dedicated disposable kind cluster; no pre-existing cluster is targeted. Only a benign synthetic health worker is deployed, not the selected training scenario. This is not a secure sandbox for malware. Default kind networking does not guarantee egress isolation.
+Requires Docker, kind and kubectl. Explicitly creates a dedicated disposable kind cluster; no pre-existing cluster is targeted. One benign synthetic health worker deployment per asset in the selected scenario is generated; initial failed assets start at zero replicas. Dependencies and actual application protocols are not emulated. This is not a secure sandbox for malware. Default kind networking does not guarantee egress isolation.
 ```sh
-python -m cyberforge.runtime start --confirm-dedicated-cluster
+python -m cyberforge.runtime start --scenario silent-grid --confirm-dedicated-cluster
 python -m cyberforge.runtime stop --confirm-dedicated-cluster
 ```
 Stop explicitly to reclaim resources. Do not run on a host with sensitive workloads. No automatic expiry or live UI integration.
 
 ## Remaining work
-Real advisory feeds and version range matching, authorized asset discovery, scanner/EDR integrations, actual patch orchestration, calibrated behavior models, scenario-specific Kubernetes packages and lifecycle management, professional mission scoring, AI providers, multi-user authentication and authorization, OT safety models, hardened production deployment. The current app does not connect to production or execute malware.
+Vendor firmware/OS advisory coverage, authorized asset discovery, scanner/EDR integrations, actual patch orchestration, calibrated behavior models, scenario-specific Kubernetes packages and lifecycle management, professional mission scoring, Additional AI providers, multi-user authentication and authorization, OT safety models, hardened production deployment. The current app does not connect to production or execute malware.
 
 CI runs unit tests, Python compilation and JavaScript syntax checks. Kubernetes and browser end-to-end testing are not included.
+
+## Optional integrations
+- OSV lookup: explicit consent sends package URLs and versions to the public OSV API. No host names or owners are transmitted. OSV resolves package version applicability; fixed versions and severity are not yet derived. Firmware/OS advisories still require imported vendor data.
+- Local AI: start Ollama separately, install a model and set CYBERFORGE_OLLAMA_MODEL before starting CyberForge. The web UI sends the question only; the backend supports bounded user-supplied context. No automatic tool calls. AI results require verification.
+- Runtime status: python -m cyberforge.runtime status --confirm-dedicated-cluster. The cluster name is generated per session and recorded locally. Stop explicitly.
