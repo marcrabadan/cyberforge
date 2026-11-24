@@ -1,0 +1,61 @@
+import json
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from .core import import_csv, normalize, simulate, assess
+
+ROOT = Path(__file__).resolve().parent.parent
+def load_scenarios():
+    result = {}
+    for path in sorted((ROOT / "scenarios").glob("*.json")):
+        s = json.loads(path.read_text(encoding="utf-8"))
+        s["assets"] = normalize(s["assets"])
+        simulate(s["assets"], s["initial_failures"])
+        if not s["objectives"] or not set(s["objectives"]) <= {a["id"] for a in s["assets"]} or s["id"] in result:
+            raise ValueError("Invalid scenario: " + path.name)
+        result[s["id"]] = s
+    return result
+
+SCENARIOS = load_scenarios()
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, value, status=200, kind="application/json"):
+        data = json.dumps(value).encode() if kind == "application/json" else value
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path == "/api/scenarios":
+            return self.reply(list(SCENARIOS.values()))
+        static = {"/": ("index.html","text/html; charset=utf-8"), "/app.js": ("app.js","text/javascript"), "/style.css": ("style.css","text/css")}
+        if self.path in static:
+            file, kind = static[self.path]
+            return self.reply((ROOT / "web" / file).read_bytes(), kind=kind)
+        self.reply({"error":"Not found"},404)
+
+    def do_POST(self):
+        try:
+            if self.headers.get("Content-Type") != "application/json":
+                raise ValueError("JSON required")
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 1000000:
+                raise ValueError("Invalid request size")
+            p = json.loads(self.rfile.read(size))
+            if self.path == "/api/import":
+                return self.reply(import_csv(p["csv"]))
+            if self.path == "/api/simulate":
+                return self.reply(simulate(p["assets"],p["failures"]))
+            if self.path == "/api/assess":
+                return self.reply(assess(SCENARIOS[p["scenario"]],p["failures"]))
+            self.reply({"error":"Not found"},404)
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            self.reply({"error": str(e)},400)
+
+if __name__ == "__main__":
+    print("CyberForge: http://127.0.0.1:8080")
+    ThreadingHTTPServer(("127.0.0.1",8080),Handler).serve_forever()

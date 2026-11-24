@@ -1,0 +1,5 @@
+id,name,type,depends_on
+router,Edge Router,router,
+switch,Core Switch,switch,router
+server,Application Server,server,switch
+pc,Workstation,endpoint,switch;server
