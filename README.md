@@ -39,3 +39,6 @@ CI runs unit tests, Python compilation and JavaScript syntax checks. Kubernetes 
 - OSV lookup: explicit consent sends package URLs and versions to the public OSV API. No host names or owners are transmitted. OSV resolves package version applicability; fixed versions and severity are not yet derived. Firmware/OS advisories still require imported vendor data.
 - Local AI: start Ollama separately, install a model and set CYBERFORGE_OLLAMA_MODEL before starting CyberForge. The web UI sends the question only; the backend supports bounded user-supplied context. No automatic tool calls. AI results require verification.
 - Runtime status: python -m cyberforge.runtime status --confirm-dedicated-cluster. The cluster name is generated per session and recorded locally. Stop explicitly.
+
+## Professional decision exercises
+Three additional progressive case studies (Black Ledger, Ghost Process, Silent Grid) use server-owned session state, choice-specific feedback and deterministic scoring. Add declarative JSON files under missions/. Sessions expire after one hour and are in-memory. These are branching-choice feedback exercises with fixed stage order, not live incident simulations or professional certification.

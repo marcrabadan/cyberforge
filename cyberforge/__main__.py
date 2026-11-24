@@ -1,4 +1,5 @@
 import json
+from .missions import Missions, validate
 from .providers import osv_lookup, assistant
 from .workspace import load, save
 import sqlite3
@@ -21,6 +22,8 @@ def load_scenarios():
     return result
 
 SCENARIOS = load_scenarios()
+MISSION_CATALOG={s['id']:validate(s) for p in sorted((ROOT/'missions').glob('*.json')) for s in [json.loads(p.read_text(encoding='utf-8'))]}
+MISSIONS=Missions(MISSION_CATALOG)
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self, value, status=200, kind="application/json"):
@@ -39,6 +42,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"error":"Invalid host"},403)
         if self.path == "/api/workspace":
             return self.reply(load())
+        if self.path == "/api/missions":
+            return self.reply([{k:s[k] for k in ("id","title","role")} for s in MISSION_CATALOG.values()])
         if self.path == "/api/scenarios":
             return self.reply(list(SCENARIOS.values()))
         static = {"/": ("index.html","text/html; charset=utf-8"), "/app.js": ("app.js","text/javascript"), "/style.css": ("style.css","text/css")}
@@ -59,6 +64,10 @@ class Handler(BaseHTTPRequestHandler):
             p = json.loads(self.rfile.read(size))
             if self.headers.get("Origin") not in (None,"http://127.0.0.1:8080"):
                 raise ValueError("Invalid origin")
+            if self.path == "/api/mission/start":
+                return self.reply(MISSIONS.start(p["scenario"]))
+            if self.path == "/api/mission/decide":
+                return self.reply(MISSIONS.decide(p["session"],p["step"],p["choice"]))
             if self.path == "/api/workspace":
                 return self.reply(save(p["assets"]))
             if self.path == "/api/osv":
