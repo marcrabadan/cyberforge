@@ -51,3 +51,15 @@ CYBERFORGE_ENABLE_K8S=1 python -m cyberforge
 ```
 Open http://127.0.0.1:8080 → Training Labs → Live Kubernetes runtime.
 Select a scenario, click Launch in Kubernetes, confirm, and monitor desired/ready replicas. Destroy lab removes the dedicated cluster. A provisioned status means the manifest was applied, not that every pod is ready. Only one managed cluster is allowed. The CLI and UI must not be used concurrently. The server must remain running during provisioning; after interruption, inspect and stop the retained cluster using the CLI if needed. UI access remains local-only, single-user and opt-in. No arbitrary kubeconfig, commands, or user-supplied workload manifests are accepted. This is not malware containment or a full emulation of the selected technologies.
+
+## Run / down scripts and Helm charts
+
+Install Python 3.11+, Docker, kind, kubectl and Helm 3.
+
+- `./run.sh`: starts the host console with UI-managed Kubernetes labs. Each selected lab is now installed using the lab Helm chart.
+- `./down.sh`: destroys the managed lab. Stop the foreground server with Ctrl-C first.
+- `./run.sh --helm`: builds the app image, creates a dedicated local platform cluster, installs the app chart, and forwards port 8080 on loopback.
+- `./down.sh --helm`: removes the platform release but retains its cluster and inventory PVC.
+- `./down.sh --helm --purge`: deletes the dedicated platform cluster and all its data.
+
+The app chart runs without Kubernetes credentials or Docker socket. Consequently UI lab provisioning is disabled in the Helm-hosted app; use the default host-console mode for UI-managed labs. Default kind networking may not enforce NetworkPolicy. Only synthetic benign lab workloads are supported. Charts and scripts require local validation.

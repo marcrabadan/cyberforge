@@ -38,7 +38,7 @@ class Live:
         phase=self.phase
         if phase not in ("provisioning","stopping","failed"):
             phase="provisioned" if state else "idle"
-        return {"enabled":self.enabled(),"dependencies":{x:bool(shutil.which(x)) for x in ("docker","kind","kubectl")},"phase":phase,"scenario":(state or {}).get("scenario",self.scenario),"cluster":(state or {}).get("cluster"),"error":self.error,"managed":bool(state)}
+        return {"enabled":self.enabled(),"dependencies":{x:bool(shutil.which(x)) for x in ("docker","kind","kubectl","helm")},"phase":phase,"scenario":(state or {}).get("scenario",self.scenario),"cluster":(state or {}).get("cluster"),"error":self.error,"managed":bool(state)}
 
     def submit(self, action, scenario=None):
         if not self.enabled():
@@ -53,7 +53,7 @@ class Live:
                 if current["managed"]:
                     raise ValueError("Stop the existing lab before launching another")
                 if not all(current["dependencies"].values()):
-                    raise ValueError("Install Docker, kind and kubectl first")
+                    raise ValueError("Install Docker, kind, kubectl and Helm first")
                 self.scenario=scenario
                 self.phase="provisioning"
             elif action=="stop":

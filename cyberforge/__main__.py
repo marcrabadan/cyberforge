@@ -1,4 +1,5 @@
 import json
+import os
 from .live import Live
 from .missions import Missions, validate
 from .providers import osv_lookup, assistant
@@ -40,6 +41,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        if self.path == '/healthz':
+            return self.reply({'status':'ok'})
         if self.headers.get("Host") != "127.0.0.1:8080":
             return self.reply({"error":"Invalid host"},403)
         if self.path == "/api/live/status":
@@ -115,4 +118,4 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print("CyberForge: http://127.0.0.1:8080")
-    ThreadingHTTPServer(("127.0.0.1",8080),Handler).serve_forever()
+    ThreadingHTTPServer((os.environ.get("CYBERFORGE_BIND","127.0.0.1"),8080),Handler).serve_forever()

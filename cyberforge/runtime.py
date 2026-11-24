@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import subprocess
 import uuid
+import tempfile
+import re
 from .core import normalize
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -38,7 +40,7 @@ def main():
     if args.action!="start":
         data=json.loads(state.read_text())
         name=data["cluster"]
-        if not name.startswith("cf-lab-") or len(name)!=19:
+        if not re.fullmatch(r"cf-lab-[0-9a-f]{12}",name):
             raise ValueError("Invalid managed cluster identity")
         if args.action=="stop":
             run(["kind","delete","cluster","--name",name])
@@ -58,7 +60,14 @@ def main():
     try:
         run(["kind","create","cluster","--name",name,"--kubeconfig",str(config),"--wait","120s"])
         config.chmod(0o600)
-        run(["kubectl","--kubeconfig",str(config),"--context","kind-"+name,"apply","-f","-"],input=json.dumps(spec).encode())
+        base=["kubectl","--kubeconfig",str(config),"--context","kind-"+name]
+        run(base+["create","namespace","cyberforge-demo"])
+        run(base+["label","namespace","cyberforge-demo","pod-security.kubernetes.io/enforce=restricted"])
+        values={"assets":[{"id":a["id"],"failed":a["id"] in scenario["initial_failures"]} for a in normalize(scenario["assets"])]}
+        with tempfile.NamedTemporaryFile(mode="w",suffix=".json") as f:
+            json.dump(values,f)
+            f.flush()
+            run(["helm","--kubeconfig",str(config),"--kube-context","kind-"+name,"upgrade","--install","cyberforge-lab",str(ROOT/"charts"/"lab"),"--namespace","cyberforge-demo","-f",f.name,"--wait","--timeout","3m"])
     except (OSError,subprocess.SubprocessError):
         # Preserve state if cleanup fails so the user can retry stop.
         run(["kind","delete","cluster","--name",name])
