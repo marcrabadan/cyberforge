@@ -21,7 +21,13 @@ def normalize(assets):
             raise ValueError("Invalid name or type")
         if not isinstance(deps, list) or not all(isinstance(x, str) for x in deps):
             raise ValueError("Invalid dependencies")
-        result[ident] = {"id": ident, "name": name, "type": kind, "depends_on": sorted(set(deps))}
+        extra = {}
+        for key in ("product", "version", "owner", "criticality", "purl"):
+            value = a.get(key, "")
+            if not isinstance(value, str) or len(value) > 500:
+                raise ValueError("Invalid asset metadata")
+            extra[key] = value
+        result[ident] = {"id": ident, "name": name, "type": kind, "depends_on": sorted(set(deps)), **extra}
     for a in result.values():
         if a["id"] in a["depends_on"] or not set(a["depends_on"]) <= result.keys():
             raise ValueError("Unknown or self dependency: " + a["id"])
@@ -36,7 +42,7 @@ def import_csv(raw):
         if None in row or any(row.get(k) is None for k in ("id","name","type")):
             raise ValueError("Malformed CSV row")
         rows.append({k: row[k].strip() for k in ("id","name","type")} |
-                    {"depends_on": [x.strip() for x in (row.get("depends_on") or "").split(";") if x.strip()]})
+                    {"depends_on": [x.strip() for x in (row.get("depends_on") or "").split(";") if x.strip()]} | {k: (row.get(k) or "").strip() for k in ("product","version","owner","criticality","purl")})
     return normalize(rows)
 
 def simulate(assets, failures):

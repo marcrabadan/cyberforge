@@ -1,4 +1,6 @@
 import json
+from .intelligence import correlate, plan
+from .evidence import email_triage, behavior_triage
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .core import import_csv, normalize, simulate, assess
@@ -46,6 +48,15 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 1000000:
                 raise ValueError("Invalid request size")
             p = json.loads(self.rfile.read(size))
+            if self.headers.get("Origin") not in (None,"http://127.0.0.1:8080"):
+                raise ValueError("Invalid origin")
+            if self.path == "/api/intelligence":
+                findings=correlate(p["assets"],p["advisories"])
+                return self.reply({"findings":findings,"plan":plan(p["assets"],findings)})
+            if self.path == "/api/email":
+                return self.reply(email_triage(p["email"]))
+            if self.path == "/api/behavior":
+                return self.reply(behavior_triage(p["events"]))
             if self.path == "/api/import":
                 return self.reply(import_csv(p["csv"]))
             if self.path == "/api/simulate":

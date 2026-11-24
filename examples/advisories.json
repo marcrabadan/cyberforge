@@ -1,0 +1,10 @@
+[
+  {
+    "id": "DEMO-001",
+    "product": "Example Router OS",
+    "affected_version": "1.0",
+    "fixed_version": "1.1",
+    "severity": "high",
+    "source": "Synthetic demonstration only"
+  }
+]

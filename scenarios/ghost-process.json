@@ -1,0 +1,42 @@
+{
+  "id": "ghost-process",
+  "title": "Operation Ghost Process",
+  "role": "Defensive Security Engineer",
+  "briefing": "An endpoint has been isolated following suspicious behavior. Review synthetic evidence and restore the virtual endpoint after investigation. Recovery-only scoring.",
+  "assets": [
+    {
+      "id": "endpoint",
+      "name": "endpoint",
+      "type": "virtual-service",
+      "depends_on": []
+    },
+    {
+      "id": "business",
+      "name": "business",
+      "type": "virtual-service",
+      "depends_on": [
+        "endpoint"
+      ]
+    },
+    {
+      "id": "support",
+      "name": "support",
+      "type": "virtual-service",
+      "depends_on": [
+        "business"
+      ]
+    }
+  ],
+  "initial_failures": [
+    "endpoint"
+  ],
+  "objectives": [
+    "endpoint",
+    "business",
+    "support"
+  ],
+  "evidence": [
+    "Synthetic event: unexpected process",
+    "Synthetic event: file integrity alert"
+  ]
+}

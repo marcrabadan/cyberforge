@@ -1,5 +1,5 @@
-id,name,type,depends_on
-router,Edge Router,router,
-switch,Core Switch,switch,router
-server,Application Server,server,switch
-pc,Workstation,endpoint,switch;server
+id,name,type,depends_on,product,version,owner,criticality
+router,Edge Router,router,,Example Router OS,1.0,Network,critical
+switch,Core Switch,switch,router,,,,high
+server,Application Server,server,switch,,,,high
+pc,Workstation,endpoint,switch;server,,,,medium

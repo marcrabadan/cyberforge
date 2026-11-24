@@ -1,0 +1,42 @@
+{
+  "id": "silent-grid",
+  "title": "Operation Silent Grid",
+  "role": "OT Security Architect",
+  "briefing": "Synthetic telemetry is unavailable. Maintain monitoring and recover the virtual service; no physical process is controlled.",
+  "assets": [
+    {
+      "id": "telemetry",
+      "name": "telemetry",
+      "type": "virtual-service",
+      "depends_on": []
+    },
+    {
+      "id": "monitor",
+      "name": "monitor",
+      "type": "virtual-service",
+      "depends_on": [
+        "telemetry"
+      ]
+    },
+    {
+      "id": "operations",
+      "name": "operations",
+      "type": "virtual-service",
+      "depends_on": [
+        "monitor"
+      ]
+    }
+  ],
+  "initial_failures": [
+    "telemetry"
+  ],
+  "objectives": [
+    "telemetry",
+    "monitor",
+    "operations"
+  ],
+  "evidence": [
+    "Synthetic telemetry feed unavailable",
+    "Operators report missing readings"
+  ]
+}

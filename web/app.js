@@ -29,3 +29,7 @@ $("start").onclick=handle(async()=>{active=scenarios.find(s=>s.id===$("scenarios
 $("reset").onclick=handle(async()=>{failures=[];await render()});
 $("assess").onclick=handle(async()=>{const r=await api("/api/assess",{scenario:active.id,failures});$("result").textContent="Recovery score: "+r.score+"/100 · "+r.checks.map(c=>c.asset+": "+(c.passed?"pass":"fail")).join(", ")});
 handle(async()=>{scenarios=await api("/api/scenarios");for(const s of scenarios){const o=document.createElement("option");o.value=s.id;o.textContent=s.title;$("scenarios").append(o)}})();
+
+$("correlate").onclick=handle(async()=>{$("findings").textContent=JSON.stringify(await api("/api/intelligence",{assets,advisories:JSON.parse($("advisories").value)}),null,2)});
+$("email").onclick=handle(async()=>{$("triage").textContent=JSON.stringify(await api("/api/email",{email:$("evidence").value}),null,2)});
+$("behavior").onclick=handle(async()=>{$("triage").textContent=JSON.stringify(await api("/api/behavior",{events:JSON.parse($("evidence").value)}),null,2)});

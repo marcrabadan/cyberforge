@@ -1,0 +1,42 @@
+{
+  "id": "agent-override",
+  "title": "Operation Agent Override",
+  "role": "AI Security Architect",
+  "briefing": "An AI tool gateway is offline after a policy alert. Investigate supplied evidence and recover the simulated dependency. Recovery-only scoring.",
+  "assets": [
+    {
+      "id": "gateway",
+      "name": "gateway",
+      "type": "virtual-service",
+      "depends_on": []
+    },
+    {
+      "id": "agent",
+      "name": "agent",
+      "type": "virtual-service",
+      "depends_on": [
+        "gateway"
+      ]
+    },
+    {
+      "id": "workflow",
+      "name": "workflow",
+      "type": "virtual-service",
+      "depends_on": [
+        "agent"
+      ]
+    }
+  ],
+  "initial_failures": [
+    "gateway"
+  ],
+  "objectives": [
+    "gateway",
+    "agent",
+    "workflow"
+  ],
+  "evidence": [
+    "Synthetic policy violation alert",
+    "Tool gateway unavailable"
+  ]
+}
