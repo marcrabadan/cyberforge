@@ -23,7 +23,13 @@ class Live:
     def enabled(self):
         return os.environ.get("CYBERFORGE_ENABLE_K8S")=="1"
 
+    def orbstack(self):
+        return os.environ.get("CYBERFORGE_RUNTIME")=="orbstack"
+
     def state(self):
+        if self.orbstack():
+            from .orbstack import read_state
+            return read_state()
         path=Path.home()/".cyberforge"/"runtime.json"
         if not path.exists():
             return None
@@ -38,7 +44,7 @@ class Live:
         phase=self.phase
         if phase not in ("provisioning","stopping","failed"):
             phase="provisioned" if state else "idle"
-        return {"enabled":self.enabled(),"dependencies":{x:bool(shutil.which(x)) for x in ("docker","kind","kubectl","helm")},"phase":phase,"scenario":(state or {}).get("scenario",self.scenario),"cluster":(state or {}).get("cluster"),"error":self.error,"managed":bool(state)}
+        return {"enabled":self.enabled(),"dependencies":{x:bool(shutil.which(x)) for x in (("kubectl","helm") if self.orbstack() else ("docker","kind","kubectl","helm"))},"phase":phase,"runtime":"orbstack" if self.orbstack() else "kind","namespace":(state or {}).get("namespace"),"scenario":(state or {}).get("scenario",self.scenario),"cluster":(state or {}).get("cluster"),"error":self.error,"managed":bool(state)}
 
     def submit(self, action, scenario=None):
         if not self.enabled():
@@ -53,7 +59,7 @@ class Live:
                 if current["managed"]:
                     raise ValueError("Stop the existing lab before launching another")
                 if not all(current["dependencies"].values()):
-                    raise ValueError("Install Docker, kind, kubectl and Helm first")
+                    raise ValueError("Install the selected runtime dependencies first")
                 self.scenario=scenario
                 self.phase="provisioning"
             elif action=="stop":
@@ -90,6 +96,12 @@ class Live:
             state=self.state()
             if not state:
                 return []
+            if self.orbstack():
+                from .orbstack import workloads
+                try:
+                    return workloads()
+                except (OSError,subprocess.SubprocessError) as exc:
+                    raise ValueError("OrbStack workload status unavailable") from exc
             import re
             name=state["cluster"]
             if not re.fullmatch(r"cf-lab-[0-9a-f]{12}",name):

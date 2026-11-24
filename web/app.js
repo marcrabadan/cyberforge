@@ -41,7 +41,7 @@ async function refreshLive(){
   const d=await api("/api/live/status");
   const available=Object.values(d.dependencies).every(Boolean);
   const changing=["provisioning","stopping"].includes(d.phase);
-  $("live-status").textContent=d.enabled?(d.phase.toUpperCase()+(d.scenario?" · "+d.scenario:"")+(d.cluster?" · "+d.cluster:"")+(d.error?" · "+d.error:"")):"Runtime disabled on host";
+  $("live-status").textContent=d.enabled?(d.phase.toUpperCase()+(d.scenario?" · "+d.scenario:"")+(d.cluster?" · "+d.cluster:"")+(d.namespace?" / "+d.namespace:"")+(d.error?" · "+d.error:"")):"Runtime disabled on host";
   $("live-note").textContent=Object.entries(d.dependencies).map(([k,v])=>k+": "+(v?"available":"missing")).join(" · ")+" · Synthetic workloads only";
   $("live-start").disabled=!d.enabled||!available||d.managed||changing||!$("live-select").value;
   $("live-stop").disabled=!d.enabled||!d.managed||changing;
@@ -52,7 +52,7 @@ async function refreshLive(){
  }catch(e){$("live-status").textContent="Runtime status unavailable: "+e.message;$("live-start").disabled=true;$("live-stop").disabled=true}
  finally{liveBusy=false}
 }
-$("live-start").onclick=handle(async()=>{const scenario=$("live-select").value;if(!confirm("Create a dedicated local Kubernetes cluster for "+scenario+"? This consumes local Docker resources."))return;$("live-start").disabled=true;try{await api("/api/live/start",{scenario,confirm:true})}finally{await refreshLive()}});
-$("live-stop").onclick=handle(async()=>{if(!confirm("Destroy the managed lab cluster and all its workloads?"))return;$("live-stop").disabled=true;try{await api("/api/live/stop",{confirm:true})}finally{await refreshLive()}});
+$("live-start").onclick=handle(async()=>{const scenario=$("live-select").value;if(!confirm("Provision the selected local Kubernetes lab "+scenario+"?"))return;$("live-start").disabled=true;try{await api("/api/live/start",{scenario,confirm:true})}finally{await refreshLive()}});
+$("live-stop").onclick=handle(async()=>{if(!confirm("Destroy only the managed lab environment and its workloads?"))return;$("live-stop").disabled=true;try{await api("/api/live/stop",{confirm:true})}finally{await refreshLive()}});
 $("live-select").onchange=refreshLive;
 handle(async()=>{for(const s of await api("/api/scenarios")){const option=el("option",s.title);option.value=s.id;$("live-select").append(option)}await refreshLive();setInterval(refreshLive,5000)})();

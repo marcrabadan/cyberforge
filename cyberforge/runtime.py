@@ -33,6 +33,15 @@ def main():
     args=p.parse_args()
     if not args.confirm_dedicated_cluster:
         p.error("Explicit dedicated cluster confirmation required")
+    if os.environ.get("CYBERFORGE_RUNTIME")=="orbstack":
+        from . import orbstack
+        if args.action=="start":
+            orbstack.start(args.scenario)
+        elif args.action=="stop":
+            orbstack.stop()
+        else:
+            print(json.dumps(orbstack.workloads(),indent=2))
+        return
     folder=Path.home()/".cyberforge"
     folder.mkdir(mode=0o700,exist_ok=True)
     state=folder/"runtime.json"

@@ -15,6 +15,9 @@ if [[ "${1:-}" == "--helm" ]]; then
     echo "Usage: ./down.sh --helm [--purge]"; exit 2
   fi
 elif [[ $# -eq 0 ]]; then
+  if [[ -f "$HOME/.cyberforge/orbstack-runtime.json" ]]; then
+    CYBERFORGE_RUNTIME=orbstack python3 -m cyberforge.runtime stop --confirm-dedicated-cluster
+  fi
   if [[ -f "$HOME/.cyberforge/runtime.json" ]]; then
     python3 -m cyberforge.runtime stop --confirm-dedicated-cluster
   fi

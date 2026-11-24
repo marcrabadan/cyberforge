@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-# Default: host console, with UI-managed dedicated Kubernetes labs.
+# Default: host console; use OrbStack explicitly when its context exists.
+if [[ $# -eq 0 ]] && kubectl config get-contexts -o name 2>/dev/null | grep -Fxq orbstack; then
+  for cmd in python3 kubectl helm; do command -v "$cmd" >/dev/null || { echo "Missing $cmd"; exit 1; }; done
+  kubectl --context orbstack get --raw=/readyz >/dev/null
+  export CYBERFORGE_RUNTIME=orbstack CYBERFORGE_ENABLE_K8S=1
+  echo "Using OrbStack Kubernetes (temporary lab namespaces)"
+  exec python3 -m cyberforge
+fi
 if [[ "${1:-}" != "--helm" ]]; then
   [[ $# -eq 0 ]] || { echo "Usage: ./run.sh [--helm]"; exit 2; }
   for cmd in python3 docker kind kubectl helm; do command -v "$cmd" >/dev/null || { echo "Missing $cmd"; exit 1; }; done

@@ -63,3 +63,15 @@ Install Python 3.11+, Docker, kind, kubectl and Helm 3.
 - `./down.sh --helm --purge`: deletes the dedicated platform cluster and all its data.
 
 The app chart runs without Kubernetes credentials or Docker socket. Consequently UI lab provisioning is disabled in the Helm-hosted app; use the default host-console mode for UI-managed labs. Default kind networking may not enforce NetworkPolicy. Only synthetic benign lab workloads are supported. Charts and scripts require local validation.
+
+## OrbStack on macOS
+Enable Kubernetes in OrbStack settings, install Helm and kubectl, then run:
+```sh
+kubectl --context orbstack get nodes
+./run.sh
+```
+The default host-console script detects the exact orbstack context and uses it rather than creating kind clusters. Alternatively:
+```sh
+CYBERFORGE_RUNTIME=orbstack CYBERFORGE_ENABLE_K8S=1 python -m cyberforge
+```
+Launch a lab from Training Labs. A unique cf-lab-* namespace is created with ownership labels, resource quota and restricted pod security, then the selected scenario's synthetic Helm workloads are installed. Destroy lab deletes only that verified namespace; OrbStack and unrelated workloads remain. All Kubernetes commands explicitly target the orbstack context. Use a dedicated lab-only OrbStack environment; namespace isolation and NetworkPolicy are not sufficient for hostile code. The platform --helm mode still uses the original separate kind cluster, and does not provide UI lab control. Stop the host server before running ./down.sh. OrbStack execution has not yet been integration tested.
