@@ -1,4 +1,6 @@
 import json
+from .workspace import load, save
+import sqlite3
 from .intelligence import correlate, plan
 from .evidence import email_triage, behavior_triage
 from pathlib import Path
@@ -32,6 +34,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        if self.headers.get("Host") != "127.0.0.1:8080":
+            return self.reply({"error":"Invalid host"},403)
+        if self.path == "/api/workspace":
+            return self.reply(load())
         if self.path == "/api/scenarios":
             return self.reply(list(SCENARIOS.values()))
         static = {"/": ("index.html","text/html; charset=utf-8"), "/app.js": ("app.js","text/javascript"), "/style.css": ("style.css","text/css")}
@@ -42,6 +48,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
+            if self.headers.get("Host") != "127.0.0.1:8080":
+                return self.reply({"error":"Invalid host"},403)
             if self.headers.get("Content-Type") != "application/json":
                 raise ValueError("JSON required")
             size = int(self.headers.get("Content-Length", "0"))
@@ -50,6 +58,8 @@ class Handler(BaseHTTPRequestHandler):
             p = json.loads(self.rfile.read(size))
             if self.headers.get("Origin") not in (None,"http://127.0.0.1:8080"):
                 raise ValueError("Invalid origin")
+            if self.path == "/api/workspace":
+                return self.reply(save(p["assets"]))
             if self.path == "/api/intelligence":
                 findings=correlate(p["assets"],p["advisories"])
                 return self.reply({"findings":findings,"plan":plan(p["assets"],findings)})
@@ -64,6 +74,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/assess":
                 return self.reply(assess(SCENARIOS[p["scenario"]],p["failures"]))
             self.reply({"error":"Not found"},404)
+        except sqlite3.Error:
+            self.reply({"error":"Local workspace storage unavailable"},500)
         except (ValueError, KeyError, TypeError, AttributeError) as e:
             self.reply({"error": str(e)},400)
 
