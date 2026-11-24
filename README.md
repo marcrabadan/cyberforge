@@ -28,7 +28,7 @@ Requires Docker, kind and kubectl. Explicitly creates a dedicated disposable kin
 python -m cyberforge.runtime start --scenario silent-grid --confirm-dedicated-cluster
 python -m cyberforge.runtime stop --confirm-dedicated-cluster
 ```
-Stop explicitly to reclaim resources. Do not run on a host with sensitive workloads. No automatic expiry or live UI integration.
+Stop explicitly to reclaim resources. Do not run on a host with sensitive workloads. No automatic expiry. Stop the lab explicitly.
 
 ## Remaining work
 Vendor firmware/OS advisory coverage, authorized asset discovery, scanner/EDR integrations, actual patch orchestration, calibrated behavior models, scenario-specific Kubernetes packages and lifecycle management, professional mission scoring, Additional AI providers, multi-user authentication and authorization, OT safety models, hardened production deployment. The current app does not connect to production or execute malware.
@@ -42,3 +42,12 @@ CI runs unit tests, Python compilation and JavaScript syntax checks. Kubernetes 
 
 ## Professional decision exercises
 Three additional progressive case studies (Black Ledger, Ghost Process, Silent Grid) use server-owned session state, choice-specific feedback and deterministic scoring. Add declarative JSON files under missions/. Sessions expire after one hour and are in-memory. These are branching-choice feedback exercises with fixed stage order, not live incident simulations or professional certification.
+
+## Launch Kubernetes labs from the UI
+
+Install Docker (running), kind and kubectl on the machine running CyberForge.
+```sh
+CYBERFORGE_ENABLE_K8S=1 python -m cyberforge
+```
+Open http://127.0.0.1:8080 → Training Labs → Live Kubernetes runtime.
+Select a scenario, click Launch in Kubernetes, confirm, and monitor desired/ready replicas. Destroy lab removes the dedicated cluster. A provisioned status means the manifest was applied, not that every pod is ready. Only one managed cluster is allowed. The CLI and UI must not be used concurrently. The server must remain running during provisioning; after interruption, inspect and stop the retained cluster using the CLI if needed. UI access remains local-only, single-user and opt-in. No arbitrary kubeconfig, commands, or user-supplied workload manifests are accepted. This is not malware containment or a full emulation of the selected technologies.

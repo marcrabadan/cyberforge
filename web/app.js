@@ -32,3 +32,27 @@ $("ask").onclick=handle(async()=>{const b=$("ask");b.disabled=true;$("answer").t
 let decisionRevision=0;
 function drawDecision(d,rev){if(rev!==decisionRevision)return;const root=$("decision-stage");root.replaceChildren(el("h3",d.title),el("p",d.finished?"Assessment: "+d.score+"/100":"Stage "+(d.step+1)+" of "+d.total));for(const h of d.history){root.append(el("p",h.decision+" — "+h.consequence))}if(d.finished)return;root.append(el("p",d.evidence),el("h3",d.question));const choices=el("div");choices.className="cards";for(const c of d.choices){const b=el("button",c.label);b.onclick=handle(async()=>{for(const x of choices.querySelectorAll("button"))x.disabled=true;try{drawDecision(await api("/api/mission/decide",{session:d.session,step:d.step,choice:c.id}),rev)}catch(e){for(const x of choices.querySelectorAll("button"))x.disabled=false;throw e}});choices.append(b)}root.append(choices)}
 handle(async()=>{for(const s of await api("/api/missions")){const b=el("button",s.title);b.append(el("small",s.role));b.onclick=handle(async()=>{const rev=++decisionRevision;drawDecision(await api("/api/mission/start",{scenario:s.id}),rev)});$("decision-catalog").append(b)}})();
+
+let liveBusy=false;
+async function refreshLive(){
+ if(liveBusy)return;
+ liveBusy=true;
+ try{
+  const d=await api("/api/live/status");
+  const available=Object.values(d.dependencies).every(Boolean);
+  const changing=["provisioning","stopping"].includes(d.phase);
+  $("live-status").textContent=d.enabled?(d.phase.toUpperCase()+(d.scenario?" · "+d.scenario:"")+(d.cluster?" · "+d.cluster:"")+(d.error?" · "+d.error:"")):"Runtime disabled on host";
+  $("live-note").textContent=Object.entries(d.dependencies).map(([k,v])=>k+": "+(v?"available":"missing")).join(" · ")+" · Synthetic workloads only";
+  $("live-start").disabled=!d.enabled||!available||d.managed||changing||!$("live-select").value;
+  $("live-stop").disabled=!d.enabled||!d.managed||changing;
+  $("live-select").disabled=changing||d.managed;
+  if(d.managed&&!changing&&d.enabled){
+   try{const rows=await api("/api/live/workloads");$("live-workloads").replaceChildren(...rows.map(a=>{const tr=el("tr");for(const v of [a.asset,a.name,a.desired,a.ready])tr.append(el("td",String(v)));return tr}))}catch(e){$("live-workloads").replaceChildren();$("live-note").textContent+=" · "+e.message}
+  }else $("live-workloads").replaceChildren();
+ }catch(e){$("live-status").textContent="Runtime status unavailable: "+e.message;$("live-start").disabled=true;$("live-stop").disabled=true}
+ finally{liveBusy=false}
+}
+$("live-start").onclick=handle(async()=>{const scenario=$("live-select").value;if(!confirm("Create a dedicated local Kubernetes cluster for "+scenario+"? This consumes local Docker resources."))return;$("live-start").disabled=true;try{await api("/api/live/start",{scenario,confirm:true})}finally{await refreshLive()}});
+$("live-stop").onclick=handle(async()=>{if(!confirm("Destroy the managed lab cluster and all its workloads?"))return;$("live-stop").disabled=true;try{await api("/api/live/stop",{confirm:true})}finally{await refreshLive()}});
+$("live-select").onchange=refreshLive;
+handle(async()=>{for(const s of await api("/api/scenarios")){const option=el("option",s.title);option.value=s.id;$("live-select").append(option)}await refreshLive();setInterval(refreshLive,5000)})();

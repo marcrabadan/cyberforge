@@ -1,4 +1,5 @@
 import json
+from .live import Live
 from .missions import Missions, validate
 from .providers import osv_lookup, assistant
 from .workspace import load, save
@@ -22,6 +23,7 @@ def load_scenarios():
     return result
 
 SCENARIOS = load_scenarios()
+LIVE = Live(SCENARIOS)
 MISSION_CATALOG={s['id']:validate(s) for p in sorted((ROOT/'missions').glob('*.json')) for s in [json.loads(p.read_text(encoding='utf-8'))]}
 MISSIONS=Missions(MISSION_CATALOG)
 
@@ -40,6 +42,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Host") != "127.0.0.1:8080":
             return self.reply({"error":"Invalid host"},403)
+        if self.path == "/api/live/status":
+            return self.reply(LIVE.status())
+        if self.path == "/api/live/workloads":
+            try:
+                return self.reply(LIVE.workloads())
+            except (ValueError, OSError, KeyError) as e:
+                return self.reply({"error":str(e)},503)
         if self.path == "/api/workspace":
             return self.reply(load())
         if self.path == "/api/missions":
@@ -64,6 +73,14 @@ class Handler(BaseHTTPRequestHandler):
             p = json.loads(self.rfile.read(size))
             if self.headers.get("Origin") not in (None,"http://127.0.0.1:8080"):
                 raise ValueError("Invalid origin")
+            if self.path == "/api/live/start":
+                if p.get("confirm") is not True:
+                    raise ValueError("Explicit cluster creation confirmation required")
+                return self.reply(LIVE.submit("start",p["scenario"]),202)
+            if self.path == "/api/live/stop":
+                if p.get("confirm") is not True:
+                    raise ValueError("Explicit cluster deletion confirmation required")
+                return self.reply(LIVE.submit("stop"),202)
             if self.path == "/api/mission/start":
                 return self.reply(MISSIONS.start(p["scenario"]))
             if self.path == "/api/mission/decide":
