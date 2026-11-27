@@ -42,6 +42,10 @@ def validate():
         raise ValueError("Invalid CYBERFORGE_ENV")
     authoring_provider()
     browser_oidc()
+    metrics=os.getenv("CYBERFORGE_METRICS_TOKEN","")
+    if metrics and (len(metrics)<24 or any(ord(c)<33 or ord(c)>126 for c in metrics)): raise ValueError("Invalid metrics bearer token")
+    endpoint=os.getenv("CYBERFORGE_OTLP_ENDPOINT","")
+    if endpoint and not (https_url(endpoint) and not urlsplit(endpoint).query and urlsplit(endpoint).path.endswith("/v1/traces")): raise ValueError("OTLP endpoint requires trusted HTTPS /v1/traces URL")
     if not production(): return
     from psycopg.conninfo import conninfo_to_dict
     dsn=os.getenv("CYBERFORGE_DATABASE_URL","")

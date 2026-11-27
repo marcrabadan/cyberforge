@@ -48,6 +48,7 @@ jobs:
             sleep 1
           done
           python scripts/smoke.py
+          python scripts/load_check.py --users 20 --requests 3 --p95-ms 2000
       - name: Chromium end-to-end
         env:
           CYBERFORGE_TOKEN: ci-browser-token-not-for-production-123

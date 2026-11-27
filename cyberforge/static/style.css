@@ -8,3 +8,5 @@
 #scenarioDraft{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:12px 0}#scenarioDraft label{display:flex;flex-direction:column;align-items:stretch}#scenarioDraft input,#scenarioDraft textarea{width:100%}
 
 #socEvents label{display:block;padding:7px;border-bottom:1px solid #40536c}#socEvents input{width:auto}#resilienceOutput,#compareOutput,#learningOutput,#instructorOutput{margin-top:12px}#compareAlternates{min-height:80px}
+
+[hidden]{display:none!important}.table-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}.table-toolbar span{color:#b6c8dc;font-size:13px}.table-scroll{overflow:auto;max-width:100%}.table-scroll th{position:sticky;top:0;background:#1b2637}button:disabled{opacity:.55;cursor:not-allowed}textarea:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}.panel{min-width:0}#status{min-height:1.5em}a:focus-visible{outline:2px solid #7dd3fc}@media(max-width:600px){.setup label,.setup input,.setup select{width:100%}.panel{padding:12px}.hero{padding:18px}table{font-size:13px}}

@@ -147,6 +147,17 @@ spec:
                   name: {{ required "authoring.secret required" .Values.authoring.secret }}
                   key: token
             {{- end }}
+            {{- if .Values.observability.metricsSecret }}
+            - name: CYBERFORGE_METRICS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.observability.metricsSecret }}
+                  key: token
+            {{- end }}
+            {{- if .Values.observability.otlpEndpoint }}
+            - name: CYBERFORGE_OTLP_ENDPOINT
+              value: {{ .Values.observability.otlpEndpoint | quote }}
+            {{- end }}
             - name: CYBERFORGE_LAB_MODE
               value: {{ .Values.labMode | quote }}
             - name: CYBERFORGE_LAB_NAMESPACE

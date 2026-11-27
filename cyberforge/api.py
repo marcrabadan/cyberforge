@@ -9,11 +9,11 @@ from pathlib import Path
 from uuid import uuid4
 from dataclasses import replace
 from fastapi import FastAPI, Depends, Header, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk
+from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry
 from .httpguard import HTTPGuard
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -22,8 +22,11 @@ from starlette.concurrency import run_in_threadpool
 async def lifespan(app):
     settings.validate()
     await run_in_threadpool(store.ready)
+    telemetry.configure()
     try: yield
-    finally: await run_in_threadpool(store.close_pools)
+    finally:
+        await run_in_threadpool(telemetry.shutdown)
+        await run_in_threadpool(store.close_pools)
 
 app = FastAPI(title="CyberForge", version="1.0.0-rc.1", lifespan=lifespan,
               docs_url=None if settings.production() else "/docs",
@@ -47,6 +50,13 @@ async def security_headers(request: Request, call_next):
         extra=" "+config["origin"] if config else ""
         response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'"+extra+"; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
     return response
+
+@app.get("/metrics",include_in_schema=False)
+def metrics(authorization:str=Header(default="")):
+    secret=os.getenv("CYBERFORGE_METRICS_TOKEN","")
+    if not secret: raise HTTPException(404,"Metrics disabled")
+    if not hmac.compare_digest(authorization.encode(),("Bearer "+secret).encode()): raise HTTPException(401,"Unauthorized")
+    return Response(telemetry.metrics(),media_type="text/plain; version=0.0.4; charset=utf-8")
 
 @app.get("/auth/config")
 def browser_auth_config():

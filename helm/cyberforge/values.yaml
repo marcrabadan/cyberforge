@@ -40,3 +40,7 @@ browserSSO:
   tokenUrl: ""
   redirectUri: ""
   revocationUrl: ""
+
+observability:
+  metricsSecret: ""
+  otlpEndpoint: ""
