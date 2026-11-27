@@ -95,13 +95,24 @@ def create(id, name, tenant="default", actor=None):
 def list_projects(tenant=None):
     with connection() as db:
         if db.pg:
-            query="SELECT id,data::jsonb->>'name',COALESCE(data::jsonb->>'tenant','default') FROM projects"
+            query="SELECT id,data::jsonb->>'name',COALESCE(data::jsonb->>'tenant','default'),data::jsonb->'project_acl' FROM projects"
             args=()
             if tenant is not None:
                 query+=" WHERE COALESCE(data::jsonb->>'tenant','default')=?"
                 args=(tenant,)
-            return [{"id":i,"name":n,"tenant":t} for i,n,t in db.execute(query+" ORDER BY id",args)]
-        return [{"id":p["id"],"name":p["name"],"tenant":p.get("tenant","default")} for (raw,) in db.execute("SELECT data FROM projects ORDER BY id") for p in [json.loads(raw)] if tenant is None or p.get("tenant","default")==tenant]
+            return [{"id":i,"name":n,"tenant":t,"project_acl":acl} for i,n,t,acl in db.execute(query+" ORDER BY id",args)]
+        return [{"id":p["id"],"name":p["name"],"tenant":p.get("tenant","default"),"project_acl":p.get("project_acl")} for (raw,) in db.execute("SELECT data FROM projects ORDER BY id") for p in [json.loads(raw)] if tenant is None or p.get("tenant","default")==tenant]
+
+def project_access(id):
+    with connection() as db:
+        if db.pg:
+            row=db.execute("SELECT COALESCE(data::jsonb->>'tenant','default'),data::jsonb->'project_acl' FROM projects WHERE id=?",(id,)).fetchone()
+        else:
+            raw=db.execute("SELECT data FROM projects WHERE id=?",(id,)).fetchone()
+            p=json.loads(raw[0]) if raw else None
+            row=(p.get("tenant","default"),p.get("project_acl")) if p else None
+        if row is None: raise KeyError(id)
+        return {"tenant":row[0],"project_acl":row[1]}
 
 def project_tenant(id):
     with connection() as db:

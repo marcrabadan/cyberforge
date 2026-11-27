@@ -7,12 +7,13 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
+from dataclasses import replace
 from fastapi import FastAPI, Depends, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning
+from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk
 from .httpguard import HTTPGuard
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -23,7 +24,7 @@ async def lifespan(app):
     await run_in_threadpool(store.ready)
     yield
 
-app = FastAPI(title="CyberForge", version="0.9.0", lifespan=lifespan,
+app = FastAPI(title="CyberForge", version="0.10.0", lifespan=lifespan,
               docs_url=None if settings.production() else "/docs",
               redoc_url=None if settings.production() else "/redoc",
               openapi_url=None if settings.production() else "/openapi.json")
@@ -55,9 +56,12 @@ async def auth(request: Request, authorization: str = Header(default="")):
         raise HTTPException(403,"Viewer is read-only")
     pid=request.path_params.get("pid")
     if pid:
-        try: tenant=await run_in_threadpool(store.project_tenant,pid)
+        try: project_access=await run_in_threadpool(store.project_access,pid)
         except KeyError: raise HTTPException(404,"Project not found")
-        if not access.permits(principal,{"tenant":tenant}): raise HTTPException(404,"Project not found")
+        role=organization.role(principal,project_access)
+        if role is None: raise HTTPException(404,"Project not found")
+        if role=="viewer" and request.method not in ("GET","HEAD","OPTIONS"): raise HTTPException(403,"Project is read-only")
+        principal=replace(principal,role=role)
     token=access.current.set(principal)
     op=access.operation.set(request.method+" "+request.scope["route"].path)
     try: yield principal
@@ -74,8 +78,9 @@ def get(pid):
 
 def mutate(pid, fn):
     def audited(p):
-        result=fn(p)
         principal=access.current.get()
+        if principal and organization.role(principal,p) not in ("admin","editor"): raise HTTPException(403,"Project write access revoked")
+        result=fn(p)
         op=access.operation.get()
         if principal and op and not op.startswith("GET "):
             events=p.setdefault("audit",[])
@@ -179,6 +184,30 @@ class InvestigationNote(BaseModel):
 class LearningAssignment(BaseModel):
     user: str = Field(min_length=1,max_length=200)
     path: str = Field(max_length=64)
+class IaCImport(BaseModel):
+    format: Literal["kubernetes","helm","compose","terraform","ansible"]
+    text: str=Field(min_length=1,max_length=1000000)
+    commit: bool=False
+    revision: str=Field(default="",max_length=64)
+class RegressionPlan(BaseModel):
+    baseline: str=Field(max_length=64)
+    candidate: str=Field(max_length=64)
+    failures: list[str]=Field(min_length=1,max_length=30)
+    max_drop: int=Field(default=0,ge=0,le=100)
+    min_availability: int=Field(default=0,ge=0,le=100)
+    interval_minutes: int=Field(default=60,ge=15,le=10080)
+class ScheduleState(BaseModel):
+    enabled: bool
+class ControlEvidence(BaseModel):
+    status: Literal["unknown","gap","reviewed"]
+    evidence: str=Field(default="",max_length=2000)
+class SDKPublish(BaseModel):
+    text: str=Field(min_length=1,max_length=100000)
+    reviewed: bool=False
+class ProjectPolicy(BaseModel):
+    restricted: bool=False
+    members: dict[str,Literal["viewer","editor"]]=Field(default_factory=dict,max_length=100)
+    retention_days: int=Field(default=0,ge=0,le=3650)
 class IncidentDecision(BaseModel):
     revision: int = Field(ge=0,le=12)
     action: str = Field(max_length=40)
@@ -242,7 +271,7 @@ api=APIRouter(prefix="/api", dependencies=[Depends(auth)])
 @api.get("/projects")
 def projects():
     p=access.current.get()
-    return [{"id":r["id"],"name":r["name"]} for r in store.list_projects(None if p.global_admin else p.tenant) if access.permits(p,r)]
+    return [{"id":r["id"],"name":r["name"]} for r in store.list_projects(None if p.global_admin else p.tenant) if organization.role(p,r) is not None]
 
 @api.post("/projects", status_code=201)
 def create(p: Project):
@@ -253,7 +282,7 @@ def create(p: Project):
 @api.get("/projects/{pid}")
 def project(pid: str):
     p=get(pid)
-    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents","authored_scenarios","learning_assignments")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
+    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents","authored_scenarios","learning_assignments","project_acl","control_evidence","regression_plans","sdk_labs")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
 
 @api.post("/projects/{pid}/assets/import")
 def import_assets(pid:str, body:Import):
@@ -598,6 +627,13 @@ def incident_start(pid:str,body:IncidentStart):
         actor=access.current.get()
         if body.team and p.get("tenant","default")!=actor.tenant: raise HTTPException(403,"Team exercises require the project tenant")
         authored=None
+        if body.template.startswith("sdk-"):
+            entry=next((x for x in p.get("sdk_labs",[]) if x["id"]==body.template),None)
+            if entry is None: raise HTTPException(404,"SDK lab not found")
+            spec=entry["spec"]
+            if body.snapshot_id or body.target: raise ValueError("SDK lab uses its published snapshot and target")
+            snap=p["snapshots"].get(spec["snapshot_id"]); body.target=spec["target"]
+            authored=authoring.spec(spec["scenario"])
         if body.template.startswith("authored-"):
             entry=next((x for x in p.get("authored_scenarios",[]) if x["id"]==body.template and x["actor"]==actor.user and x["tenant"]==actor.tenant),None)
             if entry is None: raise HTTPException(404,"Scenario not found")
@@ -619,6 +655,7 @@ def incident_decide(pid:str,rid:str,body:IncidentDecision):
         if not collaboration.allowed(r,actor,body.action): raise HTTPException(403,"Action not permitted for exercise role")
         before=len(r["timeline"])
         incidents.decide(r,body.revision,body.action)
+        if r["state"]=="completed": r["completed_at"]=now()
         r["timeline"][before]["actor"]=actor.user
         return incident_view(r)
     return mutate(pid,action)
@@ -709,5 +746,97 @@ def assign_learning(pid:str,body:LearningAssignment):
         actor=instructor(p)
         return learning.assign(p,actor.user,body.user,body.path,now())
     return mutate(pid,action)
+
+@api.post("/projects/{pid}/iac")
+def iac_import(pid:str,body:IaCImport):
+    try: result=iac.parse(body.format,body.text)
+    except (ValueError,TypeError,AttributeError,KeyError): raise HTTPException(422,"Unsupported or invalid IaC input")
+    if body.commit:
+        return mutate(pid,lambda p:{"committed":True,"revision":iac.apply(p,result,body.revision),**result})
+    return {"committed":False,"revision":designer.revision(get(pid)),**result}
+
+@api.get("/projects/{pid}/regression")
+def regression_list(pid:str): return get(pid).get("regression_plans",[])
+
+@api.post("/projects/{pid}/regression")
+def regression_create(pid:str,body:RegressionPlan):
+    def action(p):
+        plans=p.setdefault("regression_plans",[])
+        if len(plans)>=20: raise ValueError("Regression plan limit")
+        plan=body.model_dump()|{"id":uid(),"enabled":True,"history":[]}
+        regression.execute(p,plan,datetime.now(timezone.utc))
+        plans.append(plan);return plan
+    return mutate(pid,action)
+
+def get_plan(p,rid):
+    plan=next((x for x in p.get("regression_plans",[]) if x["id"]==rid),None)
+    if plan is None: raise HTTPException(404,"Plan not found")
+    return plan
+
+@api.post("/projects/{pid}/regression/{rid}/run")
+def regression_run(pid:str,rid:str):
+    return mutate(pid,lambda p:regression.execute(p,get_plan(p,rid),datetime.now(timezone.utc)))
+
+@api.put("/projects/{pid}/regression/{rid}")
+def regression_toggle(pid:str,rid:str,body:ScheduleState):
+    def action(p):
+        plan=get_plan(p,rid);plan["enabled"]=body.enabled;return plan
+    return mutate(pid,action)
+
+@api.get("/control-frameworks")
+def control_frameworks(): return list(controls.THEMES)
+
+@api.get("/projects/{pid}/controls")
+def control_report(pid:str,framework:str="NIST CSF"):
+    try: return controls.report(get(pid),framework)
+    except ValueError as e: raise HTTPException(422,str(e))
+
+@api.put("/projects/{pid}/controls/{key}")
+def control_update(pid:str,key:str,body:ControlEvidence):
+    if key not in controls.CONTROLS: raise HTTPException(404,"Unknown control")
+    if body.status=="reviewed" and not body.evidence.strip(): raise HTTPException(422,"Evidence reference required")
+    def action(p):
+        instructor(p)
+        entry=body.model_dump()|{"actor":access.current.get().user,"at":now()}
+        p.setdefault("control_evidence",{})[key]=entry
+        return entry
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/sdk")
+def sdk_catalog(pid:str): return [{"id":x["id"],"name":x["spec"]["name"],"version":x["spec"]["version"],"title":x["spec"]["scenario"]["title"]} for x in get(pid).get("sdk_labs",[])]
+
+@api.post("/projects/{pid}/sdk")
+def sdk_publish(pid:str,body:SDKPublish):
+    try: spec=lab_sdk.parse(body.text)
+    except ValueError as e: raise HTTPException(422,str(e))
+    def action(p):
+        snap=require_snapshot(p,spec["snapshot_id"])
+        if spec["target"] not in {a["asset_id"] for a in snap["assets"]}: raise ValueError("Unknown snapshot target")
+        if not body.reviewed: return {"preview":spec,"published":False}
+        instructor(p)
+        rows=p.setdefault("sdk_labs",[])
+        if len(rows)>=50 or any(x["spec"]["name"]==spec["name"] and x["spec"]["version"]==spec["version"] for x in rows): raise ValueError("SDK version already exists or limit reached")
+        entry={"id":"sdk-"+uid(),"spec":spec,"actor":access.current.get().user,"at":now()}
+        rows.append(entry);return {"published":True,"id":entry["id"]}
+    return mutate(pid,action) if body.reviewed else action(get(pid))
+
+@api.get("/projects/{pid}/administration")
+def project_administration(pid:str):
+    p=get(pid);instructor(p)
+    return {"restricted":p.get("project_acl") is not None,"members":p.get("project_acl") or {},"retention_days":p.get("retention_days",0)}
+
+@api.put("/projects/{pid}/administration")
+def project_policy(pid:str,body:ProjectPolicy):
+    def action(p):
+        instructor(p)
+        if any(not u.strip() or len(u)>200 or any(ord(c)<32 for c in u) for u in body.members): raise ValueError("Invalid user ID")
+        p["project_acl"]=body.members if body.restricted else None;p["retention_days"]=body.retention_days
+        return {"restricted":body.restricted,"members":body.members if body.restricted else {},"retention_days":body.retention_days}
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/integration-export")
+def integration_export(pid:str):
+    p=get(pid)
+    return {"schema":"cyberforge/report/v1","project":pid,"regression":[{"id":x["id"],"latest":x["history"][-1] if x["history"] else None} for x in p.get("regression_plans",[])],"architecture":designer.validate(p),"limitations":"Pull-based JSON integration; no external delivery or credentials."}
 
 app.include_router(api)
