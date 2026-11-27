@@ -20,3 +20,10 @@ ingress:
   className: ""
   host: ""
   tlsSecret: ""
+
+# Optional, operator-approved private HTTPS Ollama-compatible gateway. Off by default.
+authoring:
+  enabled: false
+  url: ""
+  model: ""
+  secret: ""

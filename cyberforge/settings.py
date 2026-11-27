@@ -9,9 +9,19 @@ def https_url(value):
     p=urlsplit(value)
     return p.scheme=="https" and bool(p.hostname) and not p.username and not p.password and not p.fragment
 
+def authoring_provider():
+    url=os.getenv("CYBERFORGE_AUTHORING_URL","").strip()
+    model=os.getenv("CYBERFORGE_AUTHORING_MODEL","").strip()
+    token=os.getenv("CYBERFORGE_AUTHORING_TOKEN","")
+    if not any((url,model,token)): return None
+    if not (https_url(url) and urlsplit(url).path=="/api/chat" and not urlsplit(url).query and model and len(model)<=200 and token and not any(ord(c)<33 or ord(c)>126 for c in token)):
+        raise ValueError("AI authoring provider requires a trusted HTTPS /api/chat URL, model and token")
+    return url,model,token
+
 def validate():
     if os.getenv("CYBERFORGE_ENV","development") not in ("development","production"):
         raise ValueError("Invalid CYBERFORGE_ENV")
+    authoring_provider()
     if not production(): return
     from psycopg.conninfo import conninfo_to_dict
     dsn=os.getenv("CYBERFORGE_DATABASE_URL","")

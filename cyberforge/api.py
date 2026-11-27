@@ -151,6 +151,7 @@ class IncidentStart(BaseModel):
 class ScenarioGenerate(BaseModel):
     topic: str = Field(min_length=3,max_length=200)
     sector: Literal["enterprise","industrial","financial","critical-infrastructure"]
+    consent: bool = False
 
 class ScenarioPublish(BaseModel):
     draft: authoring.ScenarioText
@@ -525,14 +526,19 @@ def mentor_ask(pid:str,body:MentorQuestion):
 @api.get("/incident-catalog")
 def incident_catalog(): return incidents.catalog()
 
+def scoped_incidents(p):
+    for r in p.get("incidents",[]):
+        r.setdefault("owner_tenant",p.get("tenant","default"))
+        yield r
+
 @api.get("/projects/{pid}/incidents")
 def incident_list(pid:str):
     actor=access.current.get()
-    return [{"id":r["id"],"title":r["title"],"state":r["state"],"team_role":collaboration.role(r,actor)} for r in get(pid).get("incidents",[]) if collaboration.role(r,actor) is not None]
+    return [{"id":r["id"],"title":r["title"],"state":r["state"],"team_role":collaboration.role(r,actor)} for r in scoped_incidents(get(pid)) if collaboration.role(r,actor) is not None]
 
 def own_incident(p,rid):
     actor=access.current.get()
-    r=next((x for x in p.get("incidents",[]) if x["id"]==rid and collaboration.role(x,actor) is not None),None)
+    r=next((x for x in scoped_incidents(p) if x["id"]==rid and collaboration.role(x,actor) is not None),None)
     if r is None: raise HTTPException(404,"Incident not found")
     return r
 
@@ -547,9 +553,9 @@ def authored_scenarios(pid:str):
 @api.post("/projects/{pid}/scenarios/generate")
 def generate_scenario(pid:str,body:ScenarioGenerate):
     get(pid)
-    try: return authoring.generate(body.topic,body.sector)
+    try: return authoring.generate(body.topic,body.sector,consent=body.consent)
     except ValueError as e: raise HTTPException(422,str(e))
-    except (OSError,KeyError,TypeError): raise HTTPException(502,"Local scenario generator unavailable")
+    except (OSError,KeyError,TypeError): raise HTTPException(502,"Scenario generator unavailable")
 
 @api.post("/projects/{pid}/scenarios")
 def publish_scenario(pid:str,body:ScenarioPublish):
@@ -572,6 +578,7 @@ def incident_start(pid:str,body:IncidentStart):
         snap=p["snapshots"].get(body.snapshot_id) if body.snapshot_id else None
         if body.snapshot_id and snap is None: raise ValueError("Unknown snapshot")
         actor=access.current.get()
+        if body.team and p.get("tenant","default")!=actor.tenant: raise HTTPException(403,"Team exercises require the project tenant")
         authored=None
         if body.template.startswith("authored-"):
             entry=next((x for x in p.get("authored_scenarios",[]) if x["id"]==body.template and x["actor"]==actor.user and x["tenant"]==actor.tenant),None)
@@ -611,7 +618,7 @@ def member_change(pid:str,rid:str,body:MemberChange):
 @api.get("/projects/{pid}/competency")
 def competency(pid:str):
     actor=access.current.get()
-    return incidents.competency([r for r in get(pid).get("incidents",[]) if collaboration.owner(r,actor) and not r.get("team_enabled")],actor.user)
+    return incidents.competency([r for r in scoped_incidents(get(pid)) if collaboration.owner(r,actor) and not r.get("team_enabled")],actor.user)
 
 @api.get("/projects/{pid}/design")
 def design_read(pid:str): return designer.view(get(pid))

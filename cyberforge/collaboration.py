@@ -29,7 +29,7 @@ def assign(run,principal,user,member_role):
 def view(run,principal,base):
     r=role(run,principal)
     if r is None: raise PermissionError("Not a participant")
-    base["choices"]=[c for c in base["choices"] if allowed(run,principal,c["id"])]
+    base["choices"]=[c for c in base["choices"] if principal.role!="viewer" and allowed(run,principal,c["id"])]
     base.update(team_enabled=run.get("team_enabled",False),team_role=r,team=run.get("team",{}) if r=="facilitator" else {},team_size=len(run.get("team",{}))+1,
                 assessment_scope="team" if run.get("team_enabled") else "individual")
     return base

@@ -118,6 +118,17 @@ spec:
                   name: {{ .Values.databaseSecret }}
                   key: url
             {{- end }}
+            {{- if .Values.authoring.enabled }}
+            - name: CYBERFORGE_AUTHORING_URL
+              value: {{ required "authoring.url required" .Values.authoring.url | quote }}
+            - name: CYBERFORGE_AUTHORING_MODEL
+              value: {{ required "authoring.model required" .Values.authoring.model | quote }}
+            - name: CYBERFORGE_AUTHORING_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "authoring.secret required" .Values.authoring.secret }}
+                  key: token
+            {{- end }}
             - name: CYBERFORGE_LAB_MODE
               value: {{ .Values.labMode | quote }}
             - name: CYBERFORGE_LAB_NAMESPACE

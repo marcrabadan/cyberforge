@@ -67,3 +67,12 @@ class CollaborationTest(unittest.TestCase):
             self.assertEqual(r.json()["state"],"completed")
             self.assertEqual(c.get(base+"/competency").json()["completed"],0)
             login("b");self.assertEqual(c.get(url).status_code,404)
+
+    def test_production_provider_opt_in(self):
+        env={"CYBERFORGE_ENV":"production","CYBERFORGE_AUTHORING_URL":"https://model.example/api/chat","CYBERFORGE_AUTHORING_MODEL":"approved","CYBERFORGE_AUTHORING_TOKEN":"test-only"}
+        with patch.dict(os.environ,env):
+            with self.assertRaises(ValueError): authoring.generate("Training","financial",ask=lambda q:None)
+            result=authoring.generate("Training","financial",ask=lambda q:{"answer":json.dumps(DRAFT),"model":"approved"},consent=True)
+            self.assertTrue(result["review_required"])
+            with patch.dict(os.environ,{"CYBERFORGE_AUTHORING_URL":"http://model.example/api/chat"}):
+                with self.assertRaises(ValueError): authoring.generate("Training","financial",consent=True)

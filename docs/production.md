@@ -33,3 +33,5 @@ Use managed database point-in-time recovery. Verify restoration on an isolated i
 - On-call alerts, incident runbook, privacy/retention signoff, pilot acceptance.
 
 Do not claim production-ready until these gates pass. This profile does not include interactive OIDC login, normalized relational storage, versioned schema migrations, immutable external audit, live cluster verification or production monitoring infrastructure.
+
+Optional Scenario Studio generation: off by default. Enable only an approved private HTTPS Ollama-compatible gateway with operator-managed model and token Secret, verified TLS, restricted egress, data handling approval and explicit user consent. Manual authoring needs no model. See [sector training](sector-training.md). Real provider connectivity and security must be validated in staging; no model has operational tools.
