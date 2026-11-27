@@ -27,3 +27,5 @@ After acceptance, change version markers to 1.0.0, merge approved changes, rerun
 No reproducible-bit-for-bit build claim: base tags and dependency ranges remain mutable. Lock dependencies and base image digests for a reproducibility guarantee. Do not publish until scan results and acceptance are satisfactory.
 
 SCIM and signed webhook subsets are implemented, not general vendor-certified integrations. Webhook delivery is at-least-once; test the actual receiver and retry policy. Eight labs have authored evidence-led alternative decisions; all other labs need instructional review. The browser test uses a disposable real Keycloak TLS endpoint, not the production customer's provider. Any failing gate blocks promotion.
+
+The release candidate is not the final tag. Required reviewers must be configured by a repository administrator. CI validates a constrained reference environment; independent security testing, target hardware, production IdP, operational procedures and final release acceptance cannot be performed from repository access alone.
