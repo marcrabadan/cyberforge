@@ -10,7 +10,7 @@ dump=$(mktemp)
 trap 'rm -f "$dump"; docker exec "$container" dropdb -U cyberforge cf_backup_restore' EXIT
 docker exec "$container" pg_dump -U cyberforge -Fc cyberforge > "$dump"
 docker exec -i "$container" pg_restore -U cyberforge -d cf_backup_restore --exit-on-error < "$dump"
-for table in projects audit_events request_limits; do
+for table in projects audit_events request_limits schema_versions; do
   query="SELECT count(*) || ':' || COALESCE(md5(string_agg(row_to_json(t)::text, ',' ORDER BY row_to_json(t)::text)), '') FROM $table t;"
   original=$(docker exec "$container" psql -U cyberforge -d cyberforge -Atc "$query")
   restored=$(docker exec "$container" psql -U cyberforge -d cf_backup_restore -Atc "$query")

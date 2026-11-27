@@ -33,6 +33,7 @@ def manifest(run,index,asset,backend_ip=None):
 def reconcile(run,api=None):
     from kubernetes.client.exceptions import ApiException
     api=api or client(); ns=os.environ["CYBERFORGE_LAB_NAMESPACE"]; observed={}
+    labels(run)  # validate ID before creating any range resource
     connected=range_runtime.enabled(run)
     backend_ip=range_runtime.ensure(run,ns) if connected else None
     for i,asset in enumerate(run["spec"]["assets"]):

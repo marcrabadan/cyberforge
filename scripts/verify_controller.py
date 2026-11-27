@@ -11,6 +11,7 @@ def main():
     base="/projects/"+project+"/recovery"
     for template in ("service-continuity","connected-range"):
         exercise(req,base,context,ns,template)
+    concurrent_ranges(req,base,context,ns)
 
 def exercise(req,base,context,ns,template):
     run=req("POST",base,json={"template":template})
@@ -45,5 +46,65 @@ def exercise(req,base,context,ns,template):
             print("PASS: controller stop removes actual lab deployments and pods");return
         time.sleep(3)
     raise AssertionError("Lab resources remained after stop")
+
+def concurrent_ranges(req,base,context,ns):
+    k=["kubectl","--context",context,"-n",ns]
+    runs=[]
+    def poll(url,predicate,seconds=180):
+        end=time.monotonic()+seconds
+        while time.monotonic()<end:
+            row=req("GET",url)
+            if predicate(row): return row
+            time.sleep(3)
+        raise AssertionError("Concurrent range did not converge")
+    def ready(r):
+        return r["state"]=="ready" and all(v["ready"]==1 for v in r["observed"].values())
+    def get_pod(run,slot):
+        rows=json.loads(subprocess.check_output(k+["get","pods","-l","cyberforge.io/run="+run+",cyberforge.io/slot="+slot,"-o","json"],text=True))["items"]
+        live=[p for p in rows if not p["metadata"].get("deletionTimestamp") and p["status"].get("podIP")]
+        assert len(live)==1,live
+        return live[0]["metadata"]["name"],live[0]["status"]["podIP"]
+    def probe(pod,ip):
+        # Distinguish an exec error from a successful probe reporting denied connectivity.
+        code="import socket,sys;\ntry:\n s=socket.create_connection((sys.argv[1],8080),2);s.close();print('ALLOWED')\nexcept OSError: print('BLOCKED')"
+        return subprocess.check_output(k+["exec",pod,"--","python","-c",code,ip],text=True,timeout=15).strip()
+    try:
+        for _ in range(2):
+            r=req("POST",base,json={"template":"connected-range"});runs.append(r["id"])
+            url=base+"/"+r["id"]
+            poll(url,lambda x:x["state"]=="ready")
+            req("POST",url+"/change",json={"failed":[]})
+        for rid in runs: poll(base+"/"+rid,ready)
+        # A controller restart must preserve both runs and reconcile a subsequent change.
+        control=["kubectl","--context",context,"-n","cf-controller-api"]
+        subprocess.check_call(control+["rollout","restart","deployment/cyberforge-controller"])
+        subprocess.check_call(control+["rollout","status","deployment/cyberforge-controller","--timeout=120s"])
+        gateways=[get_pod(r,"1")[0] for r in runs]
+        backends=[get_pod(r,"0")[1] for r in runs]
+        for i in range(2):
+            assert probe(gateways[i],backends[i])=="ALLOWED","Own range positive control failed"
+            assert probe(gateways[i],backends[1-i])=="BLOCKED","Cross-range traffic allowed"
+        url=base+"/"+runs[0]
+        checkpoint=req("POST",url+"/checkpoints",json={"label":"Recovered"})
+        cid=checkpoint["checkpoints"][-1]["id"]
+        req("POST",url+"/checkpoints/initial/restore")
+        poll(url,lambda x:x["state"]=="ready" and x["observed"]["gateway"]["ready"]==0)
+        poll(base+"/"+runs[1],ready)
+        req("POST",url+"/checkpoints/"+cid+"/restore")
+        poll(url,ready)
+        print("PASS: concurrent ranges isolated; controller restart, reset and restoration verified")
+    finally:
+        for rid in runs:
+            url=base+"/"+rid
+            req("POST",url+"/stop")
+            poll(url,lambda x:x["state"]=="stopped")
+        end=time.monotonic()+120
+        while time.monotonic()<end:
+            remaining=[]
+            for rid in runs:
+                remaining.extend(json.loads(subprocess.check_output(k+["get","deployments,pods,services,networkpolicies","-l","cyberforge.io/run="+rid,"-o","json"],text=True))["items"])
+            if not remaining: break
+            time.sleep(3)
+        else: raise AssertionError("Concurrent range resources remain")
 
 if __name__=="__main__": main()
