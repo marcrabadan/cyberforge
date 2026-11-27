@@ -104,13 +104,13 @@ jobs:
           if-no-files-found: warn
   kubernetes-isolation:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pyyaml
+      - run: pip install -r requirements.txt
       - name: Install disposable k3d runner
         run: |
           curl -fsSLo /tmp/k3d https://github.com/k3d-io/k3d/releases/download/v5.8.3/k3d-linux-amd64
@@ -121,5 +121,6 @@ jobs:
           sudo install -m 755 k3d-linux-amd64 /usr/local/bin/k3d
       - run: k3d cluster create cf-validation --wait --timeout 180s
       - run: ./scripts/verify_isolation.sh --context k3d-cf-validation --confirm-disposable
+      - run: ./scripts/verify_controller.sh
       - if: always()
         run: k3d cluster delete cf-validation

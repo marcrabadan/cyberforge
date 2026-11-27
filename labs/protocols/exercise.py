@@ -3,6 +3,8 @@ Never emits credentials, token values, SQL results beyond assertions, or user da
 """
 import json
 import time
+import os
+from cyberforge import access
 from datetime import datetime,timezone
 from urllib.request import build_opener,ProxyHandler,Request
 from urllib.parse import urlencode
@@ -50,6 +52,9 @@ def identity():
     keys=read(discovery["jwks_uri"])["keys"];header=jwt.get_unverified_header(token)
     key=next(k for k in keys if k["kid"]==header["kid"] and k.get("use")=="sig")
     jwt.decode(token,jwt.PyJWK.from_dict(key).key,algorithms=["RS256"],issuer=issuer,audience="cyberforge-exercise",options={"require":["exp","iat","sub"]})
+    os.environ.update(CYBERFORGE_ENV="development",CYBERFORGE_OIDC_ISSUER=issuer,CYBERFORGE_OIDC_AUDIENCE="cyberforge-exercise",CYBERFORGE_OIDC_JWKS_URL=discovery["jwks_uri"])
+    principal=access.authenticate("Bearer "+token)
+    if principal is None or principal.tenant!="training" or principal.role!="editor" or not access.permits(principal,{"tenant":"training"}) or access.permits(principal,{"tenant":"other"}): raise RuntimeError("CyberForge rejected expected claims or tenant boundary")
     # Reject an otherwise valid token when audience differs.
     try: jwt.decode(token,jwt.PyJWK.from_dict(key).key,algorithms=["RS256"],issuer=issuer,audience="wrong")
     except jwt.InvalidAudienceError: return
