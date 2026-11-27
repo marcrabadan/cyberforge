@@ -1,8 +1,8 @@
-# CyberForge Digital Twin
+# CyberForge
 
 Cyber defense and resilience workbench. **Development alpha**, not production-ready.
 
-Three areas: Intelligence (inventory, exact-version advisory matching, offline evidence), Digital Twin (relationships, immutable snapshots, dependency impact), Labs (curated defensive exercises and optional Kubernetes jobs).
+Three areas: Intelligence (inventory, exact-version advisory matching, offline evidence), Infrastructure (relationships, immutable snapshots, dependency impact), Labs (curated defensive exercises and optional Kubernetes jobs).
 
 ## Run locally
 
@@ -37,7 +37,7 @@ Single operator token, one SQLite instance, no multi-tenant RBAC or external adv
 
 ## Development alpha 0.2
 
-The Digital Twin graph groups nodes by zone, supports filtering and selection, and caps rendering at 150 visible nodes. Select a snapshot and target to create a contextual exercise. Public CVE lookup queries NVD, CISA KEV and EPSS; public package coordinates query OSV. Results are saved as evidence and exported, not automatically treated as verified vulnerabilities or merged into the exact-version advisory matcher. Source outages are distinct from not-listed results. External requests are synchronous and explicitly initiated; no asset hostnames or topology are submitted. Never send private package coordinates.
+The Infrastructure graph groups nodes by zone, supports filtering and selection, and caps rendering at 150 visible nodes. Select a snapshot and target to create a contextual exercise. Public CVE lookup queries NVD, CISA KEV and EPSS; public package coordinates query OSV. Results are saved as evidence and exported, not automatically treated as verified vulnerabilities or merged into the exact-version advisory matcher. Source outages are distinct from not-listed results. External requests are synchronous and explicitly initiated; no asset hostnames or topology are submitted. Never send private package coordinates.
 
 PostgreSQL is optional: set CYBERFORGE_DATABASE_URL to an existing PostgreSQL database connection string. New instances bootstrap the project table; SQLite data migration is not automatic. To use the separate controller in Kubernetes, create a Secret with key url in the release namespace, and deploy using `helm upgrade --install cyberforge helm/cyberforge -n cyberforge --set labMode=controller --set databaseSecret=YOUR_SECRET` (after the standard PVC/token setup). API pods then have no mounted Kubernetes API token; only the controller has Job permissions. The controller reconciles stored requests every three seconds. Controller and workloads still share a namespace in this development chart: this is not a secure sandbox for arbitrary code. Kubernetes smoke and recovery testing remain necessary.
 

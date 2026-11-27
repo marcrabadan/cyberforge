@@ -1,6 +1,6 @@
 # Technical and functional roadmap
 
-Source of planning: CyberForge Digital Twin space, roadmap v1.0. This repository starts from an empty main (only .gitignore); this alpha is a vertical slice, not the completed MVP. Prefer defensive outcomes and avoid unnecessary modules.
+Source of planning: CyberForge space, roadmap v1.0. This repository starts from an empty main (only .gitignore); this alpha is a vertical slice, not the completed MVP. Prefer defensive outcomes and avoid unnecessary modules.
 
 | Phase | Scope | Status |
 | --- | --- | --- |

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from typing import Literal
 from . import core, store, labs, intelligence, scenarios, access, correlation
 
-app = FastAPI(title="CyberForge Digital Twin", version="0.3.0")
+app = FastAPI(title="CyberForge", version="0.3.0")
 ROOT = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=ROOT), name="static")
 
