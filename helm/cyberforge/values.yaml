@@ -52,3 +52,7 @@ scim:
 # Approved per-tenant HTTPS webhook destinations and signing secrets (Secret webhooks.json).
 webhooks:
   configSecret: ""
+
+# Operator-configured AI provider list, Secret key providers.json. Disabled by default.
+aiProviders:
+  configSecret: ""

@@ -31,15 +31,15 @@ def provider_ask(prompt,provider):
     if not isinstance(answer,str): raise ValueError("Invalid provider response")
     return {"answer":answer,"model":model}
 
-def generate(topic,sector,ask=None,consent=False):
+def generate(topic,sector,ask=None,consent=False,configured=False):
     provider=settings.authoring_provider()
     if provider and not consent: raise ValueError("Explicit consent to send the fictional topic to the configured provider is required")
-    if settings.production() and not provider: raise ValueError("AI authoring is disabled until a trusted provider is configured; use reviewed manual authoring")
+    if settings.production() and not provider and not configured: raise ValueError("AI authoring is disabled until a trusted provider is configured; use reviewed manual authoring")
     ask=ask or (lambda prompt: provider_ask(prompt,provider)) if provider else (ask or mentor.ask)
     response=ask("Create a fictional defensive tabletop training scenario. Return only a JSON object with string fields title, topic, initial, goal, protect, pressure, and events (exactly two strings). No commands, exploit details, real target names, credentials or executable content. Focus on detection, containment, authorized recovery and business continuity. Topic: "+topic+"; sector: "+sector)
     try: result=validate(json.loads(response["answer"]))
     except (ValueError,TypeError,KeyError) as e: raise ValueError("Model did not return valid scenario JSON; retry or author manually") from e
-    return {"draft":result,"model":response["model"],"review_required":True,"warning":"Untrusted generated draft; review before publishing. Only the typed fictional topic and sector were sent to the configured model."}
+    return {"draft":result,"provider":response.get("provider","legacy"),"model":response["model"],"review_required":True,"warning":"Untrusted generated draft; review before publishing. Only the typed fictional topic and sector were sent to the configured model."}
 
 def spec(draft):
     return validate(draft)|{"difficulty":"custom","actions":["isolate","preserve","protect","restore","communicate"]}

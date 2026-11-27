@@ -41,6 +41,8 @@ def validate():
     if os.getenv("CYBERFORGE_ENV","development") not in ("development","production"):
         raise ValueError("Invalid CYBERFORGE_ENV")
     authoring_provider()
+    from . import ai_providers
+    ai_providers.configuration()
     browser_oidc()
     from . import provisioning
     provisioning.configuration()

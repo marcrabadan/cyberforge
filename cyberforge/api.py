@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning, webhooks
+from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning, webhooks, ai_providers
 from .httpguard import HTTPGuard
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -170,6 +170,8 @@ class Behavior(BaseModel):
 
 class MentorQuestion(BaseModel):
     question: str = Field(min_length=1,max_length=4000)
+    provider: str = Field(default="legacy",max_length=40)
+    consent: bool = False
 
 class IncidentStart(BaseModel):
     template: str = Field(max_length=100)
@@ -181,6 +183,7 @@ class ScenarioGenerate(BaseModel):
     topic: str = Field(min_length=3,max_length=200)
     sector: Literal["enterprise","industrial","financial","critical-infrastructure"]
     consent: bool = False
+    provider: str = Field(default="legacy",max_length=40)
 
 class ScenarioPublish(BaseModel):
     draft: authoring.ScenarioText
@@ -590,12 +593,23 @@ def behavior(pid:str,body:Behavior):
         return result
     return mutate(pid,action)
 
+@api.get("/projects/{pid}/ai-providers")
+def ai_catalog(pid:str):
+    p=get(pid)
+    return ai_providers.visible(p.get("tenant","default"))
+
 @api.post("/projects/{pid}/mentor")
 def mentor_ask(pid:str,body:MentorQuestion):
-    get(pid)
-    try: return mentor.ask(body.question)
+    p=get(pid)
+    try:
+        if ai_providers.configuration() or body.provider!="legacy":
+            provider=ai_providers.select(p.get("tenant","default"),body.provider)
+            if not body.consent: raise ValueError("Explicit consent to send the typed question is required")
+            return ai_providers.ask(provider,body.question)
+        if settings.production(): raise ValueError("Configure an approved AI provider")
+        return mentor.ask(body.question)
     except ValueError as e: raise HTTPException(422,str(e))
-    except (OSError,KeyError,TypeError): raise HTTPException(502,"Local mentor unavailable")
+    except (OSError,KeyError,TypeError,RuntimeError): raise HTTPException(502,"AI mentor unavailable")
 
 @api.get("/incident-catalog")
 def incident_catalog(): return incidents.catalog()
@@ -626,10 +640,15 @@ def authored_scenarios(pid:str):
 
 @api.post("/projects/{pid}/scenarios/generate")
 def generate_scenario(pid:str,body:ScenarioGenerate):
-    get(pid)
-    try: return authoring.generate(body.topic,body.sector,consent=body.consent)
+    p=get(pid)
+    try:
+        if ai_providers.configuration() or body.provider!="legacy":
+            provider=ai_providers.select(p.get("tenant","default"),body.provider)
+            if not body.consent: raise ValueError("Explicit consent to send the fictional topic is required")
+            return authoring.generate(body.topic,body.sector,ask=lambda prompt:ai_providers.ask(provider,prompt,json_mode=True),consent=True,configured=True)
+        return authoring.generate(body.topic,body.sector,consent=body.consent)
     except ValueError as e: raise HTTPException(422,str(e))
-    except (OSError,KeyError,TypeError): raise HTTPException(502,"Scenario generator unavailable")
+    except (OSError,KeyError,TypeError,RuntimeError): raise HTTPException(502,"Scenario generator unavailable")
 
 @api.post("/projects/{pid}/scenarios")
 def publish_scenario(pid:str,body:ScenarioPublish):

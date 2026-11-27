@@ -143,6 +143,13 @@ spec:
                   name: {{ .Values.databaseSecret }}
                   key: url
             {{- end }}
+            {{- if .Values.aiProviders.configSecret }}
+            - name: CYBERFORGE_AI_PROVIDERS_JSON
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.aiProviders.configSecret }}
+                  key: providers.json
+            {{- end }}
             {{- if .Values.authoring.enabled }}
             - name: CYBERFORGE_AUTHORING_URL
               value: {{ required "authoring.url required" .Values.authoring.url | quote }}
