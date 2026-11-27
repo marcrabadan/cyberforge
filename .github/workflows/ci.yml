@@ -117,10 +117,10 @@ jobs:
           curl -fsSLo /tmp/checksums.txt https://github.com/k3d-io/k3d/releases/download/v5.8.3/checksums.txt
           cd /tmp
           mv k3d k3d-linux-amd64
-          grep ' k3d-linux-amd64$' checksums.txt | sha256sum --check
+          awk '$2 == "k3d-linux-amd64" || $2 == "*k3d-linux-amd64" {print $1 "  k3d-linux-amd64"}' checksums.txt | sha256sum --check
           sudo install -m 755 k3d-linux-amd64 /usr/local/bin/k3d
       - run: k3d cluster create cf-validation --wait --timeout 180s
       - run: ./scripts/verify_isolation.sh --context k3d-cf-validation --confirm-disposable
       - run: ./scripts/verify_controller.sh
       - if: always()
-        run: k3d cluster delete cf-validation
+        run: if command -v k3d >/dev/null; then k3d cluster delete cf-validation; fi
