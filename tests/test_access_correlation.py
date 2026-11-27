@@ -27,6 +27,7 @@ class AccessTest(unittest.TestCase):
             self.assertEqual(c.post(base+"/snapshots").status_code,404)
             login("v")
             self.assertEqual(c.get(base).status_code,200)
+            self.assertNotIn("audit",c.get(base).json())
             self.assertEqual(c.post(base+"/snapshots").status_code,403)
             self.assertEqual(c.get(base+"/audit").status_code,403)
             login("x")

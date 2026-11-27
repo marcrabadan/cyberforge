@@ -137,7 +137,7 @@ def create(p: Project):
 @api.get("/projects/{pid}")
 def project(pid: str):
     p=get(pid)
-    return {k:v for k,v in p.items() if k != "snapshots"} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
+    return {k:v for k,v in p.items() if k not in ("snapshots","audit")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
 
 @api.post("/projects/{pid}/assets/import")
 def import_assets(pid:str, body:Import):
