@@ -12,9 +12,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation
+from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor
 
-app = FastAPI(title="CyberForge", version="0.3.0")
+app = FastAPI(title="CyberForge", version="0.4.0")
 ROOT = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=ROOT), name="static")
 
@@ -107,6 +107,22 @@ class PackageLookup(BaseModel):
 
 class Correlate(BaseModel):
     consent_public_lookup: bool = False
+
+class TrainingStart(BaseModel):
+    template: str = Field(max_length=100)
+
+class MissionDecision(BaseModel):
+    step: int = Field(ge=0,le=30)
+    choice: str = Field(max_length=100)
+
+class RecoveryChange(BaseModel):
+    failed: list[str] = Field(max_length=12)
+
+class Behavior(BaseModel):
+    events: list[dict] = Field(max_length=1000)
+
+class MentorQuestion(BaseModel):
+    question: str = Field(min_length=1,max_length=4000)
 
 class Answer(BaseModel):
     choice: int = Field(ge=0,le=2)
@@ -263,6 +279,7 @@ def analyze(pid:str,body:Evidence):
     def action(p):
         if len(p["evidence"])>=100: raise ValueError("Evidence limit")
         result=core.evidence(data,body.kind)
+        if body.kind=="email": result["triage"]=triage.email_triage(data.decode("utf-8",errors="replace")[:200000])
         p["evidence"].append(result)
         return result
     return mutate(pid,action)
@@ -270,7 +287,7 @@ def analyze(pid:str,body:Evidence):
 @api.get("/projects/{pid}/report")
 def report(pid:str):
     p=get(pid)
-    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":correlation.findings(p),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"intelligence":p.get("intelligence",{}),"components":p.get("components",[]),"package_evidence":p.get("package_evidence",{}),"limitations":"Development alpha; findings and simulations are estimates, not production verification."}
+    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":correlation.findings(p),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"intelligence":p.get("intelligence",{}),"components":p.get("components",[]),"package_evidence":p.get("package_evidence",{}),"missions":p.get("missions",[]),"recovery":p.get("recovery",[]),"limitations":"Development alpha; findings and simulations are estimates, not production verification."}
 
 @api.post("/projects/{pid}/intelligence/cve")
 def cve_lookup(pid:str,body:CVELookup):
@@ -326,5 +343,89 @@ def correlate(pid:str,body:Correlate):
 def audit(pid:str):
     if access.current.get().role=="viewer": raise HTTPException(403,"Audit requires editor or admin")
     return get(pid).get("audit",[])
+
+@api.get("/training/catalog")
+def training_catalog(): return training.catalog()
+
+@api.get("/projects/{pid}/patch-plan")
+def patch_plan(pid:str): return training.patch_plan(get(pid))
+
+@api.post("/projects/{pid}/missions")
+def mission_start(pid:str,body:TrainingStart):
+    if body.template not in training.MISSIONS: raise HTTPException(422,"Unknown mission")
+    def action(p):
+        runs=p.setdefault("missions",[])
+        if len(runs)>=100: raise ValueError("Mission limit")
+        run={"id":uid(),"template":body.template,"state":"active","step":0,"points":0,"history":[],"created":now()}
+        runs.append(run)
+        return training.mission_view(run)
+    return mutate(pid,action)
+
+def training_run(p,kind,rid):
+    run=next((r for r in p.get(kind,[]) if r["id"]==rid),None)
+    if run is None: raise HTTPException(404,"Training run not found")
+    return run
+
+@api.get("/projects/{pid}/missions/{rid}")
+def mission_read(pid:str,rid:str): return training.mission_view(training_run(get(pid),"missions",rid))
+
+@api.post("/projects/{pid}/missions/{rid}/decision")
+def mission_decide(pid:str,rid:str,body:MissionDecision):
+    return mutate(pid,lambda p: training.decide(training_run(p,"missions",rid),body.step,body.choice))
+
+@api.post("/projects/{pid}/recovery")
+def recovery_start(pid:str,body:TrainingStart):
+    try: spec=training.scenario(body.template)
+    except ValueError as e: raise HTTPException(422,str(e))
+    def action(p):
+        runs=p.setdefault("recovery",[])
+        if len(runs)>=100: raise ValueError("Recovery limit")
+        run={"id":uid(),"template":body.template,"spec":spec,"failed":list(spec["initial_failures"]),"state":"active","mode":"local","created":now(),"timeline":[]}
+        run["assessment"]=training.evaluate(spec,run["failed"])
+        runs.append(run)
+        return run
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/recovery/{rid}")
+def recovery_read(pid:str,rid:str): return training_run(get(pid),"recovery",rid)
+
+@api.post("/projects/{pid}/recovery/{rid}/change")
+def recovery_change(pid:str,rid:str,body:RecoveryChange):
+    def action(p):
+        run=training_run(p,"recovery",rid)
+        if run["state"]!="active": raise ValueError("Recovery exercise not active")
+        if len(run["timeline"])>=100: raise ValueError("Decision limit reached")
+        failed=sorted(set(body.failed))
+        result=training.evaluate(run["spec"],failed)
+        run.update(failed=failed,assessment=result)
+        run["timeline"].append({"at":now(),"failed":failed,"score":result["score"]})
+        return run
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/recovery/{rid}/finish")
+def recovery_finish(pid:str,rid:str):
+    def action(p):
+        run=training_run(p,"recovery",rid)
+        if run["state"]!="active": raise ValueError("Recovery exercise not active")
+        run["state"]="completed"
+        run["score"]=run["assessment"]["score"]
+        return run
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/evidence/behavior")
+def behavior(pid:str,body:Behavior):
+    def action(p):
+        if len(p["evidence"])>=100: raise ValueError("Evidence limit")
+        result=triage.behavior_triage(body.events)
+        p["evidence"].append(result)
+        return result
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/mentor")
+def mentor_ask(pid:str,body:MentorQuestion):
+    get(pid)
+    try: return mentor.ask(body.question)
+    except ValueError as e: raise HTTPException(422,str(e))
+    except (OSError,KeyError,TypeError): raise HTTPException(502,"Local mentor unavailable")
 
 app.include_router(api)

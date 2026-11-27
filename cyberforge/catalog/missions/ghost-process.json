@@ -1,0 +1,79 @@
+{
+  "id": "ghost-process",
+  "title": "Ghost Process · Endpoint investigation",
+  "role": "Cyber Defence Engineer",
+  "stages": [
+    {
+      "evidence": "Synthetic endpoint telemetry shows unusual process ancestry and unexpected file modifications.",
+      "question": "How do you investigate?",
+      "choices": [
+        {
+          "id": "choice-0",
+          "label": "Delete the suspicious file immediately",
+          "points": 2,
+          "feedback": "Potential evidence is lost."
+        },
+        {
+          "id": "choice-1",
+          "label": "Preserve telemetry, assess scope and isolate the affected endpoint through approved controls",
+          "points": 10,
+          "feedback": "Containment and evidence collection proceed together."
+        },
+        {
+          "id": "choice-2",
+          "label": "Assume all endpoints are compromised",
+          "points": 1,
+          "feedback": "Scope is not established."
+        }
+      ]
+    },
+    {
+      "evidence": "A known-good baseline differs from the affected host. Other devices have no confirmed matching indicators.",
+      "question": "What do you conclude?",
+      "choices": [
+        {
+          "id": "choice-0",
+          "label": "The observed host is suspicious; validate additional indicators and avoid unsupported attribution",
+          "points": 10,
+          "feedback": "Conclusions remain proportional to evidence."
+        },
+        {
+          "id": "choice-1",
+          "label": "Name a malware family from process activity alone",
+          "points": 0,
+          "feedback": "The evidence does not support attribution."
+        },
+        {
+          "id": "choice-2",
+          "label": "Declare the organization clean",
+          "points": 0,
+          "feedback": "Absence of observed indicators is not proof of absence."
+        }
+      ]
+    },
+    {
+      "evidence": "The response team has rebuilt the host from an approved image.",
+      "question": "What verifies recovery?",
+      "choices": [
+        {
+          "id": "choice-0",
+          "label": "Reconnect without checks",
+          "points": 0,
+          "feedback": "Recovery is not verified."
+        },
+        {
+          "id": "choice-1",
+          "label": "Verify integrity, credentials, monitoring and business functionality before controlled reconnection",
+          "points": 10,
+          "feedback": "Recovery is evidence-based."
+        },
+        {
+          "id": "choice-2",
+          "label": "Disable monitoring to improve performance",
+          "points": 0,
+          "feedback": "Visibility is lost."
+        }
+      ]
+    }
+  ]
+}

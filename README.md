@@ -54,3 +54,7 @@ Controller Helm mode now requires a pre-created distinct lab namespace with rest
 ### Deployment smoke test
 
 With the development instance running and port-forward active, run `python scripts/smoke.py --require-kubernetes` using an editor or admin token in CYBERFORGE_TOKEN. This creates a synthetic smoke project, imports a two-node infrastructure, simulates a dependency failure, waits for the benign Kubernetes Job, submits an answer, checks the report, and requests cleanup. It retains the synthetic project for inspection. Omit --require-kubernetes for the local HTTP test, which also runs in CI. The script does not prove CNI policy enforcement; validate that independently in your OrbStack cluster before allowing other workloads.
+
+## Unified CyberForge (0.4)
+
+This branch integrates the PR #1 training catalog, operations-center navigation, offline evidence triage, patch-impact planning and optional loopback Ollama mentor into PR #2's authenticated FastAPI/SQL persistence architecture. Six recovery scenarios and three progressive decision missions are bundled in cyberforge/catalog. Mission progress persists per project and uses server-side scoring. Recovery shares the canonical dependency engine. The mentor is enabled by CYBERFORGE_OLLAMA_MODEL and requires Ollama on the API server's loopback (host mode, not a separate pod by default). No automatic project data is sent. The old PR #1 HTTP server and host subprocess runtime are deliberately not included. Live cluster and browser visual verification remain required.
