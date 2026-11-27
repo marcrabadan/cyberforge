@@ -1,0 +1,69 @@
+name: Stable release publication
+on:
+  workflow_dispatch:
+    inputs:
+      acceptance_reference:
+        description: "Approved independent staging and security acceptance record"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/tags/v1.0.0'
+    runs-on: ubuntu-24.04
+    environment: production-release
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify stable source and CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCEPTANCE_REFERENCE: ${{ inputs.acceptance_reference }}
+        run: |
+          set -euo pipefail
+          test -n "$ACCEPTANCE_REFERENCE"
+          git merge-base --is-ancestor HEAD origin/main
+          grep -F 'version="1.0.0"' cyberforge/api.py
+          grep -F 'appVersion: "1.0.0"' helm/cyberforge/Chart.yaml
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$(git rev-parse HEAD)&per_page=50" --jq '.workflow_runs | any(.conclusion == "success")' | grep -qx true
+      - run: docker build -t cyberforge:release .
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
+        with:
+          image: cyberforge:release
+          format: spdx-json
+          output-file: cyberforge.spdx.json
+          upload-release-assets: false
+      - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6
+        with:
+          image: cyberforge:release
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - name: Push and sign exact image digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag cyberforge:release "$image:1.0.0"
+          docker push "$image:1.0.0"
+          digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$image:1.0.0")
+          [[ "$digest" == "$image"@sha256:* ]]
+          cosign sign --yes "$digest"
+          cosign attest --yes --predicate cyberforge.spdx.json --type spdxjson "$digest"
+          printf '%s\n' "$digest" > image-digest.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence
+          path: |
+            image-digest.txt
+            cyberforge.spdx.json

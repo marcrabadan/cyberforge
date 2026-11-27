@@ -23,3 +23,5 @@ Optional browser SSO: configure a public OIDC client with Authorization Code + m
 Offline CI gate: export integration JSON, then run `python -m cyberforge.regression_gate report.json --plan PLAN_ID --max-age-minutes 120`. It exits nonzero for failed, missing or stale results. IaC import additionally infers unambiguous Kubernetes service selectors/ingress backends and exact explicit Terraform depends_on references. Ambiguous dependencies require review.
 
 Selected related official references are included with the internal objectives (EU regulations/directive articles, NIST CSF 2.0 categories, CIS v8.1 control numbers). ISO/IEC 27001 links to the publisher overview without claiming a clause map; consult a licensed copy. Source references are not complete coverage or a legal applicability determination.
+
+Release candidate regression gate now requires `--project PROJECT_ID --candidate SNAPSHOT_ID --candidate-sha256 EXPECTED_DIGEST --baseline-sha256 EXPECTED_DIGEST` in addition to the prior arguments. Expected identifiers/digests must come from trusted CI configuration; exported JSON is not signed. Older results require rerunning the plan.

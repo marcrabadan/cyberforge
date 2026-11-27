@@ -64,3 +64,6 @@ Initial connected range, offline IaC metadata import, scheduled modeled regressi
 Optional browser SSO implementation, range desired-state checkpoints, evidence-weighted SDK score, explicit IaC dependency inference and offline CI gate added. Real IdP browser verification, SCIM and managed outbound integrations remain open.
 
 P16 includes related official article/category/control references for traceability, not complete coverage or legal validation.
+
+## 1.0.0-rc.1 stabilization
+Versioned migrations, pooling, scheduler audit, regression identity, concurrent range tests, real browser SSO validation, observability and release engineering gates. Feature freeze; outstanding acceptance and remaining capability limitations are documented in docs/release-acceptance.md. Do not tag stable until verified.
