@@ -258,3 +258,5 @@ Optional browser SSO (Authorization Code with PKCE and in-memory renewal), range
 
 ## 1.0 release candidate
 The release candidate adds versioned migrations, bounded PostgreSQL pooling, transactional scheduled audit, regression result identity binding, concurrent range/restart tests, optional browser refresh-token revocation, protected Prometheus metrics, optional OTLP tracing and improved UI table navigation. See [production guide](docs/production.md), [threat model](docs/threat-model.md) and [release acceptance](docs/release-acceptance.md). Stable 1.0.0 publication remains gated on exact-commit CI, container scanning, independent security review and representative deployment acceptance. Do not treat this candidate as a certified production release.
+
+Release candidate enterprise additions: opt-in tenant-scoped SCIM user lifecycle, signed minimal webhook outbox and scenario-specific debriefs for eight priority labs. These integrations require approved deployment configuration and staging validation. No stable release tag has been created.

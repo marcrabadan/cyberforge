@@ -77,6 +77,7 @@ def ready():
         db.execute("SELECT 1 FROM audit_events LIMIT 1").fetchone()
         db.execute("SELECT 1 FROM request_limits LIMIT 1").fetchone()
         migrations.require_current(db)
+        db.execute("SELECT 1 FROM scim_users LIMIT 1").fetchone()
 
 def initialize():
     with connection(initialize=True):
@@ -168,6 +169,7 @@ def change(id, fn, audit_actor=None, audit_operation=None, system_audit=False):
             for operation in (result or []):
                 append_audit(db,id,"scheduler",p.get("tenant","default"),operation)
         raw=json.dumps(p)
+        if raw==row[0] and not audit_actor and not system_audit: return result
         if settings.production() and len(raw.encode())>64*1024*1024: raise ValueError("Project storage quota reached")
         db.execute("UPDATE projects SET data=? WHERE id=?", (raw, id))
         if audit_actor and audit_operation and not audit_operation.startswith("GET "):
