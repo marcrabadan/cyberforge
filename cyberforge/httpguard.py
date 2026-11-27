@@ -5,7 +5,7 @@ import time
 from uuid import uuid4
 
 MAX_BODY=4*1024*1024
-logger=logging.getLogger("cyberforge.http")
+logger=logging.getLogger("uvicorn.error")
 
 class HTTPGuard:
     def __init__(self,app): self.app=app

@@ -56,9 +56,9 @@ async def auth(request: Request, authorization: str = Header(default="")):
     pid=request.path_params.get("pid")
     if pid:
         from starlette.concurrency import run_in_threadpool
-        try: project=await run_in_threadpool(store.get,pid)
+        try: tenant=await run_in_threadpool(store.project_tenant,pid)
         except KeyError: raise HTTPException(404,"Project not found")
-        if not access.permits(principal,project): raise HTTPException(404,"Project not found")
+        if not access.permits(principal,{"tenant":tenant}): raise HTTPException(404,"Project not found")
     token=access.current.set(principal)
     op=access.operation.set(request.method+" "+request.scope["route"].path)
     try: yield principal
@@ -168,7 +168,7 @@ api=APIRouter(prefix="/api", dependencies=[Depends(auth)])
 @api.get("/projects")
 def projects():
     p=access.current.get()
-    return [{"id":r["id"],"name":r["name"]} for r in store.list_projects() if access.permits(p,r)]
+    return [{"id":r["id"],"name":r["name"]} for r in store.list_projects(None if p.global_admin else p.tenant) if access.permits(p,r)]
 
 @api.post("/projects", status_code=201)
 def create(p: Project):

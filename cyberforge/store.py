@@ -23,7 +23,7 @@ class Connection:
         return self.db.execute(query, args)
 
 @contextmanager
-def connection():
+def connection(initialize=False):
     pg = postgres()
     if pg:
         import psycopg
@@ -32,14 +32,14 @@ def connection():
         db = sqlite3.connect(path(), timeout=10)
     try:
         conn = Connection(db, pg)
-        if pg:
-            # Serialize schema bootstrap across API and controller.
-            conn.execute("SELECT pg_advisory_xact_lock(20481913)")
-        conn.execute("CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, data TEXT NOT NULL)")
-        conn.execute("CREATE TABLE IF NOT EXISTS audit_events (project_id TEXT NOT NULL, event_id TEXT PRIMARY KEY, actor TEXT NOT NULL, tenant TEXT NOT NULL, operation TEXT NOT NULL, created TEXT NOT NULL)")
-        conn.execute("CREATE INDEX IF NOT EXISTS audit_project_idx ON audit_events(project_id,created)")
-        conn.execute("CREATE TABLE IF NOT EXISTS request_limits (subject TEXT NOT NULL, window_id BIGINT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(subject,window_id))")
-        db.commit()
+        if initialize or not settings.production():
+            if pg:
+                conn.execute("SELECT pg_advisory_xact_lock(20481913)")
+            conn.execute("CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, data TEXT NOT NULL)")
+            conn.execute("CREATE TABLE IF NOT EXISTS audit_events (project_id TEXT NOT NULL, event_id TEXT PRIMARY KEY, actor TEXT NOT NULL, tenant TEXT NOT NULL, operation TEXT NOT NULL, created TEXT NOT NULL)")
+            conn.execute("CREATE INDEX IF NOT EXISTS audit_project_idx ON audit_events(project_id,created)")
+            conn.execute("CREATE TABLE IF NOT EXISTS request_limits (subject TEXT NOT NULL, window_id BIGINT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(subject,window_id))")
+            db.commit()
         yield conn
         db.commit()
     except Exception:
@@ -49,7 +49,14 @@ def connection():
         db.close()
 
 def ready():
-    with connection() as db: db.execute("SELECT 1").fetchone()
+    with connection() as db:
+        db.execute("SELECT 1 FROM projects LIMIT 1").fetchone()
+        db.execute("SELECT 1 FROM audit_events LIMIT 1").fetchone()
+        db.execute("SELECT 1 FROM request_limits LIMIT 1").fetchone()
+
+def initialize():
+    with connection(initialize=True):
+        pass
 
 def append_audit(db,pid,actor,tenant,operation):
     from uuid import uuid4
@@ -85,9 +92,26 @@ def create(id, name, tenant="default", actor=None):
         if actor: append_audit(db,id,actor,tenant,"POST /api/projects")
     return p
 
-def list_projects():
+def list_projects(tenant=None):
     with connection() as db:
-        return [{"id": p["id"], "name": p["name"], "tenant": p.get("tenant","default")} for (raw,) in db.execute("SELECT data FROM projects ORDER BY id") for p in [json.loads(raw)]]
+        if db.pg:
+            query="SELECT id,data::jsonb->>'name',COALESCE(data::jsonb->>'tenant','default') FROM projects"
+            args=()
+            if tenant is not None:
+                query+=" WHERE COALESCE(data::jsonb->>'tenant','default')=?"
+                args=(tenant,)
+            return [{"id":i,"name":n,"tenant":t} for i,n,t in db.execute(query+" ORDER BY id",args)]
+        return [{"id":p["id"],"name":p["name"],"tenant":p.get("tenant","default")} for (raw,) in db.execute("SELECT data FROM projects ORDER BY id") for p in [json.loads(raw)] if tenant is None or p.get("tenant","default")==tenant]
+
+def project_tenant(id):
+    with connection() as db:
+        if db.pg:
+            row=db.execute("SELECT COALESCE(data::jsonb->>'tenant','default') FROM projects WHERE id=?",(id,)).fetchone()
+        else:
+            raw=db.execute("SELECT data FROM projects WHERE id=?",(id,)).fetchone()
+            row=(json.loads(raw[0]).get("tenant","default"),) if raw else None
+        if row is None: raise KeyError(id)
+        return row[0]
 
 def get(id):
     with connection() as db:
