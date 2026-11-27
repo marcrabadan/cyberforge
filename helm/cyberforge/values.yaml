@@ -27,3 +27,7 @@ authoring:
   url: ""
   model: ""
   secret: ""
+
+# Optional persistent regression/retention worker (PostgreSQL only).
+scheduler:
+  enabled: false

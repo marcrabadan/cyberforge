@@ -6,6 +6,9 @@ import socketserver
 import sqlite3
 import struct
 import threading
+import ipaddress
+from urllib.request import build_opener, ProxyHandler
+from .mentor import NoRedirect
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -49,12 +52,16 @@ def check(kind,dns_port=1053):
             sock.settimeout(1);sock.sendto(query,("127.0.0.1",dns_port));return sock.recv(512)==dns_answer(query)
     return kind=="http"
 
-def handler(kind,dns_port):
+def handler(kind,dns_port,peer=None):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.path not in ("/health","/sample"): self.send_error(404);return
-            try: ok=check(kind,dns_port)
-            except (OSError,sqlite3.Error): ok=False
+            if self.path not in ("/health","/sample","/live"): self.send_error(404);return
+            try:
+                ok=True if self.path=="/live" else check(kind,dns_port)
+                if peer and self.path!="/live":
+                    with build_opener(ProxyHandler({}),NoRedirect()).open("http://"+str(ipaddress.IPv4Address(peer))+":8080/health",timeout=1) as response:
+                        ok=ok and json.loads(response.read(4096)).get("ok") is True
+            except (OSError,sqlite3.Error,ValueError): ok=False
             payload=json.dumps({"profile":kind,"ok":ok,"data":"fictional training fixture","protocol":"DNS UDP loopback" if kind=="dns" else "HTTP + local "+kind+" fixture"}).encode()
             self.send_response(200 if ok else 503);self.send_header("Content-Type","application/json");self.send_header("Content-Length",str(len(payload)));self.end_headers();self.wfile.write(payload)
         def log_message(self,fmt,*args):
@@ -65,13 +72,14 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--profile",choices=PROFILES,required=True)
     parser.add_argument("--port",type=int,default=8080)
+    parser.add_argument("--peer",type=ipaddress.IPv4Address)
     args=parser.parse_args()
     dns=None
     if args.profile=="dns":
         dns=socketserver.UDPServer(("127.0.0.1",1053),DNSHandler)
         threading.Thread(target=dns.serve_forever,daemon=True).start()
     try:
-        with ThreadingHTTPServer(("0.0.0.0",args.port),handler(args.profile,1053)) as server: server.serve_forever()
+        with ThreadingHTTPServer(("0.0.0.0",args.port),handler(args.profile,1053,args.peer)) as server: server.serve_forever()
     finally:
         if dns: dns.shutdown();dns.server_close()
 
