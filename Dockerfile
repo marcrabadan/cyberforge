@@ -16,7 +16,7 @@ RUN --mount=type=bind,from=security-build,source=/out/runtime,target=/tmp/backpo
     cp /tmp/backport-keys/*.rsa.pub /etc/apk/keys/; \
     apk add --no-cache /tmp/backports/libcrypto3-3.5.9-r100.apk /tmp/backports/libssl3-3.5.9-r100.apk /tmp/backports/sqlite-libs-3.54.1-r100.apk; \
     for key in /tmp/backport-keys/*.rsa.pub; do rm "/etc/apk/keys/${key##*/}"; done; \
-    apk info -e libcrypto3=3.5.9-r100 libssl3=3.5.9-r100 sqlite-libs=3.54.1-r100; \
+    for pkg in libcrypto3-3.5.9-r100 libssl3-3.5.9-r100 sqlite-libs-3.54.1-r100; do apk info -v | grep -Fx "$pkg"; done; \
     python -c 'import ssl,sqlite3,shutil; assert ssl.OPENSSL_VERSION_INFO[:3]==(3,5,9); assert sqlite3.sqlite_version_info>=(3,54,1); assert shutil.which("sqlite3") is None; print(ssl.OPENSSL_VERSION,sqlite3.sqlite_version)'
 WORKDIR /app
 COPY requirements.txt .

@@ -3,14 +3,26 @@
 # All upstream sources and recipe/patch revisions are pinned.
 set -eu
 umask 022
-export PACKAGER="CyberForge local security backports"
+export PACKAGER="CyberForge local security backports <backports@cyberforge.invalid>"
+# abuild runs as root only inside this disposable build stage. Its default
+# privilege helper is intended for unprivileged host builds.
+test "$(id -u)" -eq 0
+export SUDO_APK=apk
 export REPODEST=/out/packages
 export JOBS=4
 export MAKEFLAGS="-j4"
 mkdir -p /out/packages /out/keys /work/main/openssl /work/main/sqlite /work/patches
 # A build-local key signs the APKs. Only its public half enters the final stage.
-abuild-keygen -a -n -i
-cp "$HOME"/.abuild/*.rsa.pub /out/keys/
+abuild-keygen -a -n
+# No privilege escalation is needed to install a public key as build-stage root.
+# Keep verification enabled for both the build repository and final APK install.
+set -- "$HOME"/.abuild/*.rsa.pub
+test "$#" -eq 1
+test -s "$1"
+install -m 0644 "$1" "/etc/apk/keys/${1##*/}"
+install -m 0644 "$1" "/out/keys/${1##*/}"
+test -s "$HOME/.abuild/abuild.conf"
+echo "PASS: build-local signing key initialized"
 fetch() {
   curl --fail --silent --show-error --location --proto '=https' --retry 3 "$1" -o "$2"
 }
@@ -27,7 +39,7 @@ fetch "https://raw.githubusercontent.com/alpinelinux/aports/$sqlite_recipe/main/
 git init -q /work/patches
 git -C /work/patches remote add origin https://github.com/openssl/openssl.git
 while read -r cve sha; do
-  git -C /work/patches fetch --quiet --depth=2 origin "$sha"
+  git -C /work/patches fetch --quiet --no-tags --depth=2 origin "$sha"
   test "$(git -C /work/patches rev-parse FETCH_HEAD)" = "$sha"
   git -C /work/patches diff --binary "$sha^" "$sha" > "/work/main/openssl/$cve.patch"
   test -s "/work/main/openssl/$cve.patch"

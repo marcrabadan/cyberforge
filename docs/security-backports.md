@@ -21,3 +21,5 @@ Sources:
 - https://www.sqlite.org/cves.html
 - https://github.com/alpinelinux/aports/blob/f08157816b73e90320b4958932dccf76c6412bd1/main/openssl/APKBUILD
 - https://github.com/alpinelinux/aports/blob/107c339ab65d5c62d8ee0e8752f628dcacc4987a/main/sqlite/APKBUILD
+
+CI run 46046899849 stopped in both image builds before compilation because abuild-keygen's install flag invoked missing doas. The disposable root builder now generates its key without that flag, directly installs only the public key, and runs its package-manager operations without a privilege wrapper. Signature checks, source checksums and the raw vulnerability gate remain enabled. This fixes the observed bootstrap error, not proof of successful compilation or scanner clearance.
