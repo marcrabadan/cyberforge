@@ -1,0 +1,58 @@
+"""Controller-only synthetic deployments. No user-controlled image or command."""
+import os
+import re
+
+def client():
+    from kubernetes import client, config
+    config.load_incluster_config()
+    return client.AppsV1Api()
+
+def labels(run):
+    if not re.fullmatch(r"[a-f0-9]{32}",run["id"]): raise ValueError("Invalid run ID")
+    return {"cyberforge.io/lab":"true","cyberforge.io/run":run["id"]}
+
+def manifest(run,index,asset):
+    tags=labels(run)|{"cyberforge.io/slot":str(index)}
+    name="cf-"+run["id"]+"-"+str(index)
+    return {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":name,"labels":tags},
+        "spec":{"replicas":0 if asset["asset_id"] in run["failed"] else 1,"selector":{"matchLabels":tags},
+        "template":{"metadata":{"labels":tags},"spec":{"automountServiceAccountToken":False,"securityContext":{"runAsNonRoot":True,"runAsUser":10001,"seccompProfile":{"type":"RuntimeDefault"}},
+        "containers":[{"name":"synthetic","image":os.environ["CYBERFORGE_LAB_IMAGE"],"imagePullPolicy":"IfNotPresent","command":["python","-c","import time; time.sleep(3600)"],
+        "resources":{"requests":{"cpu":"25m","memory":"32Mi"},"limits":{"cpu":"100m","memory":"64Mi"}},
+        "securityContext":{"allowPrivilegeEscalation":False,"readOnlyRootFilesystem":True,"capabilities":{"drop":["ALL"]}}}]}}}}
+
+def reconcile(run,api=None):
+    from kubernetes.client.exceptions import ApiException
+    api=api or client(); ns=os.environ["CYBERFORGE_LAB_NAMESPACE"]; observed={}
+    for i,asset in enumerate(run["spec"]["assets"]):
+        body=manifest(run,i,asset); name=body["metadata"]["name"]; desired=body["spec"]["replicas"]
+        try: d=api.read_namespaced_deployment(name,ns,_request_timeout=5)
+        except ApiException as e:
+            if e.status!=404: raise
+            try: api.create_namespaced_deployment(ns,body,_request_timeout=5)
+            except ApiException as conflict:
+                if conflict.status!=409: raise
+            observed[asset["asset_id"]]={"desired":desired,"ready":None,"converged":False}
+            continue
+        if any((d.metadata.labels or {}).get(k)!=v for k,v in body["metadata"]["labels"].items()): raise ValueError("Deployment ownership mismatch")
+        if d.spec.replicas!=desired:
+            api.patch_namespaced_deployment_scale(name,ns,{"spec":{"replicas":desired}},_request_timeout=5)
+            observed[asset["asset_id"]]={"desired":desired,"ready":None,"converged":False}
+            continue
+        ready=d.status.ready_replicas or 0
+        observed[asset["asset_id"]]={"desired":desired,"ready":ready,"converged":ready==desired and (d.status.replicas or 0)==desired}
+    run["observed"]=observed
+    run["state"]="ready" if all(v["converged"] for v in observed.values()) else "provisioning"
+
+def cleanup(run,api=None):
+    from kubernetes.client.exceptions import ApiException
+    api=api or client();ns=os.environ["CYBERFORGE_LAB_NAMESPACE"]
+    for i,asset in enumerate(run["spec"]["assets"]):
+        body=manifest(run,i,asset); name=body["metadata"]["name"]
+        try:
+            d=api.read_namespaced_deployment(name,ns,_request_timeout=5)
+            if any((d.metadata.labels or {}).get(k)!=v for k,v in body["metadata"]["labels"].items()): raise ValueError("Deployment ownership mismatch")
+            api.delete_namespaced_deployment(name,ns,propagation_policy="Background",_request_timeout=5)
+        except ApiException as e:
+            if e.status!=404: raise
+    run["cleaned"]=True

@@ -1,0 +1,444 @@
+import base64
+import binascii
+import hashlib
+import hmac
+import os
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+from fastapi import FastAPI, Depends, Header, HTTPException, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from typing import Literal
+from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor
+
+app = FastAPI(title="CyberForge", version="0.4.0")
+ROOT = Path(__file__).parent / "static"
+app.mount("/static", StaticFiles(directory=ROOT), name="static")
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+    return response
+
+async def auth(request: Request, authorization: str = Header(default="")):
+    try: principal=access.authenticate(authorization)
+    except (ValueError,TypeError,KeyError): raise HTTPException(503,"Invalid operator authentication configuration")
+    if principal is None: raise HTTPException(401,"Unauthorized")
+    if principal.role=="viewer" and request.method not in ("GET","HEAD","OPTIONS"):
+        raise HTTPException(403,"Viewer is read-only")
+    pid=request.path_params.get("pid")
+    if pid:
+        from starlette.concurrency import run_in_threadpool
+        try: project=await run_in_threadpool(store.get,pid)
+        except KeyError: raise HTTPException(404,"Project not found")
+        if not access.permits(principal,project): raise HTTPException(404,"Project not found")
+    token=access.current.set(principal)
+    op=access.operation.set(request.method+" "+request.scope["route"].path)
+    try: yield principal
+    finally:
+        access.operation.reset(op)
+        access.current.reset(token)
+
+def now(): return datetime.now(timezone.utc).isoformat()
+def uid(): return uuid4().hex
+
+def get(pid):
+    try: return store.get(pid)
+    except KeyError: raise HTTPException(404, "Project not found")
+
+def mutate(pid, fn):
+    def audited(p):
+        result=fn(p)
+        principal=access.current.get()
+        op=access.operation.get()
+        if principal and op and not op.startswith("GET "):
+            events=p.setdefault("audit",[])
+            events.append({"at":now(),"actor":principal.user,"operation":op})
+            del events[:-2000]
+        return result
+    try: return store.change(pid, audited)
+    except KeyError: raise HTTPException(404, "Project not found")
+    except ValueError as e: raise HTTPException(422, str(e))
+
+class Project(BaseModel):
+    name: str = Field(min_length=1,max_length=100)
+
+class Import(BaseModel):
+    text: str = Field(max_length=2_000_000)
+    commit: bool = False
+
+class Advisory(BaseModel):
+    id: str = Field(min_length=1,max_length=100)
+    component: Literal["os","firmware"]
+    product: str = Field(min_length=1,max_length=100)
+    affected_version: str = Field(min_length=1,max_length=100)
+    fixed_version: str = Field(default="",max_length=100)
+    severity: float = Field(ge=0,le=10)
+    known_exploited: bool = False
+    source: str = Field(min_length=1,max_length=500)
+
+class Advisories(BaseModel):
+    items: list[Advisory] = Field(max_length=1000)
+
+class Simulation(BaseModel):
+    snapshot_id: str
+    failed: list[str] = Field(min_length=1,max_length=100)
+
+class LabStart(BaseModel):
+    template: str
+    snapshot_id: str | None = None
+    target: str | None = None
+
+class CVELookup(BaseModel):
+    cve: str = Field(max_length=32)
+
+class PackageLookup(BaseModel):
+    ecosystem: str = Field(max_length=32)
+    name: str = Field(max_length=200)
+    version: str = Field(max_length=100)
+
+class Correlate(BaseModel):
+    consent_public_lookup: bool = False
+
+class TrainingStart(BaseModel):
+    template: str = Field(max_length=100)
+
+class MissionDecision(BaseModel):
+    step: int = Field(ge=0,le=30)
+    choice: str = Field(max_length=100)
+
+class RecoveryChange(BaseModel):
+    failed: list[str] = Field(max_length=12)
+
+class Behavior(BaseModel):
+    events: list[dict] = Field(max_length=1000)
+
+class MentorQuestion(BaseModel):
+    question: str = Field(min_length=1,max_length=4000)
+
+class Answer(BaseModel):
+    choice: int = Field(ge=0,le=2)
+
+class Evidence(BaseModel):
+    kind: Literal["file","email"]
+    content_base64: str = Field(max_length=340000)
+
+@app.get("/")
+def index(): return FileResponse(ROOT / "index.html")
+
+@app.get("/health")
+def health(): return {"status":"ok"}
+
+from fastapi import APIRouter
+api=APIRouter(prefix="/api", dependencies=[Depends(auth)])
+
+@api.get("/projects")
+def projects():
+    p=access.current.get()
+    return [{"id":r["id"],"name":r["name"]} for r in store.list_projects() if access.permits(p,r)]
+
+@api.post("/projects", status_code=201)
+def create(p: Project):
+    actor=access.current.get()
+    return store.create(uid(),p.name,tenant=actor.tenant,actor=actor.user)
+
+@api.get("/projects/{pid}")
+def project(pid: str):
+    p=get(pid)
+    return {k:v for k,v in p.items() if k not in ("snapshots","audit")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
+
+@api.post("/projects/{pid}/assets/import")
+def import_assets(pid:str, body:Import):
+    def action(p):
+        rows, errors=core.assets_csv(body.text)
+        if body.commit and not errors:
+            assets={a["asset_id"]:a for a in p["assets"]}
+            assets.update({a["asset_id"]:a for a in rows})
+            if len(assets)>10000: raise ValueError("Project asset limit")
+            p["assets"]=list(assets.values())
+        return {"rows":len(rows),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/relationships/import")
+def import_relations(pid:str, body:Import):
+    def action(p):
+        rows, errors=core.relations_csv(body.text,p["assets"])
+        if body.commit and not errors: p["relationships"]=rows
+        return {"rows":len(rows),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
+    return mutate(pid,action)
+
+@api.put("/projects/{pid}/advisories")
+def advisories(pid:str, body:Advisories):
+    def action(p):
+        if len({a.id for a in body.items}) != len(body.items): raise ValueError("Duplicate advisory ID")
+        p["advisories"]=[x.model_dump() for x in body.items]
+        return core.findings(p["assets"],p["advisories"])
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/snapshots")
+def snapshot(pid:str):
+    def action(p):
+        if len(p["snapshots"])>=25: raise ValueError("Snapshot limit reached")
+        key=uid()
+        p["snapshots"][key]={"created":now(),"assets":p["assets"],"relationships":p["relationships"]}
+        return {"id":key}
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/simulations")
+def simulate(pid:str, body:Simulation):
+    def action(p):
+        snap=p["snapshots"].get(body.snapshot_id)
+        if snap is None: raise ValueError("Unknown snapshot")
+        if len(p["simulations"])>=100: raise ValueError("Simulation limit reached")
+        result=core.impact(snap["assets"],snap["relationships"],body.failed)
+        result.update(id=uid(),snapshot_id=body.snapshot_id,created=now())
+        p["simulations"].append(result)
+        return result
+    return mutate(pid,action)
+
+@api.get("/lab-templates")
+def templates(): return labs.public_templates()
+
+def locate(p, rid):
+    for run in p["labs"]:
+        if run["id"]==rid: return run
+    raise ValueError("Unknown lab run")
+
+@api.post("/projects/{pid}/labs")
+def start(pid:str, body:LabStart):
+    if body.template not in labs.TEMPLATES: raise HTTPException(422,"Unknown template")
+    if bool(body.snapshot_id) != bool(body.target): raise HTTPException(422,"Provide both snapshot and target")
+    # Reserve ID before external creation; uncertain jobs can expire by active deadline/TTL.
+    def reserve(p):
+        if len(p["labs"])>=100 or sum(r["state"] in ("requested","ready","provisioning","stopping") for r in p["labs"])>=3: raise ValueError("Lab quota reached")
+        run={"id":uid(),"template":body.template,"created":now(),"state":"requested"}
+        if body.snapshot_id:
+            snap=p["snapshots"].get(body.snapshot_id)
+            if snap is None: raise ValueError("Unknown snapshot")
+            run["scenario"]=scenarios.build(snap,body.template,body.target)
+            run["snapshot_id"]=body.snapshot_id
+        p["labs"].append(run)
+        return run
+    run=mutate(pid,reserve)
+    if labs.controller_mode(): return run
+    try: result=labs.start(run["id"])
+    except Exception:
+        result={"state":"failed","error":"Lab provisioning failed; inspect operator logs"}
+    def finish(p):
+        target=locate(p,run["id"])
+        target.update(result)
+        return target
+    return mutate(pid,finish)
+
+@api.get("/projects/{pid}/labs/{rid}")
+def lab_status(pid:str,rid:str):
+    def action(p):
+        run=locate(p,rid)
+        if not labs.controller_mode() and run["state"] in ("ready","provisioning"):
+            run["state"]=labs.status(run)
+        return run
+    # Read-only endpoint: controller persists its own status; legacy mode computes a view.
+    try: return action(get(pid))
+    except ValueError as e: raise HTTPException(404,str(e))
+
+@api.post("/projects/{pid}/labs/{rid}/answer")
+def answer(pid:str,rid:str,body:Answer):
+    def action(p):
+        run=locate(p,rid)
+        if (run["state"]!="ready" if labs.controller_mode() else labs.status(run)!="ready"): raise ValueError("Lab not ready")
+        template=labs.TEMPLATES[run["template"]]
+        run.update(state="completed",score=100 if body.choice==template["correct"] else 0,debrief=template["debrief"],choice=body.choice)
+        return run
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/labs/{rid}/stop")
+def stop(pid:str,rid:str):
+    def action(p):
+        run=locate(p,rid)
+        if labs.controller_mode():
+            if run["state"] not in ("completed","stopped","expired","failed"): run["state"]="stopping"
+            return run
+        if run["state"]=="requested": raise ValueError("Provisioning in progress")
+        labs.stop(run)
+        if run["state"]!="completed": run["state"]="stopped"
+        return run
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/evidence")
+def analyze(pid:str,body:Evidence):
+    try: data=base64.b64decode(body.content_base64,validate=True)
+    except binascii.Error: raise HTTPException(422,"Invalid base64")
+    def action(p):
+        if len(p["evidence"])>=100: raise ValueError("Evidence limit")
+        result=core.evidence(data,body.kind)
+        if body.kind=="email": result["triage"]=triage.email_triage(data.decode("utf-8",errors="replace")[:200000])
+        p["evidence"].append(result)
+        return result
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/report")
+def report(pid:str):
+    p=get(pid)
+    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":correlation.findings(p),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"intelligence":p.get("intelligence",{}),"components":p.get("components",[]),"package_evidence":p.get("package_evidence",{}),"missions":p.get("missions",[]),"recovery":p.get("recovery",[]),"limitations":"Development alpha; findings and simulations are estimates, not production verification."}
+
+@api.post("/projects/{pid}/intelligence/cve")
+def cve_lookup(pid:str,body:CVELookup):
+    get(pid)
+    try: result=intelligence.lookup_cve(body.cve)
+    except ValueError as e: raise HTTPException(422,str(e))
+    def action(p):
+        items=p.setdefault("intelligence",{})
+        if len(items)>=250 and result["id"] not in items: raise ValueError("Intelligence lookup limit")
+        items[result["id"]]=result
+        return result
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/intelligence/package")
+def package_lookup(pid:str,body:PackageLookup):
+    get(pid)
+    try: result=intelligence.lookup_package(body.ecosystem,body.name,body.version)
+    except ValueError as e: raise HTTPException(422,str(e))
+    except OSError: raise HTTPException(502,"OSV unavailable")
+    def action(p):
+        items=p.setdefault("intelligence",{})
+        key="osv:"+body.ecosystem+":"+body.name+":"+body.version
+        if len(items)>=250 and key not in items: raise ValueError("Intelligence lookup limit")
+        items[key]=result
+        return result
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/components/import")
+def import_components(pid:str,body:Import):
+    def action(p):
+        rows,errors=correlation.parse_components(body.text,p["assets"])
+        if body.commit and not errors:
+            p["components"]=rows
+        return {"rows":len(rows),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/intelligence/correlate")
+def correlate(pid:str,body:Correlate):
+    if not body.consent_public_lookup: raise HTTPException(422,"Explicit public lookup consent required")
+    before=get(pid)
+    results=correlation.refresh(before)
+    def action(p):
+        if p.get("components",[])!=before.get("components",[]): raise ValueError("Inventory changed; retry")
+        cache=p.setdefault("package_evidence",{})
+        cache.update(results["cache"])
+        # Keep only currently inventoried package coordinates.
+        keys={correlation.key(c) for c in p.get("components",[]) if c["public"]}
+        p["package_evidence"]={k:v for k,v in cache.items() if k in keys}
+        return {"queried":results["queried"],"remaining":results["remaining"],"errors":results["errors"],"findings":correlation.findings(p)}
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/audit")
+def audit(pid:str):
+    if access.current.get().role=="viewer": raise HTTPException(403,"Audit requires editor or admin")
+    return get(pid).get("audit",[])
+
+@api.get("/training/catalog")
+def training_catalog(): return training.catalog()
+
+@api.get("/projects/{pid}/patch-plan")
+def patch_plan(pid:str): return training.patch_plan(get(pid))
+
+@api.post("/projects/{pid}/missions")
+def mission_start(pid:str,body:TrainingStart):
+    if body.template not in training.MISSIONS: raise HTTPException(422,"Unknown mission")
+    def action(p):
+        runs=p.setdefault("missions",[])
+        if len(runs)>=100: raise ValueError("Mission limit")
+        run={"id":uid(),"template":body.template,"state":"active","step":0,"points":0,"history":[],"created":now()}
+        runs.append(run)
+        return training.mission_view(run)
+    return mutate(pid,action)
+
+def training_run(p,kind,rid):
+    run=next((r for r in p.get(kind,[]) if r["id"]==rid),None)
+    if run is None: raise HTTPException(404,"Training run not found")
+    return run
+
+@api.get("/projects/{pid}/missions/{rid}")
+def mission_read(pid:str,rid:str): return training.mission_view(training_run(get(pid),"missions",rid))
+
+@api.post("/projects/{pid}/missions/{rid}/decision")
+def mission_decide(pid:str,rid:str,body:MissionDecision):
+    return mutate(pid,lambda p: training.decide(training_run(p,"missions",rid),body.step,body.choice))
+
+@api.post("/projects/{pid}/recovery")
+def recovery_start(pid:str,body:TrainingStart):
+    try: spec=training.scenario(body.template)
+    except ValueError as e: raise HTTPException(422,str(e))
+    def action(p):
+        runs=p.setdefault("recovery",[])
+        if len(runs)>=100 or sum(r["state"] in ("active","requested","ready","provisioning","stopping") for r in runs)>=3: raise ValueError("Recovery limit")
+        live=labs.controller_mode()
+        run={"id":uid(),"template":body.template,"spec":spec,"failed":list(spec["initial_failures"]),"state":"requested" if live else "active","mode":"kubernetes" if live else "local","created":now(),"timeline":[],"observed":{}}
+        run["assessment"]=training.evaluate(spec,run["failed"])
+        runs.append(run)
+        return run
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/recovery/{rid}")
+def recovery_read(pid:str,rid:str): return training_run(get(pid),"recovery",rid)
+
+@api.post("/projects/{pid}/recovery/{rid}/change")
+def recovery_change(pid:str,rid:str,body:RecoveryChange):
+    def action(p):
+        run=training_run(p,"recovery",rid)
+        if run["state"] not in ("active","ready","provisioning"): raise ValueError("Recovery exercise not active")
+        if len(run["timeline"])>=100: raise ValueError("Decision limit reached")
+        failed=sorted(set(body.failed))
+        result=training.evaluate(run["spec"],failed)
+        run.update(failed=failed,assessment=result)
+        run["timeline"].append({"at":now(),"failed":failed,"score":result["score"]})
+        if run["mode"]=="kubernetes":
+            run["state"]="provisioning"
+            run["observed"]={}
+        return run
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/recovery/{rid}/finish")
+def recovery_finish(pid:str,rid:str):
+    def action(p):
+        run=training_run(p,"recovery",rid)
+        if run["state"] not in ("active","ready"): raise ValueError("Recovery exercise not ready")
+        run["state"]="completed"
+        run["score"]=run["assessment"]["score"]
+        return run
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/recovery/{rid}/stop")
+def recovery_stop(pid:str,rid:str):
+    def action(p):
+        run=training_run(p,"recovery",rid)
+        if run["state"] not in ("completed","stopped","expired","failed"):
+            run["state"]="stopping" if run["mode"]=="kubernetes" else "stopped"
+        return run
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/evidence/behavior")
+def behavior(pid:str,body:Behavior):
+    def action(p):
+        if len(p["evidence"])>=100: raise ValueError("Evidence limit")
+        result=triage.behavior_triage(body.events)
+        p["evidence"].append(result)
+        return result
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/mentor")
+def mentor_ask(pid:str,body:MentorQuestion):
+    get(pid)
+    try: return mentor.ask(body.question)
+    except ValueError as e: raise HTTPException(422,str(e))
+    except (OSError,KeyError,TypeError): raise HTTPException(502,"Local mentor unavailable")
+
+app.include_router(api)

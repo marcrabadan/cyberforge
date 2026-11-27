@@ -1,0 +1,3 @@
+asset_id,ecosystem,name,version,public
+app,PyPI,requests,2.19.0,true
+app,PyPI,internal-demo,1.0,false

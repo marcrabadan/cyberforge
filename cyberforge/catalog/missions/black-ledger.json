@@ -1,0 +1,79 @@
+{
+  "id": "black-ledger",
+  "title": "Black Ledger · Data breach response",
+  "role": "Security Architect",
+  "stages": [
+    {
+      "evidence": "Synthetic audit records show authenticated requests returning another customer's account data. Availability is normal.",
+      "question": "What is your first priority?",
+      "choices": [
+        {
+          "id": "choice-0",
+          "label": "Collect every log before changing anything",
+          "points": 3,
+          "feedback": "Evidence improves, but exposure continues."
+        },
+        {
+          "id": "choice-1",
+          "label": "Restrict affected account access and assign evidence collection in parallel",
+          "points": 10,
+          "feedback": "Exposure is contained while evidence is preserved."
+        },
+        {
+          "id": "choice-2",
+          "label": "Restart all services",
+          "points": 0,
+          "feedback": "Unnecessary disruption; authorization defect is not resolved."
+        }
+      ]
+    },
+    {
+      "evidence": "Code review identifies a cache key that omits the resource identifier. Ownership enforcement is disabled.",
+      "question": "What should the repair include?",
+      "choices": [
+        {
+          "id": "choice-0",
+          "label": "Increase cache capacity",
+          "points": 0,
+          "feedback": "Capacity does not repair authorization."
+        },
+        {
+          "id": "choice-1",
+          "label": "Enforce ownership independently of cache, invalidate unsafe entries and test cross-tenant access",
+          "points": 10,
+          "feedback": "The repair addresses both access control and stale authorization decisions."
+        },
+        {
+          "id": "choice-2",
+          "label": "Reduce cache TTL only",
+          "points": 3,
+          "feedback": "Exposure duration may shrink but the defect remains."
+        }
+      ]
+    },
+    {
+      "evidence": "Regression tests pass in isolation. Customer data exposure is confirmed.",
+      "question": "How do you recover?",
+      "choices": [
+        {
+          "id": "choice-0",
+          "label": "Reopen immediately",
+          "points": 2,
+          "feedback": "Production behavior and incident obligations remain unverified."
+        },
+        {
+          "id": "choice-1",
+          "label": "Canary the repair, verify isolation and availability, document scope and involve privacy response",
+          "points": 10,
+          "feedback": "Recovery combines verification, continuity and incident governance."
+        },
+        {
+          "id": "choice-2",
+          "label": "Keep the service down indefinitely",
+          "points": 3,
+          "feedback": "Exposure stops but continuity is unnecessarily impaired."
+        }
+      ]
+    }
+  ]
+}

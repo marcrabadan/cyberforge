@@ -1,0 +1,60 @@
+{{- if eq .Values.labMode "controller" }}
+{{- if not .Values.databaseSecret }}{{ fail "controller mode requires databaseSecret" }}{{ end }}
+{{- if or (not .Values.labNamespace) (eq .Values.labNamespace .Release.Namespace) }}{{ fail "controller requires a separate existing labNamespace" }}{{ end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-controller
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-controller
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}-controller
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-controller
+    spec:
+      serviceAccountName: {{ .Release.Name }}-controller
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: controller
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["python","-m","cyberforge.controller"]
+          env:
+            - name: CYBERFORGE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.databaseSecret }}
+                  key: url
+            - name: CYBERFORGE_LAB_MODE
+              value: controller
+            - name: CYBERFORGE_LAB_NAMESPACE
+              value: {{ .Values.labNamespace | quote }}
+            - name: CYBERFORGE_LAB_IMAGE
+              value: {{ .Values.image | quote }}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+{{- end }}

@@ -1,0 +1,41 @@
+{
+  "id": "iron-shield",
+  "title": "Operation Iron Shield",
+  "role": "Cyber Defence Architect",
+  "briefing": "A virtual communications dependency is unavailable. Determine service impact and coordinate recovery.",
+  "assets": [
+    {
+      "id": "communications",
+      "name": "communications",
+      "type": "virtual-service",
+      "depends_on": []
+    },
+    {
+      "id": "coordination",
+      "name": "coordination",
+      "type": "virtual-service",
+      "depends_on": [
+        "communications"
+      ]
+    },
+    {
+      "id": "service",
+      "name": "service",
+      "type": "virtual-service",
+      "depends_on": [
+        "coordination"
+      ]
+    }
+  ],
+  "initial_failures": [
+    "communications"
+  ],
+  "objectives": [
+    "communications",
+    "coordination",
+    "service"
+  ],
+  "evidence": [
+    "Synthetic loss of communications alert"
+  ]
+}

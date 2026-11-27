@@ -1,0 +1,44 @@
+{
+  "id": "patch-storm",
+  "title": "Operation Patch Storm",
+  "role": "Cyber Defence Engineer",
+  "briefing": "A simulated maintenance failure has taken a network gateway offline. Identify affected services and restore availability. This introductory lab evaluates recovery only, not patch correctness.",
+  "assets": [
+    {
+      "id": "router",
+      "name": "Edge router",
+      "type": "router",
+      "depends_on": []
+    },
+    {
+      "id": "mail",
+      "name": "Mail server",
+      "type": "server",
+      "depends_on": [
+        "router"
+      ]
+    },
+    {
+      "id": "pc",
+      "name": "Operations workstation",
+      "type": "endpoint",
+      "depends_on": [
+        "router",
+        "mail"
+      ]
+    }
+  ],
+  "initial_failures": [
+    "router"
+  ],
+  "objectives": [
+    "router",
+    "mail",
+    "pc"
+  ],
+  "evidence": [
+    "Synthetic maintenance alert: router unavailable",
+    "Mail service health check failed",
+    "Operations workstation reports connectivity loss"
+  ]
+}

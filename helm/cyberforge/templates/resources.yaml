@@ -1,0 +1,159 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-api
+---
+{{- if ne .Values.labMode "local" }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-labs
+  namespace: {{ if eq .Values.labMode "controller" }}{{ required "labNamespace required" .Values.labNamespace }}{{ else }}{{ .Release.Namespace }}{{ end }}
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs/status"]
+    verbs: ["get"]
+  {{- if eq .Values.labMode "controller" }}
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "create", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    verbs: ["patch"]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-labs
+  namespace: {{ if eq .Values.labMode "controller" }}{{ required "labNamespace required" .Values.labNamespace }}{{ else }}{{ .Release.Namespace }}{{ end }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-{{ if eq .Values.labMode "controller" }}controller{{ else }}api{{ end }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: {{ .Release.Name }}-labs
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-lab-isolation
+  namespace: {{ if eq .Values.labMode "controller" }}{{ required "labNamespace required" .Values.labNamespace }}{{ else }}{{ .Release.Namespace }}{{ end }}
+spec:
+  {{- if eq .Values.labMode "controller" }}
+  podSelector: {}
+  {{- else }}
+  podSelector:
+    matchLabels:
+      cyberforge.io/lab: "true"
+  {{- end }}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress: []
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}-api
+      automountServiceAccountToken: {{ eq .Values.labMode "kubernetes" }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: CYBERFORGE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: token
+            {{- if .Values.principalsSecret }}
+            - name: CYBERFORGE_PRINCIPALS_JSON
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.principalsSecret }}
+                  key: principals.json
+            {{- end }}
+            {{- if .Values.databaseSecret }}
+            - name: CYBERFORGE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.databaseSecret }}
+                  key: url
+            {{- end }}
+            - name: CYBERFORGE_LAB_MODE
+              value: {{ .Values.labMode | quote }}
+            - name: CYBERFORGE_LAB_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: CYBERFORGE_LAB_IMAGE
+              value: {{ .Values.image | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.claimName }}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  selector:
+    app: {{ .Release.Name }}
+  ports:
+    - port: 8000
+      targetPort: 8000

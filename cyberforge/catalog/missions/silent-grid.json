@@ -1,0 +1,79 @@
+{
+  "id": "silent-grid",
+  "title": "Silent Grid · Critical infrastructure",
+  "role": "OT Security Architect",
+  "stages": [
+    {
+      "evidence": "A simulated industrial monitoring feed reports contradictory measurements. Physical process state is unknown.",
+      "question": "What is the safest initial response?",
+      "choices": [
+        {
+          "id": "choice-0",
+          "label": "Restart every controller",
+          "points": 0,
+          "feedback": "Uncoordinated changes could compromise operational safety."
+        },
+        {
+          "id": "choice-1",
+          "label": "Coordinate with operators, validate independent measurements and follow approved safe operating procedures",
+          "points": 10,
+          "feedback": "Safety takes precedence over speculative technical action."
+        },
+        {
+          "id": "choice-2",
+          "label": "Assume malicious interference",
+          "points": 2,
+          "feedback": "The cause is not established."
+        }
+      ]
+    },
+    {
+      "evidence": "Independent simulated measurements confirm stable operation; the monitoring path remains unreliable.",
+      "question": "What should be prioritized?",
+      "choices": [
+        {
+          "id": "choice-0",
+          "label": "Preserve operational continuity and investigate the monitoring path with authorized passive evidence",
+          "points": 10,
+          "feedback": "The response separates process safety from digital diagnosis."
+        },
+        {
+          "id": "choice-1",
+          "label": "Perform aggressive discovery across OT",
+          "points": 0,
+          "feedback": "Unnecessary activity may disrupt sensitive systems."
+        },
+        {
+          "id": "choice-2",
+          "label": "Ignore the monitoring issue",
+          "points": 1,
+          "feedback": "Loss of visibility remains a risk."
+        }
+      ]
+    },
+    {
+      "evidence": "A corrected monitoring configuration is available in the isolated test environment.",
+      "question": "What is the next step?",
+      "choices": [
+        {
+          "id": "choice-0",
+          "label": "Deploy immediately everywhere",
+          "points": 0,
+          "feedback": "Unvalidated changes create operational risk."
+        },
+        {
+          "id": "choice-1",
+          "label": "Validate with operators, rehearse rollback and restore monitoring through change control",
+          "points": 10,
+          "feedback": "Recovery is coordinated and reversible."
+        },
+        {
+          "id": "choice-2",
+          "label": "Leave monitoring permanently disabled",
+          "points": 0,
+          "feedback": "Operational visibility remains degraded."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "event-storm",
+  "title": "Operation Event Storm",
+  "role": "Software Architect",
+  "briefing": "A messaging dependency is unavailable. Trace business impact and restore service. Recovery-only scoring.",
+  "assets": [
+    {
+      "id": "broker",
+      "name": "broker",
+      "type": "virtual-service",
+      "depends_on": []
+    },
+    {
+      "id": "consumer",
+      "name": "consumer",
+      "type": "virtual-service",
+      "depends_on": [
+        "broker"
+      ]
+    },
+    {
+      "id": "reporting",
+      "name": "reporting",
+      "type": "virtual-service",
+      "depends_on": [
+        "consumer"
+      ]
+    }
+  ],
+  "initial_failures": [
+    "broker"
+  ],
+  "objectives": [
+    "broker",
+    "consumer",
+    "reporting"
+  ],
+  "evidence": [
+    "Synthetic queue availability alert"
+  ]
+}
