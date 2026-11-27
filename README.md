@@ -1,65 +1,240 @@
 # CyberForge
 
-Cyber defense and resilience workbench. **Development alpha**, not production-ready.
+**Cyber defense and resilience workbench.**
 
-Three areas: Intelligence (inventory, exact-version advisory matching, offline evidence), Infrastructure (relationships, immutable snapshots, dependency impact), Labs (curated defensive exercises and optional Kubernetes jobs).
+Understand enterprise infrastructure, assess vulnerability exposure, rehearse operational changes and train incident response — without connecting to production systems.
 
-## Run locally
+[![CI](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml/badge.svg)](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml)
+![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)
+![Release candidate](https://img.shields.io/badge/status-0.5%20release%20candidate-orange)
 
-Python 3.12+:
-```sh
+**Release status:** 0.5 is a production-hardening candidate, not an approved production release. The production deployment profile is subject to the [release gates](docs/production.md#release-gates-required).
+
+## Why CyberForge?
+
+CyberForge connects infrastructure intelligence with defensive training. Teams can import their asset inventory, identify candidate vulnerabilities, understand business-service dependencies and practice recovery decisions in a controlled environment. It is designed for security architects, SOC analysts, infrastructure teams and cyber defense training.
+
+## Capabilities
+
+| Area | Features |
+| --- | --- |
+| **Overview** | Operations dashboard, project selection and readiness indicators |
+| **Intelligence** | Asset and component inventory, CSV preview and validation, advisory correlation, NVD / CISA KEV / EPSS / OSV lookups, patch-impact planning, offline file and email evidence, behavioral triage |
+| **Infrastructure** | Interactive zone-based topology, dependency mapping, immutable snapshots, deterministic failure propagation and impact paths |
+| **Labs** | Progressive decision missions, recovery exercises, contextual quizzes, persisted decisions, scoring and reports |
+| **Local AI mentor** | Optional Ollama guidance in development host mode; no automatic project-data export or tool execution |
+| **Platform** | FastAPI, SQLite or PostgreSQL, tenant RBAC, audit records, Helm deployment and an independent Kubernetes lab controller |
+
+Vulnerability results are candidates requiring vendor verification. Simulations describe logical dependencies, not verified production service availability. CyberForge does not execute malware, scan production networks or apply patches to real systems.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    UI[Browser operations console] --> API[FastAPI]
+    IDP[OIDC identity provider] -. access tokens .-> UI
+    API --> AUTH[Authentication and tenant RBAC]
+    AUTH --> SERVICES[Inventory / Intelligence / Simulation / Training]
+    SERVICES --> DB[(SQLite development / PostgreSQL)]
+    SERVICES --> FEEDS[NVD / KEV / EPSS / OSV]
+    CTRL[Optional lab controller] --> DB
+    CTRL --> LAB[Dedicated Kubernetes lab namespace]
+    LAB --> JOBS[Fixed Jobs and synthetic asset Deployments]
+```
+
+The API and controller share persistent project state. The API does not mount Kubernetes credentials in controller mode. Only the controller manages trusted synthetic workloads in the dedicated lab namespace. Production defaults to logical simulation without live lab execution.
+
+## Quick start
+
+Requirements: Python 3.12+ and pip.
+
+```bash
+git clone https://github.com/marcrabadan/cyberforge.git
+cd cyberforge
 python -m venv .venv
-. .venv/bin/activate
+source .venv/bin/activate
 pip install -r requirements.txt
+
+export CYBERFORGE_ENV=development
 export CYBERFORGE_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-echo "$CYBERFORGE_TOKEN"
+printf '%s\n' "$CYBERFORGE_TOKEN"
 uvicorn cyberforge.api:app --host 127.0.0.1 --port 8000
 ```
-Open http://127.0.0.1:8000, paste token, create a project, import examples/assets.csv and examples/relationships.csv. Import examples/advisories.json (fictional data) in Intelligence, create a snapshot, simulate failure of an asset, and start an exercise. The UI token stays in memory. API docs at /docs. Local mode uses SQLite and simulated lab results; Kubernetes mode uses benign Jobs only.
 
-```sh
-python -m unittest discover -s tests -v
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000), paste the generated token into the operator token field and connect. Keep the token private. The development profile is for loopback or a trusted local environment only.
+
+### Try your first exercise
+
+1. Create a project in the Overview.
+2. In Intelligence, preview and commit [assets.csv](examples/assets.csv).
+3. In Infrastructure, import [relationships.csv](examples/relationships.csv).
+4. Optionally import [advisories.json](examples/advisories.json) (fictional training data) and review the patch impact plan.
+5. Create a snapshot and simulate a failure of the database asset.
+6. In Labs, launch a recovery exercise or progressive decision mission and review the score.
+7. Export the project report as JSON.
+
+[components.csv](examples/components.csv) illustrates package inventory. External OSV correlation is opt-in and queries only explicitly public package coordinates. Never mark confidential package names as public.
+
+## Training catalog
+
+| Professional decision missions | Recovery scenarios |
+| --- | --- |
+| Black Ledger | Agent Override |
+| Ghost Process | Event Storm |
+| Silent Grid | Ghost Process |
+| | Iron Shield |
+| | Patch Storm |
+| | Silent Grid |
+
+Five additional quick contextual exercises cover patching, endpoint containment, DMZ outages, phishing and malware triage. The declarative catalogs live in [cyberforge/catalog](cyberforge/catalog). Mission decisions and recovery state are persisted per project; scoring is server-side.
+
+In controller mode, recovery exercises can create one benign Deployment per scenario asset. Simulated failures change desired replica counts and the UI reports observed readiness. These are synthetic workloads, not full service-protocol emulation.
+
+## Deployment options
+
+| Mode | Database | Authentication | Labs |
+| --- | --- | --- | --- |
+| Local development | SQLite by default | Operator token or configured principals | Logical simulation |
+| OrbStack development | SQLite or PostgreSQL | Development bearer authentication | Fixed Jobs; controller mode supports per-asset Deployments |
+| Production profile | PostgreSQL with verified TLS | OIDC access tokens | Logical by default; optional validated controller |
+
+### OrbStack (no kind)
+
+Install Docker, Helm and kubectl, and enable Kubernetes in OrbStack. Select the local context:
+
+```bash
+kubectl config use-context orbstack
+export CYBERFORGE_TOKEN="$(openssl rand -hex 32)"
+./scripts/run.sh
 ```
 
-## OrbStack Kubernetes (no kind)
+In a separate terminal:
 
-Select your local OrbStack context explicitly. Install Helm and Docker. Set CYBERFORGE_TOKEN to a strong random token. Run `./scripts/run.sh` (builds local image; install into current context only if it matches ORB_CONTEXT, default orbstack). Then use the port-forward printed by script. `./scripts/down.sh` removes the release; the separately created PVC is retained. The namespace and PVC are intentionally not deleted.
+```bash
+kubectl --context orbstack -n cyberforge port-forward svc/cyberforge 8000:8000
+```
 
-Lab Jobs execute a fixed, benign exercise, not attacker tools or user-supplied commands. No arbitrary workload execution. The namespace is shared with the development API; network policy selects lab pods and denies ingress/egress (requires CNI enforcement). A separate execution cluster/runtime and independent controller are required before untrusted workloads. See docs/roadmap.md.
+Open http://127.0.0.1:8000 and use the token from the first terminal. The script refuses to run when the current Kubernetes context does not match ORB_CONTEXT (default: orbstack).
 
-## Data
+For the independent controller, first provision PostgreSQL and create a Secret in the cyberforge namespace with key `url` containing the connection string. Then set:
 
-Asset CSV: asset_id,type,hostname,zone,criticality,os,os_version,vendor,model,firmware_version. Relationship CSV: source_id,target_id,relation_type (depends_on, connects_to, hosts). depends_on is dependent → prerequisite. Import replaces listed asset IDs, not unspecified assets. Exact product/version advisory matches are **candidate** findings, not proof of vulnerability. Simulation is conservative logical reachability; redundancy modeling is pending. No production connections, live scanning or malware execution.
+```bash
+export CYBERFORGE_DATABASE_SECRET=cyberforge-postgres
+./scripts/run.sh
+```
 
-## Limitations
+The script prepares a separate restricted lab namespace. This mode requires a CNI that enforces NetworkPolicy. To remove the release, use `./scripts/down.sh`; persistent data and secrets are retained. The scripts are intended for development, not production.
 
-Single operator token, one SQLite instance, no multi-tenant RBAC or external advisory sync, no authentic dynamic malware analysis, no automatic production changes. Lab Jobs are benign evidence generation, not full network replicas. Job cleanup uses Kubernetes TTL and explicit stop. Production security, load tests, Helm smoke tests, richer labs and pilot validation remain open.
+### Production deployment
 
-## Development alpha 0.2
+Read the [production deployment and operations guide](docs/production.md) before deploying.
 
-The Infrastructure graph groups nodes by zone, supports filtering and selection, and caps rendering at 150 visible nodes. Select a snapshot and target to create a contextual exercise. Public CVE lookup queries NVD, CISA KEV and EPSS; public package coordinates query OSV. Results are saved as evidence and exported, not automatically treated as verified vulnerabilities or merged into the exact-version advisory matcher. Source outages are distinct from not-listed results. External requests are synchronous and explicitly initiated; no asset hostnames or topology are submitted. Never send private package coordinates.
+Prerequisites:
 
-PostgreSQL is optional: set CYBERFORGE_DATABASE_URL to an existing PostgreSQL database connection string. New instances bootstrap the project table; SQLite data migration is not automatic. To use the separate controller in Kubernetes, create a Secret with key url in the release namespace, and deploy using `helm upgrade --install cyberforge helm/cyberforge -n cyberforge --set labMode=controller --set databaseSecret=YOUR_SECRET` (after the standard PVC/token setup). API pods then have no mounted Kubernetes API token; only the controller has Job permissions. The controller reconciles stored requests every three seconds. Controller and workloads still share a namespace in this development chart: this is not a secure sandbox for arbitrary code. Kubernetes smoke and recovery testing remain necessary.
+- Kubernetes, Helm, TLS ingress with HTTPS enforcement and ingress-level rate limits.
+- PostgreSQL with verified TLS (`sslmode=verify-full`), backups and distinct migration/runtime credentials.
+- OIDC provider issuing RS256 access tokens with the configured issuer, audience and administrator-managed `token_use`, `cf_tenant` and `cf_role` claims.
+- Registry image built, scanned and referenced by immutable SHA-256 digest.
+- Existing database connection Secret and ingress TLS Secret.
 
-## Alpha 0.3 — operator controls
+Initialize the database schema with the migration credential before deploying:
 
-Optional multi-user bearer RBAC: configure CYBERFORGE_PRINCIPALS_JSON as a secret JSON array of records with user, tenant, role (admin/editor/viewer), and sha256 (lowercase hex digest of a randomly generated >=32-byte token). Admins can read all tenants; editors can create and modify their own tenant's projects; viewers are read-only. When configured, legacy token is disabled. Existing projects belong to tenant "default". In Helm use an existing Secret with key principals.json and set principalsSecret. Rotate high-entropy tokens out of band. This is not OIDC and audit is a bounded, mutable project journal, not a tamper-proof compliance log.
+```bash
+# Set CYBERFORGE_DATABASE_URL securely to the migration owner's TLS DSN first.
+python -m cyberforge.db_init
+```
 
-Component CSV (examples/components.csv) enables inventory correlation. Only rows with public=true are queried after explicit consent, up to 5 distinct coordinates per refresh; cached successful evidence is fresh for 24 hours. Private packages never leave the instance via correlation. OSV results are candidates; manually queried CVE aliases can enrich KEV context. No automatic broad NVD CPE applicability or vendor backport proof.
+Grant the runtime role only the permissions documented in the production guide. Supply deployment-specific values in a protected local file based on [values-production.yaml](helm/cyberforge/values-production.yaml).
 
-Migration: stop all writers, back up SQLite, set CYBERFORGE_DATABASE_URL, run `python -m cyberforge.migrate /path/to/cyberforge.db` for source validation, then repeat with --apply. Destination conflicts roll back the entire import; exact repeats skip identical projects. Verify records and restart only after backup and review.
+```bash
+helm upgrade --install cyberforge helm/cyberforge \
+  --namespace cyberforge \
+  -f helm/cyberforge/values-production.yaml \
+  -f /secure/path/values.yaml \
+  --atomic --timeout 5m
+```
 
-Controller Helm mode now requires a pre-created distinct lab namespace with restricted Pod Security admission, network-policy enforcement, and no unrelated workloads. Set labNamespace explicitly (run.sh uses cyberforge-labs when CYBERFORGE_DATABASE_SECRET names a pre-existing PostgreSQL connection Secret). Controller Role is scoped to the lab namespace; API does not mount Kubernetes credentials. All lab namespace traffic is denied by default, resource quotas are set and exercises expire after 30 minutes. This is isolation for trusted synthetic workloads only, not for untrusted malware; use dedicated nodes/cluster and sandbox runtime for that. OrbStack live smoke remains an operator task.
+The production profile requires at least two API replicas, a digest-pinned image, TLS ingress and OIDC. Static operator tokens and direct Kubernetes lab mode are rejected. The browser currently accepts an externally obtained access token; interactive SSO and token renewal are not bundled.
 
-### Deployment smoke test
+Keep `labMode: local` until the dedicated lab namespace, admission controls, network isolation and cleanup have been validated.
 
-With the development instance running and port-forward active, run `python scripts/smoke.py --require-kubernetes` using an editor or admin token in CYBERFORGE_TOKEN. This creates a synthetic smoke project, imports a two-node infrastructure, simulates a dependency failure, waits for the benign Kubernetes Job, submits an answer, checks the report, and requests cleanup. It retains the synthetic project for inspection. Omit --require-kubernetes for the local HTTP test, which also runs in CI. The script does not prove CNI policy enforcement; validate that independently in your OrbStack cluster before allowing other workloads.
+## Data and configuration
 
-## Unified CyberForge (0.4)
+| Variable | Purpose |
+| --- | --- |
+| CYBERFORGE_ENV | development (default) or production |
+| CYBERFORGE_TOKEN | Local development operator token |
+| CYBERFORGE_PRINCIPALS_JSON | Optional development bearer principals and roles |
+| CYBERFORGE_DB | SQLite path (default cyberforge.db) |
+| CYBERFORGE_DATABASE_URL | PostgreSQL DSN; mandatory with verified TLS in production |
+| CYBERFORGE_OIDC_ISSUER / AUDIENCE / JWKS_URL | OIDC configuration; each name uses the CYBERFORGE_OIDC_ prefix |
+| CYBERFORGE_LAB_MODE | local, kubernetes (development), or controller |
+| CYBERFORGE_OLLAMA_MODEL | Optional local mentor model; disabled in production |
 
-This branch integrates the PR #1 training catalog, operations-center navigation, offline evidence triage, patch-impact planning and optional loopback Ollama mentor into PR #2's authenticated FastAPI/SQL persistence architecture. Six recovery scenarios and three progressive decision missions are bundled in cyberforge/catalog. Mission progress persists per project and uses server-side scoring. Recovery shares the canonical dependency engine. The mentor is enabled by CYBERFORGE_OLLAMA_MODEL and requires Ollama on the API server's loopback (host mode, not a separate pod by default). No automatic project data is sent. The old PR #1 HTTP server and host subprocess runtime are deliberately not included. Live cluster and browser visual verification remain required.
+### CSV formats
 
-In controller mode only, recovery scenarios reconcile one fixed benign Deployment per asset in the dedicated lab namespace, scale replicas for synthetic failure and recovery, display observed ready replicas and clean up on stop/completion/30-minute expiry. This is not actual service-protocol emulation. Quotas apply; multiple concurrent scenarios may exhaust the namespace limit. Legacy direct Job mode retains logical recovery only. No kind or host subprocess runtime is used.
+```csv
+asset_id,type,hostname,zone,criticality,os,os_version,vendor,model,firmware_version
+```
 
-## Production profile (0.5 release candidate)
-See docs/production.md for OIDC access-token claims, PostgreSQL TLS, ingress, audit, backup and staging gates. Production refuses static bearer credentials and direct Kubernetes mode. The browser accepts an IdP-issued access token; interactive SSO is not bundled. Do not expose the development profile publicly.
+```csv
+source_id,target_id,relation_type
+```
+
+```csv
+asset_id,ecosystem,name,version,public
+```
+
+Dependency direction is dependent → prerequisite. Relationship types: depends_on, connects_to, hosts. Only mandatory depends_on edges propagate a simulated outage. Re-importing assets updates matching IDs; relationship and component commits replace their respective lists. Criticality is 1–5.
+
+### SQLite to PostgreSQL migration
+
+Stop all writers, back up SQLite, set CYBERFORGE_DATABASE_URL to the destination and initialize its schema. Validate, then apply:
+
+```bash
+python -m cyberforge.migrate /path/to/cyberforge.db
+python -m cyberforge.migrate /path/to/cyberforge.db --apply
+```
+
+The migration is transactional and idempotent for identical project records; conflicts abort the import. Verify migrated data before resuming writes. Historical embedded audit records are not automatically backfilled into the new audit table.
+
+## Security and operations
+
+Production uses verified OIDC access tokens, tenant-scoped roles, database-backed authenticated rate limits and transactional audit events. The application limits request bodies to 4 MiB, projects to 100 per tenant and stored project data to 64 MiB per project. Audit records are not immutable against database administrators; export them to appropriate restricted storage.
+
+- `GET /health`: process liveness.
+- `GET /ready`: database readiness.
+- `X-Request-ID`: request correlation.
+- Structured HTTP events: status, route template, duration and request ID, without request bodies or tokens.
+- Development API documentation: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs); disabled in production.
+
+Use a managed backup/restore strategy, centralized logs, ingress protections, security updates and an independent security review. Do not expose the development profile publicly or treat namespace isolation as a sandbox for hostile code.
+
+## Testing
+
+```bash
+python -m unittest discover -s tests -v
+node --check cyberforge/static/app.js
+node --check cyberforge/static/graph.js
+helm lint helm/cyberforge
+```
+
+For PostgreSQL-specific tests, point CYBERFORGE_DATABASE_URL at a disposable test database, not production.
+
+With a local server running:
+
+```bash
+python scripts/smoke.py
+# For a Kubernetes-backed instance:
+python scripts/smoke.py --require-kubernetes
+```
+
+The smoke test creates a synthetic project and retains it for inspection. CI includes unit and API integration tests, PostgreSQL concurrency and migration tests, authentication tests, HTTP smoke, Helm guardrails, dependency audit and container build. Check the [actual workflow results](https://github.com/marcrabadan/cyberforge/actions) before accepting a release.
+
+## Roadmap and release gates
+
+See [technical roadmap](docs/roadmap.md) and [production guide](docs/production.md).
+
+Before commercial production: validate real IdP integration and token renewal, browser end-to-end flows, staging load and backup/restore, container scanning and supply-chain provenance, cluster isolation (if enabled), monitoring, retention and independent security review. Vendor-specific firmware/OS applicability, redundancy modeling, full protocol emulation and versioned migrations remain future work.
+
+CyberForge is a defensive training and infrastructure analysis platform. It does not claim to be an antivirus, penetration-testing service or certified production security control.
