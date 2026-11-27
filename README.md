@@ -6,9 +6,9 @@ Understand enterprise infrastructure, assess vulnerability exposure, rehearse op
 
 [![CI](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml/badge.svg)](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)
-![Release candidate](https://img.shields.io/badge/status-0.6%20release%20candidate-orange)
+![Release candidate](https://img.shields.io/badge/status-0.7%20release%20candidate-orange)
 
-**Release status:** 0.6 includes the production-hardening profile and advanced training features; it is a release candidate, not an approved production release. The production deployment profile is subject to the [release gates](docs/production.md#release-gates-required).
+**Release status:** 0.7 includes the production-hardening profile and advanced training features; it is a release candidate, not an approved production release. The production deployment profile is subject to the [release gates](docs/production.md#release-gates-required).
 
 ## Why CyberForge?
 
@@ -241,3 +241,6 @@ CyberForge is a defensive training and infrastructure analysis platform. It does
 
 ## 0.6 advanced training (P0–P3)
 Incident Command Center: four authored advanced scenarios plus snapshot-based custom exercises, conditional outcomes, simulated time, risk, exposure, evidence, dependency-weighted availability and illustrative cost units. Infrastructure includes a visual draft editor (150 visible assets), atomic revision-checked saves and declared-control architecture heuristics. Competency reports summarize the current operator's completed incidents in a project. No live exploitation, real cost estimates, compliance certification, or automatic changes to production. See docs/advanced-training.md.
+
+## 0.7 scenario authoring and sector exercises (P4–P5)
+Scenario Studio supports manual authoring and optional local Ollama drafting of bounded text-only scenarios. Explicit human review is required before publication; published drafts use a selected immutable snapshot and the fixed defensive engine. AI authoring is disabled in production, where manual authoring remains available. Collaborative incidents support facilitator, commander, analyst, containment, recovery and observer roles, explicit same-tenant membership by subject ID, attributed decisions, optimistic revisions and separate team scores. Refresh shared exercises to see other decisions. Six fictional sector labs cover industrial continuity, payment integrity, financial fraud, electric utility, healthcare and water utility continuity; restoration requires sector-specific authorization gates. See [P4–P5 guide](docs/sector-training.md).

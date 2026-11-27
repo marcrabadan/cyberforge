@@ -48,3 +48,6 @@ Integrated PR #1's declarative catalog, progressive missions, recovery assessmen
 
 ## P0–P3 advanced training
 Added an initial incident command center, four advanced tabletop labs, custom snapshot incidents, visual topology editor, architecture heuristics and personal competency reports. See docs/advanced-training.md. Production and live browser gates remain open.
+
+## P4–P5
+Implemented initial Scenario Studio, collaborative incidents with role-based actions, and six specialized sector scenarios. AI drafting is opt-in in development and disabled in production; manual authoring remains available. Real-time multi-user push, external identity provisioning and live model/staging validation remain open. See docs/sector-training.md.

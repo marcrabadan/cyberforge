@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer
+from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration
 from .httpguard import HTTPGuard
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -23,7 +23,7 @@ async def lifespan(app):
     await run_in_threadpool(store.ready)
     yield
 
-app = FastAPI(title="CyberForge", version="0.6.0", lifespan=lifespan,
+app = FastAPI(title="CyberForge", version="0.7.0", lifespan=lifespan,
               docs_url=None if settings.production() else "/docs",
               redoc_url=None if settings.production() else "/redoc",
               openapi_url=None if settings.production() else "/openapi.json")
@@ -144,8 +144,21 @@ class MentorQuestion(BaseModel):
 
 class IncidentStart(BaseModel):
     template: str = Field(max_length=100)
+    team: bool = False
     snapshot_id: str | None = Field(default=None,max_length=64)
     target: str | None = Field(default=None,max_length=64)
+
+class ScenarioGenerate(BaseModel):
+    topic: str = Field(min_length=3,max_length=200)
+    sector: Literal["enterprise","industrial","financial","critical-infrastructure"]
+
+class ScenarioPublish(BaseModel):
+    draft: authoring.ScenarioText
+    reviewed: bool = False
+
+class MemberChange(BaseModel):
+    user: str = Field(min_length=1,max_length=200)
+    role: Literal["commander","analyst","containment","recovery","observer"] | None = None
 
 class IncidentDecision(BaseModel):
     revision: int = Field(ge=0,le=12)
@@ -221,7 +234,7 @@ def create(p: Project):
 @api.get("/projects/{pid}")
 def project(pid: str):
     p=get(pid)
-    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
+    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents","authored_scenarios")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
 
 @api.post("/projects/{pid}/assets/import")
 def import_assets(pid:str, body:Import):
@@ -514,14 +527,42 @@ def incident_catalog(): return incidents.catalog()
 
 @api.get("/projects/{pid}/incidents")
 def incident_list(pid:str):
-    actor=access.current.get().user
-    return [{"id":r["id"],"title":r["title"],"state":r["state"]} for r in get(pid).get("incidents",[]) if r["actor"]==actor]
+    actor=access.current.get()
+    return [{"id":r["id"],"title":r["title"],"state":r["state"],"team_role":collaboration.role(r,actor)} for r in get(pid).get("incidents",[]) if collaboration.role(r,actor) is not None]
 
 def own_incident(p,rid):
-    actor=access.current.get().user
-    r=next((x for x in p.get("incidents",[]) if x["id"]==rid and x["actor"]==actor),None)
+    actor=access.current.get()
+    r=next((x for x in p.get("incidents",[]) if x["id"]==rid and collaboration.role(x,actor) is not None),None)
     if r is None: raise HTTPException(404,"Incident not found")
     return r
+
+def incident_view(r):
+    return collaboration.view(r,access.current.get(),incidents.view(r))
+
+@api.get("/projects/{pid}/scenarios")
+def authored_scenarios(pid:str):
+    a=access.current.get()
+    return [{"id":r["id"],"title":r["draft"]["title"],"topic":r["draft"]["topic"]} for r in get(pid).get("authored_scenarios",[]) if r["actor"]==a.user and r["tenant"]==a.tenant]
+
+@api.post("/projects/{pid}/scenarios/generate")
+def generate_scenario(pid:str,body:ScenarioGenerate):
+    get(pid)
+    try: return authoring.generate(body.topic,body.sector)
+    except ValueError as e: raise HTTPException(422,str(e))
+    except (OSError,KeyError,TypeError): raise HTTPException(502,"Local scenario generator unavailable")
+
+@api.post("/projects/{pid}/scenarios")
+def publish_scenario(pid:str,body:ScenarioPublish):
+    if not body.reviewed: raise HTTPException(422,"Human review required")
+    def action(p):
+        a=access.current.get()
+        rows=p.setdefault("authored_scenarios",[])
+        if len(rows)>=50: raise ValueError("Scenario limit reached")
+        draft=authoring.validate(body.draft.model_dump())
+        r={"id":"authored-"+uid(),"draft":draft,"actor":a.user,"tenant":a.tenant,"created":now()}
+        rows.append(r)
+        return {"id":r["id"],"title":draft["title"],"topic":draft["topic"]}
+    return mutate(pid,action)
 
 @api.post("/projects/{pid}/incidents")
 def incident_start(pid:str,body:IncidentStart):
@@ -530,20 +571,47 @@ def incident_start(pid:str,body:IncidentStart):
         if len(runs)>=50: raise ValueError("Incident limit reached")
         snap=p["snapshots"].get(body.snapshot_id) if body.snapshot_id else None
         if body.snapshot_id and snap is None: raise ValueError("Unknown snapshot")
-        r=incidents.start(body.template,uid(),access.current.get().user,now(),snap,body.target)
+        actor=access.current.get()
+        authored=None
+        if body.template.startswith("authored-"):
+            entry=next((x for x in p.get("authored_scenarios",[]) if x["id"]==body.template and x["actor"]==actor.user and x["tenant"]==actor.tenant),None)
+            if entry is None: raise HTTPException(404,"Scenario not found")
+            authored=authoring.spec(entry["draft"])
+        r=incidents.start(body.template,uid(),actor.user,now(),snap,body.target,authored=authored)
+        r.update(owner_tenant=actor.tenant,team_enabled=body.team,team={})
         runs.append(r)
-        return incidents.view(r)
+        return incident_view(r)
     return mutate(pid,action)
 
 @api.get("/projects/{pid}/incidents/{rid}")
-def incident_read(pid:str,rid:str): return incidents.view(own_incident(get(pid),rid))
+def incident_read(pid:str,rid:str): return incident_view(own_incident(get(pid),rid))
 
 @api.post("/projects/{pid}/incidents/{rid}/decision")
 def incident_decide(pid:str,rid:str,body:IncidentDecision):
-    return mutate(pid,lambda p:incidents.decide(own_incident(p,rid),body.revision,body.action))
+    def action(p):
+        r=own_incident(p,rid)
+        actor=access.current.get()
+        if not collaboration.allowed(r,actor,body.action): raise HTTPException(403,"Action not permitted for exercise role")
+        before=len(r["timeline"])
+        incidents.decide(r,body.revision,body.action)
+        r["timeline"][before]["actor"]=actor.user
+        return incident_view(r)
+    return mutate(pid,action)
+
+@api.put("/projects/{pid}/incidents/{rid}/members")
+def member_change(pid:str,rid:str,body:MemberChange):
+    def action(p):
+        r=own_incident(p,rid)
+        if any(ord(c)<32 for c in body.user) or not body.user.strip(): raise ValueError("Invalid user ID")
+        try: collaboration.assign(r,access.current.get(),body.user,body.role)
+        except PermissionError as e: raise HTTPException(403,str(e))
+        return incident_view(r)
+    return mutate(pid,action)
 
 @api.get("/projects/{pid}/competency")
-def competency(pid:str): return incidents.competency(get(pid).get("incidents",[]),access.current.get().user)
+def competency(pid:str):
+    actor=access.current.get()
+    return incidents.competency([r for r in get(pid).get("incidents",[]) if collaboration.owner(r,actor) and not r.get("team_enabled")],actor.user)
 
 @api.get("/projects/{pid}/design")
 def design_read(pid:str): return designer.view(get(pid))

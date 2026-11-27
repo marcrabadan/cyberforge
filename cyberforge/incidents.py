@@ -1,6 +1,6 @@
 """Deterministic, bounded tabletop simulation. No external actions or commands."""
 from copy import deepcopy
-from . import core
+from . import core, sectors
 
 DIMENSIONS=("architecture","detection","investigation","containment","recovery","risk")
 # Each scenario uses authored, simulated evidence and scenario-specific decision effects.
@@ -11,9 +11,10 @@ CATALOG={
  "last-backup":{"title":"Last Backup","topic":"Disaster recovery","difficulty":"advanced","initial":"Synthetic integrity checks indicate database corruption; recent backups are unverified.","target":"database","events":["A restore rehearsal reports an inconsistent checkpoint.","The business requests a recovery-time estimate."],"goal":"Protect surviving copies, validate recovery points and restore critical services.","actions":["isolate","preserve","protect","restore","communicate"],"protect":"Validate recovery point and protect clean backup copies","pressure":"Unchecked corruption increases simulated recovery impact."},
  "custom":{"title":"Enterprise incident","topic":"Snapshot-based exercise","difficulty":"custom","initial":"A simulated incident affects the selected asset in your infrastructure snapshot.","events":["A dependent service reports degraded availability.","The incident owner requests verified recovery evidence."],"goal":"Scope the selected asset, preserve evidence, apply controls and recover dependencies.","actions":["isolate","preserve","protect","restore","communicate"],"protect":"Validate compensating controls and recovery prerequisites","pressure":"An uncontained incident increases simulated disruption."}
 }
+CATALOG.update(sectors.CATALOG)
 LABELS={"isolate":"Contain affected asset","preserve":"Preserve evidence and investigate scope","restore":"Restore and verify service","communicate":"Communicate status and business priorities","wait":"Wait for more information"}
 def catalog():
-    return [{"id":k,"title":v["title"],"topic":v["topic"],"difficulty":v["difficulty"],"goal":v["goal"]} for k,v in CATALOG.items()]
+    return [{"id":k,"title":v["title"],"topic":v["topic"],"difficulty":v["difficulty"],"goal":v["goal"],"sector":v.get("sector","Enterprise")} for k,v in CATALOG.items()]
 
 def demo():
     items=[("gateway","Edge gateway","firewall",5),("application","Application","service",5),("database","Database","server",5),("workstation","Workstation","pc",2),("backup","Backup service","server",4),("identity","Identity service","service",5)]
@@ -21,15 +22,15 @@ def demo():
     edges=[("application","gateway"),("application","database"),("application","identity"),("workstation","identity")]
     return {"assets":assets,"relationships":[{"source_id":a,"target_id":b,"relation_type":"depends_on"} for a,b in edges]}
 
-def start(template,ident,actor,created,snapshot=None,target=None):
-    if template not in CATALOG: raise ValueError("Unknown incident")
-    spec=deepcopy(CATALOG[template])
-    if template=="custom":
+def start(template,ident,actor,created,snapshot=None,target=None,authored=None):
+    if template not in CATALOG and authored is None: raise ValueError("Unknown incident")
+    spec=deepcopy(authored if authored is not None else CATALOG[template])
+    if template=="custom" or authored is not None:
         if not snapshot or not target: raise ValueError("Custom incident requires snapshot and target")
         model={"assets":snapshot["assets"],"relationships":snapshot["relationships"]}
     else:
         if snapshot or target: raise ValueError("Only custom incidents use a snapshot")
-        model=demo(); target=spec["target"]
+        model=spec.pop("model",None) or demo(); target=spec["target"]
     if not model["assets"] or len(model["assets"])>1000 or len(model["relationships"])>5000 or target not in {a["asset_id"] for a in model["assets"]}: raise ValueError("Invalid or oversized incident topology")
     return {"id":ident,"template":template,"title":spec["title"],"actor":actor,"created":created,"state":"active","revision":0,"spec":spec,"model":deepcopy(model),"target":target,"flags":[],"failed":[target],"compromised":[target],"minutes":0,"cost_units":0,"penalties":dict.fromkeys(DIMENSIONS,0),"exposure":40,"evidence":0,"risk":50,"scores":dict.fromkeys(DIMENSIONS,0),"timeline":[{"minute":0,"event":spec["initial"]}]}
 
@@ -42,7 +43,7 @@ def metrics(run):
 
 def view(run):
     spec=run["spec"]
-    choices=[{"id":a,"label":spec["protect"] if a=="protect" else LABELS[a]} for a in spec["actions"] if a not in run["flags"]]
+    choices=[{"id":a,"label":spec["protect"] if a=="protect" else spec["gate_label"] if a==spec.get("gate") else LABELS[a]} for a in spec["actions"] if a not in run["flags"]]
     if run["state"]=="active": choices.append({"id":"wait","label":LABELS["wait"]})
     return {"id":run["id"],"template":run["template"],"title":run["title"],"actor":run["actor"],"state":run["state"],"revision":run["revision"],"goal":spec["goal"],"target":run["target"],"metrics":metrics(run),"scores":{d:max(0,run["scores"][d]-run.get("penalties",{}).get(d,0)) for d in DIMENSIONS},"timeline":run["timeline"],"choices":choices if run["state"]=="active" else [],"assets":run["model"]["assets"],"failed":run["failed"],"compromised":run["compromised"]}
 
@@ -64,13 +65,21 @@ def decide(run,revision,action):
     elif action=="protect":
         run["risk"]=max(0,run["risk"]-35); add("architecture",65); add("risk",50)
         msg="Scenario-specific recovery or mitigation prerequisites are verified in the simulation."
+    elif action==run["spec"].get("gate"):
+        if not {"isolate","protect","preserve"}<=set(flags):
+            penalties["risk"]+=10
+            msg="Authorization deferred until containment, evidence and prerequisites are reviewed."
+            action="gate-rejected"
+        else:
+            add("risk",25);run["risk"]=max(0,run["risk"]-10);msg=run["spec"]["gate_feedback"]
     elif action=="restore":
-        if {"isolate","protect","preserve"}<=set(flags):
+        required={"isolate","protect","preserve"}|({run["spec"]["gate"]} if run["spec"].get("gate") else set())
+        if required<=set(flags):
             run["failed"]=[];run["compromised"]=[];run["exposure"]=0;add("recovery",100)
             msg="Verified simulated restoration succeeds."
         else:
             run["risk"]=min(100,run["risk"]+20);add("recovery",20)
-            msg="Premature restoration is rejected: containment, evidence and prerequisites are incomplete."
+            msg="Premature restoration is rejected: containment, evidence, prerequisites or sector authorization are incomplete."
             # Allow restoration retry after prerequisites; record penalty in timeline.
             penalties["recovery"]+=15; penalties["risk"]+=10
             action="restore-rejected"
@@ -79,7 +88,7 @@ def decide(run,revision,action):
     else:
         penalties["risk"]+=5
         msg="No action taken; simulated time advances."
-    if action not in ("wait","restore-rejected"): flags.append(action)
+    if action not in ("wait","restore-rejected","gate-rejected"): flags.append(action)
     run["timeline"].append({"minute":run["minutes"],"action":action,"event":msg})
     if run["revision"] in (1,3):
         run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["events"][0 if run["revision"]==1 else 1]})
@@ -87,11 +96,11 @@ def decide(run,revision,action):
         run["exposure"]=min(100,run["exposure"]+10);run["risk"]=min(100,run["risk"]+5)
         penalties["containment"]+=5
         run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["pressure"]})
-    if {"isolate","preserve","protect","restore","communicate"}<=set(flags) or run["revision"]>=12:
+    if set(run["spec"]["actions"])<=set(flags) or run["revision"]>=12:
         run["state"]="completed"
     return view(run)
 
 def competency(runs,actor):
-    completed=[r for r in runs if r["actor"]==actor and r["state"]=="completed"]
+    completed=[r for r in runs if r["actor"]==actor and r["state"]=="completed" and not r.get("team")]
     values={d:round(sum(max(0,r["scores"][d]-r.get("penalties",{}).get(d,0)) for r in completed)/len(completed)) if completed else None for d in DIMENSIONS}
     return {"completed":len(completed),"dimensions":values,"limitations":"Internal authored exercise scores, not a validated professional certification."}
