@@ -42,6 +42,8 @@ def validate():
         raise ValueError("Invalid CYBERFORGE_ENV")
     authoring_provider()
     browser_oidc()
+    from . import provisioning
+    provisioning.configuration()
     metrics=os.getenv("CYBERFORGE_METRICS_TOKEN","")
     if metrics and (len(metrics)<24 or any(ord(c)<33 or ord(c)>126 for c in metrics)): raise ValueError("Invalid metrics bearer token")
     endpoint=os.getenv("CYBERFORGE_OTLP_ENDPOINT","")

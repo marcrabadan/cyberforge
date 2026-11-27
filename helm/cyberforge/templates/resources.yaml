@@ -158,6 +158,13 @@ spec:
             - name: CYBERFORGE_OTLP_ENDPOINT
               value: {{ .Values.observability.otlpEndpoint | quote }}
             {{- end }}
+            {{- if .Values.scim.tokenSecret }}
+            - name: CYBERFORGE_SCIM_TOKENS_JSON
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.scim.tokenSecret }}
+                  key: tokens.json
+            {{- end }}
             - name: CYBERFORGE_LAB_MODE
               value: {{ .Values.labMode | quote }}
             - name: CYBERFORGE_LAB_NAMESPACE

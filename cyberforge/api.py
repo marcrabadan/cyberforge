@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry
+from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning
 from .httpguard import HTTPGuard
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -33,6 +33,8 @@ app = FastAPI(title="CyberForge", version="1.0.0-rc.1", lifespan=lifespan,
               redoc_url=None if settings.production() else "/redoc",
               openapi_url=None if settings.production() else "/openapi.json")
 app.add_middleware(HTTPGuard)
+app.add_exception_handler(provisioning.SCIMError,provisioning.error_handler)
+app.include_router(provisioning.router)
 ROOT = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=ROOT), name="static")
 
@@ -66,6 +68,7 @@ async def auth(request: Request, authorization: str = Header(default="")):
     try: principal=await run_in_threadpool(access.authenticate,authorization)
     except (ValueError,TypeError,KeyError): raise HTTPException(503,"Invalid operator authentication configuration")
     if principal is None: raise HTTPException(401,"Unauthorized")
+    if not await run_in_threadpool(provisioning.allowed,principal.tenant,principal.user): raise HTTPException(403,"Identity is not provisioned or active")
     if settings.production():
         if not await run_in_threadpool(store.allow_request,principal.tenant,principal.user,request.method):
             raise HTTPException(429,"Rate limit exceeded",headers={"Retry-After":"60"})

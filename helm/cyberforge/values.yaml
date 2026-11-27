@@ -44,3 +44,7 @@ browserSSO:
 observability:
   metricsSecret: ""
   otlpEndpoint: ""
+
+# Optional SCIM tenant -> SHA256 token digest mapping, Secret key tokens.json.
+scim:
+  tokenSecret: ""

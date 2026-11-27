@@ -28,7 +28,7 @@ class HTTPGuard:
             await output({"type":"http.response.start","status":code,"headers":[(b"content-type",b"application/json"),(b"cache-control",b"no-store"),(b"x-content-type-options",b"nosniff")]})
             await output({"type":"http.response.body","body":b'{"detail":"Request body too large or malformed"}'})
         try:
-            if scope.get("path","").startswith("/api/") and scope["method"] in ("POST","PUT","PATCH","DELETE"):
+            if scope.get("path","").startswith(("/api/","/scim/v2/")) and scope["method"] in ("POST","PUT","PATCH","DELETE"):
                 headers=dict(scope.get("headers",[]))
                 try:
                     declared=int(headers.get(b"content-length",b"0"))

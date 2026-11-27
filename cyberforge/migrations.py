@@ -7,6 +7,7 @@ MIGRATIONS=(
         "CREATE TABLE IF NOT EXISTS request_limits (subject TEXT NOT NULL, window_id BIGINT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(subject,window_id))",
     )),
     (2,("CREATE INDEX IF NOT EXISTS request_limits_window_idx ON request_limits(window_id)",)),
+    (3,("CREATE TABLE IF NOT EXISTS scim_users (id TEXT PRIMARY KEY, tenant TEXT NOT NULL, subject TEXT NOT NULL, username TEXT NOT NULL, active INTEGER NOT NULL, deleted INTEGER NOT NULL, created TEXT NOT NULL, modified TEXT NOT NULL, UNIQUE(tenant,subject), UNIQUE(tenant,username))",)),
 )
 LATEST=MIGRATIONS[-1][0]
 

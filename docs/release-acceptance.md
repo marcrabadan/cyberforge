@@ -17,7 +17,7 @@ Record environment, version/digest, test date, owner, evidence location and appr
 3. Target CNI isolation, controller failure/cleanup and capacity with realistic concurrent lab mix.
 4. Production monitoring, alert routing, operational ownership, incident runbooks and measured performance.
 5. UI accessibility and every scenario's instructional validity. Eight priority labs now have evidence-led alternative containment and scenario-specific debriefs; the remaining labs use the shared fixed decision model. Real customer workflows and privacy/retention review.
-6. Confirm feature scope: current fixed two-tier range and separate protocol suite; no arbitrary infrastructure deployment. SCIM, webhook delivery, full SIEM/ticketing integration and complete compliance mapping are not certified or implemented by this candidate unless explicitly added and tested.
+6. Confirm feature scope: current fixed two-tier range and separate protocol suite; no arbitrary infrastructure deployment. SCIM interoperability, webhook delivery, full SIEM/ticketing integration and complete compliance mapping are not certified or implemented by this candidate unless explicitly added and tested.
 7. Validate 100 concurrent users, 20 simultaneous labs, p95 <500 ms routine operations, and RPO/RTO targets on documented hardware before claiming those figures. Current modeled inventory remains bounded to 1000 assets in supported analysis, not 10,000.
 8. Acceptance and residual-risk sign-off by the deployment owner and independent security reviewer.
 
