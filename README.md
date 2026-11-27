@@ -34,3 +34,9 @@ Asset CSV: asset_id,type,hostname,zone,criticality,os,os_version,vendor,model,fi
 ## Limitations
 
 Single operator token, one SQLite instance, no multi-tenant RBAC or external advisory sync, no authentic dynamic malware analysis, no automatic production changes. Lab Jobs are benign evidence generation, not full network replicas. Job cleanup uses Kubernetes TTL and explicit stop. Production security, load tests, Helm smoke tests, richer labs and pilot validation remain open.
+
+## Development alpha 0.2
+
+The Digital Twin graph groups nodes by zone, supports filtering and selection, and caps rendering at 150 visible nodes. Select a snapshot and target to create a contextual exercise. Public CVE lookup queries NVD, CISA KEV and EPSS; public package coordinates query OSV. Results are saved as evidence and exported, not automatically treated as verified vulnerabilities or merged into the exact-version advisory matcher. Source outages are distinct from not-listed results. External requests are synchronous and explicitly initiated; no asset hostnames or topology are submitted. Never send private package coordinates.
+
+PostgreSQL is optional: set CYBERFORGE_DATABASE_URL to an existing PostgreSQL database connection string. New instances bootstrap the project table; SQLite data migration is not automatic. To use the separate controller in Kubernetes, create a Secret with key url in the release namespace, and deploy using `helm upgrade --install cyberforge helm/cyberforge -n cyberforge --set labMode=controller --set databaseSecret=YOUR_SECRET` (after the standard PVC/token setup). API pods then have no mounted Kubernetes API token; only the controller has Job permissions. The controller reconciles stored requests every three seconds. Controller and workloads still share a namespace in this development chart: this is not a secure sandbox for arbitrary code. Kubernetes smoke and recovery testing remain necessary.

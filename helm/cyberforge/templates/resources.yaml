@@ -3,6 +3,7 @@ kind: ServiceAccount
 metadata:
   name: {{ .Release.Name }}-api
 ---
+{{- if ne .Values.labMode "local" }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -21,7 +22,7 @@ metadata:
   name: {{ .Release.Name }}-labs
 subjects:
   - kind: ServiceAccount
-    name: {{ .Release.Name }}-api
+    name: {{ .Release.Name }}-{{ if eq .Values.labMode "controller" }}controller{{ else }}api{{ end }}
 roleRef:
   kind: Role
   name: {{ .Release.Name }}-labs
@@ -39,6 +40,7 @@ spec:
   ingress: []
   egress: []
 ---
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -56,6 +58,7 @@ spec:
         app: {{ .Release.Name }}
     spec:
       serviceAccountName: {{ .Release.Name }}-api
+      automountServiceAccountToken: {{ eq .Values.labMode "kubernetes" }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -74,6 +77,13 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.existingSecret }}
                   key: token
+            {{- if .Values.databaseSecret }}
+            - name: CYBERFORGE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.databaseSecret }}
+                  key: url
+            {{- end }}
             - name: CYBERFORGE_LAB_MODE
               value: {{ .Values.labMode | quote }}
             - name: CYBERFORGE_LAB_NAMESPACE

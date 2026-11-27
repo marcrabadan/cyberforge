@@ -12,9 +12,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs
+from . import core, store, labs, intelligence, scenarios
 
-app = FastAPI(title="CyberForge Digital Twin", version="0.1.0")
+app = FastAPI(title="CyberForge Digital Twin", version="0.2.0")
 ROOT = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=ROOT), name="static")
 
@@ -73,6 +73,16 @@ class Simulation(BaseModel):
 
 class LabStart(BaseModel):
     template: str
+    snapshot_id: str | None = None
+    target: str | None = None
+
+class CVELookup(BaseModel):
+    cve: str = Field(max_length=32)
+
+class PackageLookup(BaseModel):
+    ecosystem: str = Field(max_length=32)
+    name: str = Field(max_length=200)
+    version: str = Field(max_length=100)
 
 class Answer(BaseModel):
     choice: int = Field(ge=0,le=2)
@@ -161,13 +171,20 @@ def locate(p, rid):
 @api.post("/projects/{pid}/labs")
 def start(pid:str, body:LabStart):
     if body.template not in labs.TEMPLATES: raise HTTPException(422,"Unknown template")
+    if bool(body.snapshot_id) != bool(body.target): raise HTTPException(422,"Provide both snapshot and target")
     # Reserve ID before external creation; uncertain jobs can expire by active deadline/TTL.
     def reserve(p):
         if len(p["labs"])>=100 or sum(r["state"] in ("requested","ready","provisioning") for r in p["labs"])>=3: raise ValueError("Lab quota reached")
         run={"id":uid(),"template":body.template,"created":now(),"state":"requested"}
+        if body.snapshot_id:
+            snap=p["snapshots"].get(body.snapshot_id)
+            if snap is None: raise ValueError("Unknown snapshot")
+            run["scenario"]=scenarios.build(snap,body.template,body.target)
+            run["snapshot_id"]=body.snapshot_id
         p["labs"].append(run)
         return run
     run=mutate(pid,reserve)
+    if labs.controller_mode(): return run
     try: result=labs.start(run["id"])
     except Exception:
         result={"state":"failed","error":"Lab provisioning failed; inspect operator logs"}
@@ -181,7 +198,7 @@ def start(pid:str, body:LabStart):
 def lab_status(pid:str,rid:str):
     def action(p):
         run=locate(p,rid)
-        if run["state"] in ("ready","provisioning"):
+        if not labs.controller_mode() and run["state"] in ("ready","provisioning"):
             run["state"]=labs.status(run)
         return run
     return mutate(pid,action)
@@ -190,7 +207,7 @@ def lab_status(pid:str,rid:str):
 def answer(pid:str,rid:str,body:Answer):
     def action(p):
         run=locate(p,rid)
-        if run["state"]!="ready" or labs.status(run)!="ready": raise ValueError("Lab not ready")
+        if run["state"]!="ready" or (not labs.controller_mode() and labs.status(run)!="ready"): raise ValueError("Lab not ready")
         template=labs.TEMPLATES[run["template"]]
         run.update(state="completed",score=100 if body.choice==template["correct"] else 0,debrief=template["debrief"],choice=body.choice)
         return run
@@ -200,6 +217,9 @@ def answer(pid:str,rid:str,body:Answer):
 def stop(pid:str,rid:str):
     def action(p):
         run=locate(p,rid)
+        if labs.controller_mode():
+            if run["state"] not in ("completed","stopped","expired","failed"): run["state"]="stopping"
+            return run
         if run["state"]=="requested": raise ValueError("Provisioning in progress")
         labs.stop(run)
         if run["state"]!="completed": run["state"]="stopped"
@@ -220,6 +240,32 @@ def analyze(pid:str,body:Evidence):
 @api.get("/projects/{pid}/report")
 def report(pid:str):
     p=get(pid)
-    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":core.findings(p["assets"],p["advisories"]),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"limitations":"Development alpha; findings and simulations are estimates, not production verification."}
+    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":core.findings(p["assets"],p["advisories"]),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"intelligence":p.get("intelligence",{}),"limitations":"Development alpha; findings and simulations are estimates, not production verification."}
+
+@api.post("/projects/{pid}/intelligence/cve")
+def cve_lookup(pid:str,body:CVELookup):
+    get(pid)
+    try: result=intelligence.lookup_cve(body.cve)
+    except ValueError as e: raise HTTPException(422,str(e))
+    def action(p):
+        items=p.setdefault("intelligence",{})
+        if len(items)>=250 and result["id"] not in items: raise ValueError("Intelligence lookup limit")
+        items[result["id"]]=result
+        return result
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/intelligence/package")
+def package_lookup(pid:str,body:PackageLookup):
+    get(pid)
+    try: result=intelligence.lookup_package(body.ecosystem,body.name,body.version)
+    except ValueError as e: raise HTTPException(422,str(e))
+    except OSError: raise HTTPException(502,"OSV unavailable")
+    def action(p):
+        items=p.setdefault("intelligence",{})
+        key="osv:"+body.ecosystem+":"+body.name+":"+body.version
+        if len(items)>=250 and key not in items: raise ValueError("Intelligence lookup limit")
+        items[key]=result
+        return result
+    return mutate(pid,action)
 
 app.include_router(api)

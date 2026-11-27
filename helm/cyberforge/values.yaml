@@ -2,3 +2,6 @@ image: cyberforge:dev
 existingSecret: cyberforge-token
 claimName: cyberforge-data
 labMode: kubernetes
+
+# Existing Secret with key url (PostgreSQL connection string).
+databaseSecret: ""

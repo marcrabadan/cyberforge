@@ -27,3 +27,12 @@ Source of planning: CyberForge Digital Twin space, roadmap v1.0. This repository
 ## Architecture evolution
 
 Current: FastAPI modular service, SQLite, static web UI, Kubernetes Jobs for benign synthetic evidence. Next: PostgreSQL migrations, OIDC/RBAC, independent job controller with persisted reconciliation, network-policy enforcement and dedicated execution environment, graph UI, package inventory. Never run real malware on the API cluster. Use vendor sources with license/rate-limit review and explicit freshness; no live production scanning or changes by default.
+
+## Alpha 0.2 progress
+
+- Zone-filtered SVG topology with selectable nodes, capped at 150 visible nodes.
+- Optional PostgreSQL persistence with row locking and concurrent-write CI test; existing SQLite migration and normalized relational schema pending.
+- Explicit public NVD/KEV/EPSS CVE and OSV package lookups with evidence stored separately; automated ingestion, applicability matching and source rate-limit/cache policy pending.
+- Snapshot-bound exercises with context and logical impact, five curated templates; richer multi-step evaluation and network replicas pending.
+- Optional separate PostgreSQL-backed controller, API token disabled in controller mode, deterministic job IDs and stop reconciliation. Dedicated execution namespace/cluster, stronger isolation, expiry/recovery policies, and production quotas pending.
+- API journey, controller, intelligence fixtures, and PostgreSQL concurrency tests; Helm rendering added to CI.
