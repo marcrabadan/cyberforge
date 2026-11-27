@@ -17,6 +17,9 @@ def evaluate(p,plan):
     return {"project":p["id"],"plan":plan["id"],"baseline":plan["baseline"],"candidate":plan["candidate"],"baseline_sha256":digest(a),"candidate_sha256":digest(b),"passed":all(x["passed"] for x in results),"cases":results,"method":"Modeled single-failure gate, same asset IDs and weights; noncomparable designs fail closed."}
 def execute(p,plan,now):
     result=evaluate(p,plan)|{"at":now.isoformat()}
+    if not result["passed"]:
+        from . import webhooks
+        webhooks.enqueue(p,"regression.failed",plan["id"],now)
     plan.setdefault("history",[]).append(result)
     del plan["history"][:-20]
     plan["next_at"]=(now+timedelta(minutes=plan["interval_minutes"])).isoformat()

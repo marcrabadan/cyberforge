@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning
+from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning, webhooks
 from .httpguard import HTTPGuard
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -232,6 +232,7 @@ class ProjectPolicy(BaseModel):
     restricted: bool=False
     members: dict[str,Literal["viewer","editor"]]=Field(default_factory=dict,max_length=100)
     retention_days: int=Field(default=0,ge=0,le=3650)
+    webhook_enabled: bool=False
 class RecoveryCheckpoint(BaseModel):
     label: str=Field(min_length=1,max_length=80)
 class IncidentDecision(BaseModel):
@@ -308,7 +309,7 @@ def create(p: Project):
 @api.get("/projects/{pid}")
 def project(pid: str):
     p=get(pid)
-    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents","authored_scenarios","learning_assignments","project_acl","control_evidence","regression_plans","sdk_labs")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
+    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents","authored_scenarios","learning_assignments","project_acl","control_evidence","regression_plans","sdk_labs","webhook_outbox","webhook_enabled","webhook_overflow")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
 
 @api.post("/projects/{pid}/assets/import")
 def import_assets(pid:str, body:Import):
@@ -683,7 +684,9 @@ def incident_decide(pid:str,rid:str,body:IncidentDecision):
         if not collaboration.allowed(r,actor,body.action): raise HTTPException(403,"Action not permitted for exercise role")
         before=len(r["timeline"])
         incidents.decide(r,body.revision,body.action)
-        if r["state"]=="completed": r["completed_at"]=now()
+        if r["state"]=="completed":
+            r["completed_at"]=now()
+            webhooks.enqueue(p,"incident.completed",r["id"],datetime.now(timezone.utc))
         r["timeline"][before]["actor"]=actor.user
         return incident_view(r)
     return mutate(pid,action)
@@ -880,15 +883,18 @@ def sdk_publish(pid:str,body:SDKPublish):
 @api.get("/projects/{pid}/administration")
 def project_administration(pid:str):
     p=get(pid);instructor(p)
-    return {"restricted":p.get("project_acl") is not None,"members":p.get("project_acl") or {},"retention_days":p.get("retention_days",0)}
+    return {"restricted":p.get("project_acl") is not None,"members":p.get("project_acl") or {},"retention_days":p.get("retention_days",0),"webhook_enabled":p.get("webhook_enabled",False),"webhook_configured":p.get("tenant","default") in webhooks.configuration(),"webhook_status":[{"id":x["id"],"type":x["kind"],"status":x["status"],"attempts":x["attempts"]} for x in p.get("webhook_outbox",[])],"webhook_overflow":p.get("webhook_overflow",0)}
 
 @api.put("/projects/{pid}/administration")
 def project_policy(pid:str,body:ProjectPolicy):
     def action(p):
         instructor(p)
         if any(not u.strip() or len(u)>200 or any(ord(c)<32 for c in u) for u in body.members): raise ValueError("Invalid user ID")
+        if body.webhook_enabled and p.get("tenant","default") not in webhooks.configuration(): raise ValueError("No approved webhook destination")
         p["project_acl"]=body.members if body.restricted else None;p["retention_days"]=body.retention_days
-        return {"restricted":body.restricted,"members":body.members if body.restricted else {},"retention_days":body.retention_days}
+        p["webhook_enabled"]=body.webhook_enabled
+        if not body.webhook_enabled: webhooks.disable(p)
+        return {"restricted":body.restricted,"members":body.members if body.restricted else {},"retention_days":body.retention_days,"webhook_enabled":body.webhook_enabled}
     return mutate(pid,action)
 
 @api.get("/projects/{pid}/integration-export")

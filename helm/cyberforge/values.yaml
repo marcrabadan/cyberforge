@@ -48,3 +48,7 @@ observability:
 # Optional SCIM tenant -> SHA256 token digest mapping, Secret key tokens.json.
 scim:
   tokenSecret: ""
+
+# Approved per-tenant HTTPS webhook destinations and signing secrets (Secret webhooks.json).
+webhooks:
+  configSecret: ""

@@ -94,6 +94,13 @@ spec:
           ports:
             - containerPort: 8000
           env:
+            {{- if .Values.webhooks.configSecret }}
+            - name: CYBERFORGE_WEBHOOKS_JSON
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.webhooks.configSecret }}
+                  key: webhooks.json
+            {{- end }}
             - name: CYBERFORGE_ENV
               value: {{ if .Values.production }}production{{ else }}development{{ end }}
             {{- if .Values.production }}
