@@ -14,3 +14,14 @@ scenario:
   goal: Preserve evidence and recover the affected service safely.
   protect: Verify recovery prerequisites and independent evidence.
   pressure: Delayed response increases modeled business disruption.
+
+evidence:
+  - Fictional readiness report requires independent verification.
+authorization_label: Obtain independent service owner approval
+score_weights:
+  architecture: 15
+  detection: 15
+  investigation: 15
+  containment: 20
+  recovery: 25
+  risk: 10

@@ -15,3 +15,5 @@ P19: Optional project allowlist with editor/viewer roles for existing identity-p
 New labs: Sovereign Shield (fictional public-service coordination), The Human Factor (defensive social engineering review), Broken Update (rollback and compensating controls), Zero Trust Migration (least-privilege continuity). Shared fixed tabletop mechanics, no real operations.
 
 Production release remains gated on actual CI, representative cluster and IdP, independent review and operational acceptance.
+
+Range checkpoints store desired failed-asset lists (not disk or memory images), support reset and restoration while active, and retain up to 30 changes in observed readiness. SDK v1 optionally accepts ten fictional evidence strings, a custom authorization label for the fixed authorization action, and six dimension weights totaling 100 for a separate weighted score; base scoring and safety prerequisites remain fixed.

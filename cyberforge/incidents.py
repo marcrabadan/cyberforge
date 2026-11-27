@@ -46,7 +46,9 @@ def view(run):
     spec=run["spec"]
     choices=[{"id":a,"label":spec["protect"] if a=="protect" else spec["gate_label"] if a==spec.get("gate") else LABELS[a]} for a in spec["actions"] if a not in run["flags"]]
     if run["state"]=="active": choices.append({"id":"wait","label":LABELS["wait"]})
-    return {"id":run["id"],"template":run["template"],"title":run["title"],"actor":run["actor"],"state":run["state"],"revision":run["revision"],"goal":spec["goal"],"target":run["target"],"metrics":metrics(run),"scores":{d:max(0,run["scores"][d]-run.get("penalties",{}).get(d,0)) for d in DIMENSIONS},"timeline":run["timeline"],"choices":choices if run["state"]=="active" else [],"assets":run["model"]["assets"],"failed":run["failed"],"compromised":run["compromised"]}
+    weights=spec.get("sdk_weights",{})
+    weighted=round(sum(max(0,run["scores"][d]-run.get("penalties",{}).get(d,0))*w for d,w in weights.items())/100) if weights else None
+    return {"sdk_weighted_score":weighted,"id":run["id"],"template":run["template"],"title":run["title"],"actor":run["actor"],"state":run["state"],"revision":run["revision"],"goal":spec["goal"],"target":run["target"],"metrics":metrics(run),"scores":{d:max(0,run["scores"][d]-run.get("penalties",{}).get(d,0)) for d in DIMENSIONS},"timeline":run["timeline"],"choices":choices if run["state"]=="active" else [],"assets":run["model"]["assets"],"failed":run["failed"],"compromised":run["compromised"]}
 
 def decide(run,revision,action):
     if run["state"]!="active" or revision!=run["revision"]: raise ValueError("Stale or completed incident")

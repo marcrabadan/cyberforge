@@ -55,6 +55,11 @@ def reconcile(run,api=None):
         observed[asset["asset_id"]]={"desired":desired,"ready":ready,"expected_ready":expected,"converged":ready==expected and (d.status.replicas or 0)==desired}
     for asset in run["spec"]["assets"]:
         observed[asset["asset_id"]]["profile"]=service_lab.profile(asset)
+    if observed!=run.get("observed"):
+        from datetime import datetime,timezone
+        telemetry=run.setdefault("readiness_history",[])
+        telemetry.append({"at":datetime.now(timezone.utc).isoformat(),"observed":observed})
+        del telemetry[:-30]
     run["observed"]=observed
     run["state"]="ready" if all(v["converged"] for v in observed.values()) else "provisioning"
 

@@ -73,7 +73,11 @@ def now(): return datetime.now(timezone.utc).isoformat()
 def uid(): return uuid4().hex
 
 def get(pid):
-    try: return store.get(pid)
+    try:
+        p=store.get(pid)
+        principal=access.current.get()
+        if principal and organization.role(principal,p) is None: raise HTTPException(404,"Project not found")
+        return p
     except KeyError: raise HTTPException(404, "Project not found")
 
 def mutate(pid, fn):
@@ -208,6 +212,8 @@ class ProjectPolicy(BaseModel):
     restricted: bool=False
     members: dict[str,Literal["viewer","editor"]]=Field(default_factory=dict,max_length=100)
     retention_days: int=Field(default=0,ge=0,le=3650)
+class RecoveryCheckpoint(BaseModel):
+    label: str=Field(min_length=1,max_length=80)
 class IncidentDecision(BaseModel):
     revision: int = Field(ge=0,le=12)
     action: str = Field(max_length=40)
@@ -633,13 +639,15 @@ def incident_start(pid:str,body:IncidentStart):
             spec=entry["spec"]
             if body.snapshot_id or body.target: raise ValueError("SDK lab uses its published snapshot and target")
             snap=p["snapshots"].get(spec["snapshot_id"]); body.target=spec["target"]
-            authored=authoring.spec(spec["scenario"])
+            authored=lab_sdk.engine_spec(spec)
         if body.template.startswith("authored-"):
             entry=next((x for x in p.get("authored_scenarios",[]) if x["id"]==body.template and x["actor"]==actor.user and x["tenant"]==actor.tenant),None)
             if entry is None: raise HTTPException(404,"Scenario not found")
             authored=authoring.spec(entry["draft"])
         r=incidents.start(body.template,uid(),actor.user,now(),snap,body.target,authored=authored)
         r.update(owner_tenant=actor.tenant,team_enabled=body.team,team={})
+        if authored and authored.get("sdk_evidence"):
+            r["timeline"].extend({"minute":0,"category":"context","asset":r["target"],"event":x} for x in authored["sdk_evidence"])
         runs.append(r)
         return incident_view(r)
     return mutate(pid,action)
@@ -688,6 +696,34 @@ def require_snapshot(p,sid):
     s=p["snapshots"].get(sid)
     if s is None: raise HTTPException(404,"Snapshot not found")
     return s
+
+def checkpoint_run(p,rid):
+    run=training_run(p,"recovery",rid)
+    if run["state"] not in ("active","ready","provisioning"): raise ValueError("Recovery run is not active")
+    return run
+
+@api.post("/projects/{pid}/recovery/{rid}/checkpoints")
+def save_checkpoint(pid:str,rid:str,body:RecoveryCheckpoint):
+    def action(p):
+        r=checkpoint_run(p,rid); rows=r.setdefault("checkpoints",[])
+        if len(rows)>=10: raise ValueError("Checkpoint limit")
+        rows.append({"id":uid(),"label":body.label,"failed":list(r["failed"]),"created":now()})
+        return r
+    return mutate(pid,action)
+
+def change_checkpoint(p,rid,cid):
+    r=checkpoint_run(p,rid)
+    failed=r["spec"]["initial_failures"] if cid=="initial" else next((x["failed"] for x in r.get("checkpoints",[]) if x["id"]==cid),None)
+    if failed is None: raise HTTPException(404,"Checkpoint not found")
+    if len(r["timeline"])>=100: raise ValueError("Decision limit reached")
+    r["failed"]=list(failed);r["assessment"]=training.evaluate(r["spec"],r["failed"])
+    r["timeline"].append({"at":now(),"failed":r["failed"],"score":r["assessment"]["score"],"checkpoint":cid})
+    if r["mode"]=="kubernetes": r["state"]="provisioning";r["observed"]={}
+    return r
+
+@api.post("/projects/{pid}/recovery/{rid}/checkpoints/{cid}/restore")
+def restore_checkpoint(pid:str,rid:str,cid:str):
+    return mutate(pid,lambda p:change_checkpoint(p,rid,cid))
 
 @api.get("/projects/{pid}/resilience/{sid}")
 def resilience_assessment(pid:str,sid:str):
@@ -811,7 +847,7 @@ def sdk_publish(pid:str,body:SDKPublish):
     except ValueError as e: raise HTTPException(422,str(e))
     def action(p):
         snap=require_snapshot(p,spec["snapshot_id"])
-        if spec["target"] not in {a["asset_id"] for a in snap["assets"]}: raise ValueError("Unknown snapshot target")
+        if spec["target"] not in {a["asset_id"] for a in snap["assets"]}: raise HTTPException(422,"Unknown snapshot target")
         if not body.reviewed: return {"preview":spec,"published":False}
         instructor(p)
         rows=p.setdefault("sdk_labs",[])
