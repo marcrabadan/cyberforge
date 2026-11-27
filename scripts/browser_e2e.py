@@ -26,6 +26,8 @@ def main():
         click("designLoad");done();expect(page.locator("#designCanvas svg")).to_be_visible()
         click("snapshot");done()
         click("resilienceRun");done();expect(page.locator("#resilienceOutput")).to_contain_text("Resilience score")
+        fill("regFailures","db");click("regCreate");done();expect(page.locator("#regOutput")).to_contain_text('"passed": true')
+        page.locator("#iacFormat").select_option("compose");page.locator("#iacFile").set_input_files({"name":"compose.yaml","mimeType":"text/yaml","buffer":b"services:\n  sample:\n    image: example\n"});click("iacPreview");done();expect(page.locator("#iacOutput")).to_contain_text("sample");click("iacCommit");done()
         page.locator('[data-tab="labs"]').click()
         page.locator("#incidentTemplate").select_option("black-horizon")
         click("incidentStart");done();expect(page.locator("#incidentView")).to_contain_text("Black Horizon")

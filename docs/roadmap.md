@@ -57,3 +57,6 @@ Initial implementations of fixed service fixtures, adaptive logical incidents, s
 
 ## 0.9 validation
 Real disposable protocol suite, incident-scoped normalized log imports, exhaustive single-failure assessment, Chromium E2E and cluster isolation/restore verification. Production release remains gated on representative deployment and independent review. See docs/validation.md.
+
+## P12, P13, P14, P16, P18, P19
+Initial connected range, offline IaC metadata import, scheduled modeled regression gates, control evidence themes, versioned declarative SDK and project governance/export. Remaining: full enterprise orchestration, authoritative framework mapping, interactive SSO/SCIM and managed integrations. P15 and P17 intentionally not included.

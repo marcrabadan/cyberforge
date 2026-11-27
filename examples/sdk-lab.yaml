@@ -1,0 +1,16 @@
+apiVersion: cyberforge/v1
+kind: IncidentLab
+name: example-continuity
+version: 1.0.0
+snapshot_id: REPLACE_WITH_SNAPSHOT_ID
+target: REPLACE_WITH_ASSET_ID
+scenario:
+  title: Fictional continuity review
+  topic: Defensive service recovery
+  initial: A fictional service reports an unexpected interruption.
+  events:
+    - The service owner requests independent health verification.
+    - The recovery team requests an authorized restoration plan.
+  goal: Preserve evidence and recover the affected service safely.
+  protect: Verify recovery prerequisites and independent evidence.
+  pressure: Delayed response increases modeled business disruption.

@@ -9,7 +9,11 @@ def main():
         r=client.request(method,path,**kwargs);r.raise_for_status();return r.json()
     project=req("POST","/projects",json={"name":"Controller smoke"})["id"]
     base="/projects/"+project+"/recovery"
-    run=req("POST",base,json={"template":"service-continuity"})
+    for template in ("service-continuity","connected-range"):
+        exercise(req,base,context,ns,template)
+
+def exercise(req,base,context,ns,template):
+    run=req("POST",base,json={"template":template})
     assert run["mode"]=="kubernetes",run
     url=base+"/"+run["id"]
     def poll(predicate,seconds=180):
@@ -21,18 +25,22 @@ def main():
         raise AssertionError("Controller did not reach expected state: "+json.dumps(r))
     try:
         r=poll(lambda x:x["state"]=="ready")
-        assert r["observed"]["dns"]["desired"]==0 and r["observed"]["dns"]["ready"]==0,r
+        if template=="service-continuity":
+            assert r["observed"]["dns"]["desired"]==0 and r["observed"]["dns"]["ready"]==0,r
+        else:
+            assert r["observed"]["backend"]["ready"]==0 and r["observed"]["gateway"]["desired"]==1 and r["observed"]["gateway"]["ready"]==0,r
         req("POST",url+"/change",json={"failed":[]})
         r=poll(lambda x:x["state"]=="ready" and all(v["ready"]==1 for v in x["observed"].values()))
         assert r["assessment"]["score"]==100,r
-        assert {v["profile"] for v in r["observed"].values()}=={"http","dns","database","broker","identity"},r
+        if template=="service-continuity": assert {v["profile"] for v in r["observed"].values()}=={"http","dns","database","broker","identity"},r
+        else: assert r["observed"]["gateway"]["ready"]==1,r
         print("PASS: real Kubernetes workload reconciliation and protocol fixture readiness")
     finally:
         req("POST",url+"/stop")
         poll(lambda x:x["state"]=="stopped")
     end=time.monotonic()+120
     while time.monotonic()<end:
-        raw=subprocess.check_output(["kubectl","--context",context,"-n",ns,"get","deployments,pods","-l","cyberforge.io/run="+run["id"],"-o","json"],text=True)
+        raw=subprocess.check_output(["kubectl","--context",context,"-n",ns,"get","deployments,pods,services,networkpolicies","-l","cyberforge.io/run="+run["id"],"-o","json"],text=True)
         if not json.loads(raw)["items"]:
             print("PASS: controller stop removes actual lab deployments and pods");return
         time.sleep(3)
