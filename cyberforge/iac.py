@@ -24,19 +24,38 @@ def parse(fmt,text):
         key=str(key); name=str(name);zone=str(zone)
         for v in (key,name,zone):
             if len(v)>240 or not re.fullmatch(r"[A-Za-z0-9_.:/\[\]\" -]+",v): raise ValueError("Unsupported resource identifier")
-        ident="iac-"+hashlib.sha256(key.encode()).hexdigest()[:20]
+        ident="iac-"+hashlib.sha256((("kubernetes" if fmt=="helm" else fmt)+":"+key).encode()).hexdigest()[:20]
         if len(assets)>=1000 and key not in assets: raise ValueError("Resource limit")
         assets[key]={"asset_id":ident,"hostname":name[:200],"type":kind,"zone":zone[:200],"criticality":3,"os":"","os_version":"","vendor":"","model":"","firmware_version":""}
         return key
     links=[]
     if fmt in ("kubernetes","helm"):
         allowed={"Deployment","StatefulSet","DaemonSet","Service","Ingress","Job","CronJob","Pod"}
+        workloads=[];services=[];ingresses=[]
         for d in docs:
             if not isinstance(d,dict) or d.get("kind") not in allowed: continue
-            m=d.get("metadata") or {}; name=m.get("name");zone=m.get("namespace","default")
+            m=d.get("metadata") or {}; name=m.get("name");zone=m.get("namespace","default");kind=d["kind"]
             if not name: continue
-            add(str(zone)+"/"+d["kind"]+"/"+str(name),name,"service" if d["kind"] in ("Service","Ingress") else "application",zone)
-        warnings.append("Selectors and runtime dependencies are not inferred. Helm input must be rendered manifests.")
+            key=add(str(zone)+"/"+kind+"/"+str(name),name,"service" if kind in ("Service","Ingress") else "application",zone)
+            spec=d.get("spec") or {}
+            if kind in ("Deployment","StatefulSet","DaemonSet","Pod"):
+                labels=m.get("labels",{}) if kind=="Pod" else (spec.get("template") or {}).get("metadata",{}).get("labels",{})
+                if isinstance(labels,dict): workloads.append((key,zone,labels))
+            elif kind=="Service": services.append((key,zone,spec.get("selector",{})))
+            elif kind=="Ingress": ingresses.append((key,zone,spec))
+        for key,zone,selector in services:
+            if not isinstance(selector,dict) or not selector: continue
+            matches=[k for k,z,labels in workloads if z==zone and all(labels.get(x)==v for x,v in selector.items())]
+            if len(matches)==1: links.append((key,matches[0]))
+            elif len(matches)>1: warnings.append("Multiple workload matches; review redundancy rather than assuming mandatory dependencies.")
+        for key,zone,spec in ingresses:
+            backends=[spec.get("defaultBackend",{})]
+            for rule in spec.get("rules",[]):
+                backends.extend(path.get("backend",{}) for path in (rule.get("http") or {}).get("paths",[]))
+            for backend in backends:
+                svc=backend.get("service",{}).get("name")
+                if isinstance(svc,str): links.append((key,str(zone)+"/Service/"+svc))
+        warnings.append("Only unambiguous service selectors and explicit ingress backends inferred; review dependency semantics. Helm input must be rendered manifests.")
     elif fmt=="compose":
         d=docs[0] if docs else None
         if not isinstance(d,dict) or not isinstance(d.get("services"),dict): raise ValueError("Expected Compose services mapping")
@@ -52,7 +71,19 @@ def parse(fmt,text):
             if not isinstance(item,dict) or item.get("mode")!="managed" or item.get("change",{}).get("actions")==["delete"]: continue
             address=item.get("address")
             if isinstance(address,str): add(address,address,"other","Terraform")
-        warnings.append("Only managed resource addresses; plan values and dependency inference are excluded.")
+        config=d.get("configuration",{}).get("root_module",{})
+        def explicit(module,prefix="",level=0):
+            if level>15 or not isinstance(module,dict): return
+            for r in module.get("resources",[]):
+                address=r.get("address")
+                if isinstance(address,str):
+                    source=prefix+address
+                    for target in r.get("depends_on",[]):
+                        if isinstance(target,str) and source in assets and prefix+target in assets: links.append((source,prefix+target))
+            for name,call in (module.get("module_calls") or {}).items():
+                explicit(call.get("module",{}),prefix+"module."+name+".",level+1)
+        explicit(config)
+        warnings.append("Managed resource addresses and exact explicit depends_on only; plan values and ambiguous references excluded.")
     elif fmt=="ansible":
         d=docs[0] if docs else None
         if not isinstance(d,dict): raise ValueError("Expected YAML inventory")

@@ -805,6 +805,7 @@ def regression_create(pid:str,body:RegressionPlan):
     def action(p):
         plans=p.setdefault("regression_plans",[])
         if len(plans)>=20: raise ValueError("Regression plan limit")
+        if len(set(body.failures))!=len(body.failures): raise ValueError("Duplicate failure IDs")
         plan=body.model_dump()|{"id":uid(),"enabled":True,"history":[]}
         regression.execute(p,plan,datetime.now(timezone.utc))
         plans.append(plan);return plan

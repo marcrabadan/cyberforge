@@ -38,3 +38,5 @@ Optional Scenario Studio generation: off by default. Enable only an approved pri
 
 ## Automated verification in 0.9
 CI now exercises browser workflows, database dump/restore, real isolated protocol transactions and the chart network policy using a disposable k3d cluster. These checks do not certify the target environment. Run the isolation verification on a disposable representative cluster with the intended CNI and restricted admission; CI also exercises actual controller reconciliation and cleanup on the disposable cluster; repeat in the representative staging cluster. Production OIDC browser SSO and token renewal, real IdP TLS, performance SLOs, backup retention/PITR, external monitoring and independent security signoff remain gates.
+
+0.10 adds optional browser OIDC Authorization Code + PKCE with in-memory token renewal; configure the public client and issuer-origin endpoints as described in [governance](governance.md). Production IdP browser validation, provider logout/revocation, SCIM and independent security acceptance remain required. Do not treat the feature as a certified SSO integration.

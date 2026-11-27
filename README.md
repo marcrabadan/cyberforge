@@ -6,9 +6,9 @@ Understand enterprise infrastructure, assess vulnerability exposure, rehearse op
 
 [![CI](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml/badge.svg)](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)
-![Release candidate](https://img.shields.io/badge/status-0.9%20release%20candidate-orange)
+![Release candidate](https://img.shields.io/badge/status-0.10%20release%20candidate-orange)
 
-**Release status:** 0.9 includes the production-hardening profile and advanced training features; it is a release candidate, not an approved production release. The production deployment profile is subject to the [release gates](docs/production.md#release-gates-required).
+**Release status:** 0.10 includes the production-hardening profile and advanced training features; it is a release candidate, not an approved production release. The production deployment profile is subject to the [release gates](docs/production.md#release-gates-required).
 
 ## Why CyberForge?
 
@@ -154,7 +154,7 @@ helm upgrade --install cyberforge helm/cyberforge \
   --atomic --timeout 5m
 ```
 
-The production profile requires at least two API replicas, a digest-pinned image, TLS ingress and OIDC. Static operator tokens and direct Kubernetes lab mode are rejected. The browser currently accepts an externally obtained access token; interactive SSO and token renewal are not bundled.
+The production profile requires at least two API replicas, a digest-pinned image, TLS ingress and OIDC. Static operator tokens and direct Kubernetes lab mode are rejected. The browser currently accepts an externally obtained access token; optional browser SSO and token renewal require an approved public OIDC client.
 
 Keep `labMode: local` until the dedicated lab namespace, admission controls, network isolation and cleanup have been validated.
 
@@ -252,4 +252,6 @@ Fixed HTTP services with real DNS loopback and SQLite checks, local queue and id
 Run `./scripts/protocol-lab.sh` to exercise real disposable PostgreSQL SQL, RabbitMQ AMQP, and Keycloak OIDC services on an internal Docker network. No host ports are exposed. The normalized JSONL output can be imported into an incident in SOC Investigation Workspace with explicit authorization and source provenance. The existing Kubernetes recovery pods still use bounded service fixtures; the real-protocol suite is a separate disposable lab, not a live replacement in every recovery exercise. Resilience now evaluates every supported asset for single-failure impact. CI adds Chromium UI tests, database backup/restore and a disposable k3d isolation and controller lifecycle check (not kind). Run `./scripts/verify_isolation.sh --context orbstack --confirm-disposable` against a disposable local environment; requires kubectl, Helm and Python with PyYAML. See docs/validation.md for release boundaries.
 
 ## 0.10 infrastructure lifecycle and governance
-Connected Enterprise Range (fixed gateway/backend HTTP dependency in controller mode), offline IaC metadata import, scheduled snapshot regression plans, evidence-backed illustrative control checklists, reviewed versioned SDK templates, project-level access policy, optional incident retention and pull-based integration JSON. Four additional tabletop labs: Sovereign Shield, The Human Factor, Broken Update and Zero Trust Migration. See [governance and range guide](docs/governance.md). The new release remains a candidate; production browser SSO, SCIM, external webhooks, full clause-level compliance and arbitrary enterprise topology deployment are not implemented.
+Connected Enterprise Range (fixed gateway/backend HTTP dependency in controller mode), offline IaC metadata import, scheduled snapshot regression plans, evidence-backed illustrative control checklists, reviewed versioned SDK templates, project-level access policy, optional incident retention and pull-based integration JSON. Four additional tabletop labs: Sovereign Shield, The Human Factor, Broken Update and Zero Trust Migration. See [governance and range guide](docs/governance.md). The new release remains a candidate; SCIM, external webhooks, full clause-level compliance and arbitrary enterprise topology deployment are not implemented.
+
+Optional browser SSO (Authorization Code with PKCE and in-memory renewal), range checkpoints, SDK evidence and weights, and an offline regression gate CLI are documented in the governance guide. Real IdP browser integration must be validated in staging.
