@@ -1,0 +1,29 @@
+# Technical and functional roadmap
+
+Source of planning: CyberForge Digital Twin space, roadmap v1.0. This repository starts from an empty main (only .gitignore); this alpha is a vertical slice, not the completed MVP. Prefer defensive outcomes and avoid unnecessary modules.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 0 | Existing repository baseline, data contracts, threat model | Baseline inspected; formal ADR/threat model pending |
+| 1 | CSV assets, components, projects, RBAC, audit | CSV assets and single-operator projects scaffolded; components, RBAC, audit pending |
+| 2 | Graph, immutable snapshots, blast radius | Basic directed dependencies implemented; interactive topology, redundancy pending |
+| 3 | CVE intelligence and prioritization | Imported exact-version advisory candidates; NVD/OSV/KEV/EPSS, vendor version matching pending |
+| 4 | Kubernetes labs, evidence and scoring | Two curated exercises and fixed Job orchestration scaffolded; isolated controller, real lab networking and reconciliation pending |
+| 5 | Reporting, acceptance, pilot | JSON report and unit tests; real end-to-end/benchmarks/pilots pending |
+| P1 | SBOM, patch planning, EML and malware evidence, contextual labs | Offline metadata foundation; deeper safe static analysis and workflows pending |
+| P2 | Integrations, dynamic malware sandbox, AI, high fidelity | Deferred until commercial/security validation |
+
+## Acceptance gates
+
+- CSV preview + atomic commit, repeat import without duplicates, 1,000-row fixture, errors by row.
+- Asset/component identity and provenance; relationships with redundancy and cycles; snapshot immutability.
+- CVE source evidence, vendor backport handling, unknown versions remain unknown; explain risk.
+- Two meaningful defensive labs launched from UI; tests of cleanup, restart reconciliation, TTL, network isolation and quotas.
+- RBAC/tenant separation in every object access, audit, artifact controls and backup/restore.
+- 1,000 assets import ≤60 s, 5,000 edges simulation ≤5 s on documented hardware; lab launch ≤120 s; proposed objectives, not measured.
+- Helm and OrbStack smoke tests; release only after integration and security review.
+- Reports with evidence, assumptions, scores and mitigations.
+
+## Architecture evolution
+
+Current: FastAPI modular service, SQLite, static web UI, Kubernetes Jobs for benign synthetic evidence. Next: PostgreSQL migrations, OIDC/RBAC, independent job controller with persisted reconciliation, network-policy enforcement and dedicated execution environment, graph UI, package inventory. Never run real malware on the API cluster. Use vendor sources with license/rate-limit review and explicit freshness; no live production scanning or changes by default.

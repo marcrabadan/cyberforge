@@ -1,0 +1,36 @@
+# CyberForge Digital Twin
+
+Cyber defense and resilience workbench. **Development alpha**, not production-ready.
+
+Three areas: Intelligence (inventory, exact-version advisory matching, offline evidence), Digital Twin (relationships, immutable snapshots, dependency impact), Labs (curated defensive exercises and optional Kubernetes jobs).
+
+## Run locally
+
+Python 3.12+:
+```sh
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+export CYBERFORGE_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+echo "$CYBERFORGE_TOKEN"
+uvicorn cyberforge.api:app --host 127.0.0.1 --port 8000
+```
+Open http://127.0.0.1:8000, paste token, create a project, import examples/assets.csv and examples/relationships.csv. Import examples/advisories.json (fictional data) in Intelligence, create a snapshot, simulate failure of an asset, and start an exercise. The UI token stays in memory. API docs at /docs. Local mode uses SQLite and simulated lab results; Kubernetes mode uses benign Jobs only.
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+## OrbStack Kubernetes (no kind)
+
+Select your local OrbStack context explicitly. Install Helm and Docker. Set CYBERFORGE_TOKEN to a strong random token. Run `./scripts/run.sh` (builds local image; install into current context only if it matches ORB_CONTEXT, default orbstack). Then use the port-forward printed by script. `./scripts/down.sh` removes the release; the separately created PVC is retained. The namespace and PVC are intentionally not deleted.
+
+Lab Jobs execute a fixed, benign exercise, not attacker tools or user-supplied commands. No arbitrary workload execution. The namespace is shared with the development API; network policy selects lab pods and denies ingress/egress (requires CNI enforcement). A separate execution cluster/runtime and independent controller are required before untrusted workloads. See docs/roadmap.md.
+
+## Data
+
+Asset CSV: asset_id,type,hostname,zone,criticality,os,os_version,vendor,model,firmware_version. Relationship CSV: source_id,target_id,relation_type (depends_on, connects_to, hosts). depends_on is dependent → prerequisite. Import replaces listed asset IDs, not unspecified assets. Exact product/version advisory matches are **candidate** findings, not proof of vulnerability. Simulation is conservative logical reachability; redundancy modeling is pending. No production connections, live scanning or malware execution.
+
+## Limitations
+
+Single operator token, one SQLite instance, no multi-tenant RBAC or external advisory sync, no authentic dynamic malware analysis, no automatic production changes. Lab Jobs are benign evidence generation, not full network replicas. Job cleanup uses Kubernetes TTL and explicit stop. Production security, load tests, Helm smoke tests, richer labs and pilot validation remain open.

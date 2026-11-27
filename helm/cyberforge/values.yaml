@@ -1,0 +1,4 @@
+image: cyberforge:dev
+existingSecret: cyberforge-token
+claimName: cyberforge-data
+labMode: kubernetes

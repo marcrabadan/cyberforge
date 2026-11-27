@@ -1,0 +1,4 @@
+source_id,target_id,relation_type
+app,db,depends_on
+app,fw,depends_on
+ws,fw,connects_to
