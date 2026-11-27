@@ -35,8 +35,9 @@ def configuration():
     return result
 
 def visible(tenant):
-    rows=[{"id":p["id"],"type":p["type"],"label":p["label"],"model":p["model"],"external":p["type"] in ENDPOINTS} for p in configuration().values() if tenant in p["tenants"]]
-    if not configuration() and (settings.authoring_provider() or (not settings.production() and os.getenv("CYBERFORGE_OLLAMA_MODEL"))):
+    configured=configuration()
+    rows=[{"id":p["id"],"type":p["type"],"label":p["label"],"model":p["model"],"external":p["type"] in ENDPOINTS} for p in configured.values() if tenant in p["tenants"]]
+    if not configured and (settings.authoring_provider() or (not settings.production() and os.getenv("CYBERFORGE_OLLAMA_MODEL"))):
         rows.append({"id":"legacy","type":"ollama","label":"Configured Ollama","model":os.getenv("CYBERFORGE_AUTHORING_MODEL") or os.getenv("CYBERFORGE_OLLAMA_MODEL"),"external":False})
     return rows
 
@@ -58,7 +59,7 @@ def ask(p,prompt,json_mode=False):
         data={"model":p["model"],"messages":messages,"stream":False,"options":{"num_predict":1600}}
         if json_mode: data["format"]="json"
     else:
-        data={"model":p["model"],"messages":messages,"stream":False,"max_completion_tokens":1600}
+        data={"model":p["model"],"messages":messages,"stream":False,("max_completion_tokens" if kind=="openai" else "max_tokens"):1600}
         if kind=="openai": data["store"]=False
         if json_mode: data["response_format"]={"type":"json_object"}
     if kind!="anthropic" and p["api_key"]: headers["Authorization"]="Bearer "+p["api_key"]

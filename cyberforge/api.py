@@ -606,6 +606,11 @@ def mentor_ask(pid:str,body:MentorQuestion):
             provider=ai_providers.select(p.get("tenant","default"),body.provider)
             if not body.consent: raise ValueError("Explicit consent to send the typed question is required")
             return ai_providers.ask(provider,body.question)
+        legacy=settings.authoring_provider()
+        if legacy:
+            if not body.consent: raise ValueError("Explicit consent to send the typed question is required")
+            url,model,key=legacy
+            return ai_providers.ask({"id":"legacy","type":"ollama","model":model,"url":url,"api_key":key},body.question)
         if settings.production(): raise ValueError("Configure an approved AI provider")
         return mentor.ask(body.question)
     except ValueError as e: raise HTTPException(422,str(e))

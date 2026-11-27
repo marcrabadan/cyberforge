@@ -10,6 +10,20 @@ def main():
         page=browser.new_page(ignore_https_errors=True)
         page.goto("http://127.0.0.1:8000/")
         expect(page.locator("#ssoLogin")).to_be_visible(timeout=15000)
+        expect(page.get_by_role("button",name="Continue with Google")).to_be_visible()
+        expect(page.get_by_role("button",name="Continue with GitHub")).to_be_visible()
+        # Verify the broker hint without contacting an unconfigured upstream IdP.
+        from urllib.parse import urlparse,parse_qs
+        observed=[]
+        def intercept(route):
+            observed.append(parse_qs(urlparse(route.request.url).query));route.abort()
+        page.route("**/protocol/openid-connect/auth?*",intercept)
+        page.get_by_role("button",name="Continue with Google").click()
+        page.wait_for_timeout(500)
+        assert observed and observed[-1]["kc_idp_hint"]==["google"] and observed[-1]["code_challenge_method"]==["S256"]
+        page.unroute("**/protocol/openid-connect/auth?*",intercept)
+        page.goto("http://127.0.0.1:8000/")
+        expect(page.locator("#ssoLogin")).to_be_visible()
         page.locator("#ssoLogin").click()
         expect(page.locator("#username")).to_be_visible(timeout=30000)
         page.locator("#username").fill("training-user")

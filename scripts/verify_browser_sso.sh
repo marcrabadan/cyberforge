@@ -28,6 +28,7 @@ export CYBERFORGE_OIDC_ISSUER=https://127.0.0.1:18443/realms/browser-training
 export CYBERFORGE_OIDC_AUDIENCE=cyberforge-browser
 export CYBERFORGE_OIDC_JWKS_URL="$CYBERFORGE_OIDC_ISSUER/protocol/openid-connect/certs"
 export CYBERFORGE_BROWSER_CLIENT_ID=cyberforge-browser
+export CYBERFORGE_BROKER_PROVIDERS_JSON='[{"alias":"google","label":"Google"},{"alias":"github","label":"GitHub"}]'
 export CYBERFORGE_BROWSER_AUTH_URL="$CYBERFORGE_OIDC_ISSUER/protocol/openid-connect/auth"
 export CYBERFORGE_BROWSER_TOKEN_URL="$CYBERFORGE_OIDC_ISSUER/protocol/openid-connect/token"
 export CYBERFORGE_BROWSER_REVOKE_URL="$CYBERFORGE_OIDC_ISSUER/protocol/openid-connect/revoke"
