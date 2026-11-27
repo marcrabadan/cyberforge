@@ -41,15 +41,18 @@ def connection():
     finally:
         db.close()
 
-def create(id, name):
-    p = {"id": id, "name": name, "assets": [], "relationships": [], "advisories": [], "snapshots": {}, "simulations": [], "labs": [], "evidence": [], "intelligence": {}}
+def create(id, name, tenant="default", actor=None):
+    p = {"id": id, "name": name, "assets": [], "relationships": [], "advisories": [], "snapshots": {}, "simulations": [], "labs": [], "evidence": [], "intelligence": {}, "tenant": tenant, "components": [], "audit": []}
+    if actor:
+        from datetime import datetime, timezone
+        p["audit"].append({"at":datetime.now(timezone.utc).isoformat(),"actor":actor,"operation":"POST /api/projects"})
     with connection() as db:
         db.execute("INSERT INTO projects VALUES (?,?)", (id, json.dumps(p)))
     return p
 
 def list_projects():
     with connection() as db:
-        return [{"id": p["id"], "name": p["name"]} for (raw,) in db.execute("SELECT data FROM projects ORDER BY id") for p in [json.loads(raw)]]
+        return [{"id": p["id"], "name": p["name"], "tenant": p.get("tenant","default")} for (raw,) in db.execute("SELECT data FROM projects ORDER BY id") for p in [json.loads(raw)]]
 
 def get(id):
     with connection() as db:

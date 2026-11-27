@@ -5,3 +5,6 @@ labMode: kubernetes
 
 # Existing Secret with key url (PostgreSQL connection string).
 databaseSecret: ""
+
+labNamespace: ""
+principalsSecret: ""

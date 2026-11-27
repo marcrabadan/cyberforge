@@ -1,0 +1,15 @@
+{{- if eq .Values.labMode "controller" }}
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: {{ .Release.Name }}-lab-quota
+  namespace: {{ .Values.labNamespace }}
+spec:
+  hard:
+    pods: "12"
+    count/jobs.batch: "12"
+    requests.cpu: "1"
+    requests.memory: 512Mi
+    limits.cpu: "2"
+    limits.memory: 1Gi
+{{- end }}

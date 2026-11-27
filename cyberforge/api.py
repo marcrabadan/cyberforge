@@ -12,9 +12,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios
+from . import core, store, labs, intelligence, scenarios, access, correlation
 
-app = FastAPI(title="CyberForge Digital Twin", version="0.2.0")
+app = FastAPI(title="CyberForge Digital Twin", version="0.3.0")
 ROOT = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=ROOT), name="static")
 
@@ -28,12 +28,24 @@ async def security_headers(request: Request, call_next):
         response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
     return response
 
-def auth(authorization: str = Header(default="")):
-    token = os.environ.get("CYBERFORGE_TOKEN", "")
-    if len(token) < 24:
-        raise HTTPException(503, "Configure CYBERFORGE_TOKEN (at least 24 characters)")
-    if not hmac.compare_digest(authorization.encode(), ("Bearer " + token).encode()):
-        raise HTTPException(401, "Unauthorized")
+async def auth(request: Request, authorization: str = Header(default="")):
+    try: principal=access.authenticate(authorization)
+    except (ValueError,TypeError,KeyError): raise HTTPException(503,"Invalid operator authentication configuration")
+    if principal is None: raise HTTPException(401,"Unauthorized")
+    if principal.role=="viewer" and request.method not in ("GET","HEAD","OPTIONS"):
+        raise HTTPException(403,"Viewer is read-only")
+    pid=request.path_params.get("pid")
+    if pid:
+        from starlette.concurrency import run_in_threadpool
+        try: project=await run_in_threadpool(store.get,pid)
+        except KeyError: raise HTTPException(404,"Project not found")
+        if not access.permits(principal,project): raise HTTPException(404,"Project not found")
+    token=access.current.set(principal)
+    op=access.operation.set(request.method+" "+request.scope["route"].path)
+    try: yield principal
+    finally:
+        access.operation.reset(op)
+        access.current.reset(token)
 
 def now(): return datetime.now(timezone.utc).isoformat()
 def uid(): return uuid4().hex
@@ -43,7 +55,16 @@ def get(pid):
     except KeyError: raise HTTPException(404, "Project not found")
 
 def mutate(pid, fn):
-    try: return store.change(pid, fn)
+    def audited(p):
+        result=fn(p)
+        principal=access.current.get()
+        op=access.operation.get()
+        if principal and op and not op.startswith("GET "):
+            events=p.setdefault("audit",[])
+            events.append({"at":now(),"actor":principal.user,"operation":op})
+            del events[:-2000]
+        return result
+    try: return store.change(pid, audited)
     except KeyError: raise HTTPException(404, "Project not found")
     except ValueError as e: raise HTTPException(422, str(e))
 
@@ -84,6 +105,9 @@ class PackageLookup(BaseModel):
     name: str = Field(max_length=200)
     version: str = Field(max_length=100)
 
+class Correlate(BaseModel):
+    consent_public_lookup: bool = False
+
 class Answer(BaseModel):
     choice: int = Field(ge=0,le=2)
 
@@ -101,15 +125,19 @@ from fastapi import APIRouter
 api=APIRouter(prefix="/api", dependencies=[Depends(auth)])
 
 @api.get("/projects")
-def projects(): return store.list_projects()
+def projects():
+    p=access.current.get()
+    return [{"id":r["id"],"name":r["name"]} for r in store.list_projects() if access.permits(p,r)]
 
 @api.post("/projects", status_code=201)
-def create(p: Project): return store.create(uid(),p.name)
+def create(p: Project):
+    actor=access.current.get()
+    return store.create(uid(),p.name,tenant=actor.tenant,actor=actor.user)
 
 @api.get("/projects/{pid}")
 def project(pid: str):
     p=get(pid)
-    return {k:v for k,v in p.items() if k != "snapshots"} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":core.findings(p["assets"],p["advisories"])}
+    return {k:v for k,v in p.items() if k != "snapshots"} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
 
 @api.post("/projects/{pid}/assets/import")
 def import_assets(pid:str, body:Import):
@@ -174,7 +202,7 @@ def start(pid:str, body:LabStart):
     if bool(body.snapshot_id) != bool(body.target): raise HTTPException(422,"Provide both snapshot and target")
     # Reserve ID before external creation; uncertain jobs can expire by active deadline/TTL.
     def reserve(p):
-        if len(p["labs"])>=100 or sum(r["state"] in ("requested","ready","provisioning") for r in p["labs"])>=3: raise ValueError("Lab quota reached")
+        if len(p["labs"])>=100 or sum(r["state"] in ("requested","ready","provisioning","stopping") for r in p["labs"])>=3: raise ValueError("Lab quota reached")
         run={"id":uid(),"template":body.template,"created":now(),"state":"requested"}
         if body.snapshot_id:
             snap=p["snapshots"].get(body.snapshot_id)
@@ -201,13 +229,15 @@ def lab_status(pid:str,rid:str):
         if not labs.controller_mode() and run["state"] in ("ready","provisioning"):
             run["state"]=labs.status(run)
         return run
-    return mutate(pid,action)
+    # Read-only endpoint: controller persists its own status; legacy mode computes a view.
+    try: return action(get(pid))
+    except ValueError as e: raise HTTPException(404,str(e))
 
 @api.post("/projects/{pid}/labs/{rid}/answer")
 def answer(pid:str,rid:str,body:Answer):
     def action(p):
         run=locate(p,rid)
-        if run["state"]!="ready" or (not labs.controller_mode() and labs.status(run)!="ready"): raise ValueError("Lab not ready")
+        if (run["state"]!="ready" if labs.controller_mode() else labs.status(run)!="ready"): raise ValueError("Lab not ready")
         template=labs.TEMPLATES[run["template"]]
         run.update(state="completed",score=100 if body.choice==template["correct"] else 0,debrief=template["debrief"],choice=body.choice)
         return run
@@ -240,7 +270,7 @@ def analyze(pid:str,body:Evidence):
 @api.get("/projects/{pid}/report")
 def report(pid:str):
     p=get(pid)
-    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":core.findings(p["assets"],p["advisories"]),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"intelligence":p.get("intelligence",{}),"limitations":"Development alpha; findings and simulations are estimates, not production verification."}
+    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":correlation.findings(p),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"intelligence":p.get("intelligence",{}),"components":p.get("components",[]),"package_evidence":p.get("package_evidence",{}),"limitations":"Development alpha; findings and simulations are estimates, not production verification."}
 
 @api.post("/projects/{pid}/intelligence/cve")
 def cve_lookup(pid:str,body:CVELookup):
@@ -267,5 +297,34 @@ def package_lookup(pid:str,body:PackageLookup):
         items[key]=result
         return result
     return mutate(pid,action)
+
+@api.post("/projects/{pid}/components/import")
+def import_components(pid:str,body:Import):
+    def action(p):
+        rows,errors=correlation.parse_components(body.text,p["assets"])
+        if body.commit and not errors:
+            p["components"]=rows
+        return {"rows":len(rows),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/intelligence/correlate")
+def correlate(pid:str,body:Correlate):
+    if not body.consent_public_lookup: raise HTTPException(422,"Explicit public lookup consent required")
+    before=get(pid)
+    results=correlation.refresh(before)
+    def action(p):
+        if p.get("components",[])!=before.get("components",[]): raise ValueError("Inventory changed; retry")
+        cache=p.setdefault("package_evidence",{})
+        cache.update(results["cache"])
+        # Keep only currently inventoried package coordinates.
+        keys={correlation.key(c) for c in p.get("components",[]) if c["public"]}
+        p["package_evidence"]={k:v for k,v in cache.items() if k in keys}
+        return {"queried":results["queried"],"remaining":results["remaining"],"errors":results["errors"],"findings":correlation.findings(p)}
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/audit")
+def audit(pid:str):
+    if access.current.get().role=="viewer": raise HTTPException(403,"Audit requires editor or admin")
+    return get(pid).get("audit",[])
 
 app.include_router(api)

@@ -34,3 +34,7 @@ $("graphSearch").addEventListener("input",drawGraph);
 bind("graphReset",async()=>{$("graphSearch").value="";$("graphZone").value="All zones";drawGraph()});
 bind("lookupCve",async()=>{show("intelResult",await api(endpoint("/intelligence/cve"),"POST",{cve:$("cveId").value}));await refresh()});
 bind("lookupPackage",async()=>{show("intelResult",await api(endpoint("/intelligence/package"),"POST",{ecosystem:$("ecosystem").value,name:$("packageName").value,version:$("packageVersion").value}));await refresh()});
+
+bind("previewComponents",()=>csvImport("componentsFile","/components/import","componentsResult",false));
+bind("commitComponents",()=>csvImport("componentsFile","/components/import","componentsResult",true));
+bind("correlate",async()=>{show("correlationResult",await api(endpoint("/intelligence/correlate"),"POST",{consent_public_lookup:$("publicConsent").checked}));await refresh()});

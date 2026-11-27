@@ -27,12 +27,12 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: python -m unittest discover -s tests -p test_postgres.py -v
+      - run: python -m unittest discover -s tests -p test_postgres.py -v && python -m unittest discover -s tests -p test_migrate.py -v
         env:
           CYBERFORGE_DATABASE_URL: postgresql://cyberforge:ci-only-password@localhost:5432/cyberforge
       - run: python -c "from cyberforge.api import app; assert app.title"
       - run: node --check cyberforge/static/app.js
       - run: node --check cyberforge/static/graph.js
       - run: helm lint helm/cyberforge
-      - run: helm template cyberforge helm/cyberforge --set labMode=controller --set databaseSecret=pg-secret > /tmp/controller.yaml
+      - run: helm template cyberforge helm/cyberforge --set labMode=controller --set databaseSecret=pg-secret --set labNamespace=cyberforge-labs > /tmp/controller.yaml
       - run: bash -n scripts/run.sh scripts/down.sh

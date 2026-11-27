@@ -36,3 +36,7 @@ Current: FastAPI modular service, SQLite, static web UI, Kubernetes Jobs for ben
 - Snapshot-bound exercises with context and logical impact, five curated templates; richer multi-step evaluation and network replicas pending.
 - Optional separate PostgreSQL-backed controller, API token disabled in controller mode, deterministic job IDs and stop reconciliation. Dedicated execution namespace/cluster, stronger isolation, expiry/recovery policies, and production quotas pending.
 - API journey, controller, intelligence fixtures, and PostgreSQL concurrency tests; Helm rendering added to CI.
+
+## Alpha 0.3
+
+Implemented inventory-linked OSV candidate refresh (public opt-in, bounded/cache), offline transactional SQLite→PostgreSQL migration, configured tenant RBAC and bounded audit, separate lab namespace and controller job permissions, namespace quota and lifecycle expiry. Tests cover tenant isolation, read-only permissions, private package exclusion and migration idempotence/conflicts. Remaining release gates: live source validation, vendor-specific CPE and backport matching, identity provider and immutable audit, cluster-level isolation for untrusted workloads, end-to-end live OrbStack deployment and commercial pilot. No live malware execution.

@@ -1,5 +1,6 @@
 {{- if eq .Values.labMode "controller" }}
 {{- if not .Values.databaseSecret }}{{ fail "controller mode requires databaseSecret" }}{{ end }}
+{{- if or (not .Values.labNamespace) (eq .Values.labNamespace .Release.Namespace) }}{{ fail "controller requires a separate existing labNamespace" }}{{ end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -41,9 +42,7 @@ spec:
             - name: CYBERFORGE_LAB_MODE
               value: controller
             - name: CYBERFORGE_LAB_NAMESPACE
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.namespace
+              value: {{ .Values.labNamespace | quote }}
             - name: CYBERFORGE_LAB_IMAGE
               value: {{ .Values.image | quote }}
           resources:

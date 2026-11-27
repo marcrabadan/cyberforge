@@ -8,6 +8,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: {{ .Release.Name }}-labs
+  namespace: {{ if eq .Values.labMode "controller" }}{{ required "labNamespace required" .Values.labNamespace }}{{ else }}{{ .Release.Namespace }}{{ end }}
 rules:
   - apiGroups: ["batch"]
     resources: ["jobs"]
@@ -20,9 +21,11 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: {{ .Release.Name }}-labs
+  namespace: {{ if eq .Values.labMode "controller" }}{{ required "labNamespace required" .Values.labNamespace }}{{ else }}{{ .Release.Namespace }}{{ end }}
 subjects:
   - kind: ServiceAccount
     name: {{ .Release.Name }}-{{ if eq .Values.labMode "controller" }}controller{{ else }}api{{ end }}
+    namespace: {{ .Release.Namespace }}
 roleRef:
   kind: Role
   name: {{ .Release.Name }}-labs
@@ -32,10 +35,15 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: {{ .Release.Name }}-lab-isolation
+  namespace: {{ if eq .Values.labMode "controller" }}{{ required "labNamespace required" .Values.labNamespace }}{{ else }}{{ .Release.Namespace }}{{ end }}
 spec:
+  {{- if eq .Values.labMode "controller" }}
+  podSelector: {}
+  {{- else }}
   podSelector:
     matchLabels:
       cyberforge.io/lab: "true"
+  {{- end }}
   policyTypes: [Ingress, Egress]
   ingress: []
   egress: []
@@ -77,6 +85,13 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.existingSecret }}
                   key: token
+            {{- if .Values.principalsSecret }}
+            - name: CYBERFORGE_PRINCIPALS_JSON
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.principalsSecret }}
+                  key: principals.json
+            {{- end }}
             {{- if .Values.databaseSecret }}
             - name: CYBERFORGE_DATABASE_URL
               valueFrom:

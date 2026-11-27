@@ -31,7 +31,7 @@ def start(run):
                 "spec":{"backoffLimit":0,"activeDeadlineSeconds":60,"ttlSecondsAfterFinished":300,"template":{"metadata":{"labels":{"cyberforge.io/lab":"true"}},
                 "spec":{"restartPolicy":"Never","automountServiceAccountToken":False,"securityContext":{"seccompProfile":{"type":"RuntimeDefault"}},"containers":[container]}}}}
     from kubernetes.client.exceptions import ApiException
-    try: kube().create_namespaced_job(namespace, manifest)
+    try: kube().create_namespaced_job(namespace, manifest, _request_timeout=10)
     except ApiException as e:
         if e.status != 409: raise
     return {"mode":"kubernetes","state":"provisioning","job":name}
@@ -41,7 +41,7 @@ def status(run):
         return run["state"]
     from kubernetes.client.exceptions import ApiException
     try:
-        job = kube().read_namespaced_job_status(run["job"], os.environ["CYBERFORGE_LAB_NAMESPACE"])
+        job = kube().read_namespaced_job_status(run["job"], os.environ["CYBERFORGE_LAB_NAMESPACE"], _request_timeout=10)
         if job.status.succeeded: return "ready"
         if job.status.failed: return "failed"
         return "provisioning"
@@ -53,6 +53,6 @@ def stop(run):
     if run.get("job"):
         from kubernetes.client.exceptions import ApiException
         try:
-            kube().delete_namespaced_job(run["job"], os.environ["CYBERFORGE_LAB_NAMESPACE"], propagation_policy="Background")
+            kube().delete_namespaced_job(run["job"], os.environ["CYBERFORGE_LAB_NAMESPACE"], propagation_policy="Background", _request_timeout=10)
         except ApiException as e:
             if e.status != 404: raise

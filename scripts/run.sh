@@ -19,5 +19,15 @@ spec:
     requests:
       storage: 1Gi
 YAML
-helm upgrade --install cyberforge helm/cyberforge --kube-context "$context" -n cyberforge --wait --timeout 180s
+args=()
+if [[ -n "${CYBERFORGE_DATABASE_SECRET:-}" ]]; then
+  labns=cyberforge-labs
+  kubectl --context "$context" create namespace "$labns" --dry-run=client -o yaml | kubectl --context "$context" apply -f -
+  kubectl --context "$context" label namespace "$labns" pod-security.kubernetes.io/enforce=restricted --overwrite
+  args+=(--set labMode=controller --set "databaseSecret=$CYBERFORGE_DATABASE_SECRET" --set "labNamespace=$labns")
+fi
+if [[ -n "${CYBERFORGE_PRINCIPALS_SECRET:-}" ]]; then
+  args+=(--set "principalsSecret=$CYBERFORGE_PRINCIPALS_SECRET")
+fi
+helm upgrade --install cyberforge helm/cyberforge --kube-context "$context" -n cyberforge --wait --timeout 180s "${args[@]}"
 echo "kubectl --context $context -n cyberforge port-forward svc/cyberforge 8000:8000"
