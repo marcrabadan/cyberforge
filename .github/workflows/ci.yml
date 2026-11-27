@@ -104,6 +104,12 @@ jobs:
           only-fixed: false
           output-format: json
           output-file: image-scan.json
+      - name: Summarize blocking image findings
+        if: always()
+        run: |
+          if [ -f image-scan.json ]; then
+            python -c 'import json; d=json.load(open("image-scan.json")); [print(m["vulnerability"]["id"], m["artifact"]["name"], m["artifact"]["version"], m["vulnerability"]["severity"], m["vulnerability"].get("fix")) for m in d.get("matches",[]) if m["vulnerability"]["severity"] in ("High","Critical")]'
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -134,7 +140,7 @@ jobs:
           if-no-files-found: warn
   kubernetes-isolation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

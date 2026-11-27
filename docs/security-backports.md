@@ -1,0 +1,23 @@
+# Temporary runtime library backports (2026-11-27)
+
+Baseline Grype report: GitHub Actions run 46044213553, artifact 15220569904. Fourteen high package matches / nine distinct CVEs. No critical matches. Do not change the high/critical gate or treat an unverified build as a stable release.
+
+The supported Alpine 3.23 repository contained OpenSSL 3.5.9-r1 and SQLite 3.53.4-r0 at review time. Upstream OpenSSL's advisory series identifies the five fixes for the future 3.5.10 release; the official 3.5.10 release artifact was not available at review time. Alpine's 3.22 stable recipe at f08157816b73e90320b4958932dccf76c6412bd1 already backports CVE-2026-107493 and CVE-2026-124709. This candidate builds that recipe against 3.23 (no foreign binary repositories), adding three immutable official 3.5 maintenance-branch commits:
+
+| CVE | Upstream patch |
+|---|---|
+| CVE-2026-121482 | 468c287cf451a834b370b69ab321b8ffdfac23aa |
+| CVE-2026-107494 | 734c6cd7444bdbf589bfec917e47598c1b21ddd3 |
+| CVE-2026-84786 | 1ad851363d5b8588b0d40edcc045fd633e93f0c2 |
+
+SQLite 3.54.1 is built from Alpine's pinned source recipe (107c339ab65d5c62d8ee0e8752f628dcacc4987a), using the stable 3.23 toolchain. Upstream lists CVE-2026-119373, CVE-2026-119374 and CVE-2026-119379 fixed in 3.54.0. CVE-2026-119586 concerns the sqlite3 CLI recovery output, not the core library; this image installs only sqlite-libs, verifies that no sqlite3 executable is available, and does not run CLI recovery commands. No scanner exclusion is configured for this advisory.
+
+The local -r100 revision accurately distinguishes the rebuilt packages from vendor builds; upstream version strings are not falsified. Package sources and the existing Alpine checksums remain pinned, upstream commit diffs are verified by Git object IDs, and the normal abuild package-signing flow runs inside a disposable build stage. The runtime keeps its package database, imports only the signed runtime libraries, and does not include the compiler or private signing key. OpenSSL vendor tests, application tests and the image scan must succeed. CPE-only matching may continue to report already-backported fixes because upstream version is unchanged; retain the raw report and investigate, rather than suppressing it. Replace these temporary local backports with supported, vendor-patched packages as soon as available. Before stable release, independently verify patch application, actual loaded libraries, all scan results and runtime compatibility.
+
+Sources:
+- https://openssl-library.org/news/vulnerabilities-3.5/
+- https://openssl-library.org/news/secadv/20261124.txt
+- https://openssl-library.org/news/secadv/20261117.txt
+- https://www.sqlite.org/cves.html
+- https://github.com/alpinelinux/aports/blob/f08157816b73e90320b4958932dccf76c6412bd1/main/openssl/APKBUILD
+- https://github.com/alpinelinux/aports/blob/107c339ab65d5c62d8ee0e8752f628dcacc4987a/main/sqlite/APKBUILD
