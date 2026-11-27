@@ -85,7 +85,9 @@ jobs:
           grep -q 'kind: PodDisruptionBudget' /tmp/production.yaml
           grep -q 'kind: Ingress' /tmp/production.yaml
       - name: Build container
-        run: docker build -t cyberforge:ci .
+        run: docker build --pull -t cyberforge:ci .
+      - name: Smoke test hardened runtime image
+        run: ./scripts/verify_image.sh cyberforge:ci
       - name: Generate image SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:

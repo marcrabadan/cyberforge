@@ -33,7 +33,9 @@ jobs:
           grep -F 'version="1.0.0"' cyberforge/api.py
           grep -F 'appVersion: "1.0.0"' helm/cyberforge/Chart.yaml
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$(git rev-parse HEAD)&per_page=50" --jq '.workflow_runs | any(.conclusion == "success")' | grep -qx true
-      - run: docker build -t cyberforge:release .
+      - run: docker build --pull -t cyberforge:release .
+      - name: Smoke test release runtime image
+        run: ./scripts/verify_image.sh cyberforge:release
       - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
           image: cyberforge:release

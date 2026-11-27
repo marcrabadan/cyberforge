@@ -48,7 +48,7 @@ spec:
   - {port: 5432, targetPort: 5432}
 YAML
 "${k[@]}" -n "$api_ns" rollout status deployment/postgres --timeout=150s
-docker build -t cyberforge:ci .
+docker build --pull -t cyberforge:ci .
 k3d image import cyberforge:ci -c cf-validation
 helm upgrade --install cyberforge helm/cyberforge --kube-context "$context" -n "$api_ns" --set image=cyberforge:ci --set labMode=controller --set databaseSecret=cf-db --set "labNamespace=$lab_ns" --wait --timeout 180s
 "${k[@]}" -n "$api_ns" port-forward --address 127.0.0.1 svc/cyberforge 18000:8000 >/tmp/cf-controller-pf.log 2>&1 &
