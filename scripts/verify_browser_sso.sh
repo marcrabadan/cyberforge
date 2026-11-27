@@ -19,7 +19,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 
 chmod 755 "$tmp"
 chmod 644 "$tmp/key.pem" "$tmp/cert.pem"
 docker run -d --name "$container" -p 127.0.0.1:18443:8443 \
-  -v "$tmp:/tls:ro" -v "$PWD/labs/protocols/browser-realm.json:/opt/keycloak/data/import/browser-realm.json:ro" \
+  -v "$tmp:/tls:ro" -v "$PWD/labs/protocols/browser-realm.json:/opt/keycloak/data/import/browser-training-realm.json:ro" \
   quay.io/keycloak/keycloak:26.8.2 start --db=dev-file --cache=local --import-realm --http-enabled=false \
   --https-certificate-file=/tls/cert.pem --https-certificate-key-file=/tls/key.pem \
   --hostname=https://127.0.0.1:18443 >/dev/null

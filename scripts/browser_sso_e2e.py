@@ -18,8 +18,8 @@ def main():
         def intercept(route):
             observed.append(parse_qs(urlparse(route.request.url).query));route.abort()
         page.route("**/protocol/openid-connect/auth?*",intercept)
-        page.get_by_role("button",name="Continue with Google").click()
-        page.wait_for_timeout(500)
+        with page.expect_request(lambda r:"/protocol/openid-connect/auth?" in r.url):
+            page.get_by_role("button",name="Continue with Google").click()
         assert observed and observed[-1]["kc_idp_hint"]==["google"] and observed[-1]["code_challenge_method"]==["S256"]
         page.unroute("**/protocol/openid-connect/auth?*",intercept)
         page.goto("http://127.0.0.1:8000/")
