@@ -64,6 +64,8 @@ jobs:
             sleep 1
           done
           python scripts/browser_e2e.py
+      - name: Real Keycloak browser SSO and refresh
+        run: ./scripts/verify_browser_sso.sh
       - run: node --check cyberforge/static/app.js
       - run: node --check cyberforge/static/graph.js
       - run: node --check cyberforge/static/advanced.js

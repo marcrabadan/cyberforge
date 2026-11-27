@@ -39,3 +39,4 @@ browserSSO:
   authorizationUrl: ""
   tokenUrl: ""
   redirectUri: ""
+  revocationUrl: ""
