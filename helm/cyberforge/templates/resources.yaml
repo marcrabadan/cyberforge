@@ -16,6 +16,14 @@ rules:
   - apiGroups: ["batch"]
     resources: ["jobs/status"]
     verbs: ["get"]
+  {{- if eq .Values.labMode "controller" }}
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "create", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    verbs: ["patch"]
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

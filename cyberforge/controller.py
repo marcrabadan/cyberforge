@@ -2,7 +2,7 @@
 import logging
 import time
 from datetime import datetime, timezone, timedelta
-from . import store, labs
+from . import store, labs, recovery_runtime
 
 def reconcile_run(run):
     state=run["state"]
@@ -30,6 +30,18 @@ def reconcile_run(run):
         # Ready means evidence job succeeded; retain exercise until answered or stopped.
         pass
 
+def reconcile_recovery(run):
+    if run["mode"]!="kubernetes": return
+    state=run["state"]
+    if state in ("requested","provisioning","ready") and datetime.now(timezone.utc)-datetime.fromisoformat(run["created"])>timedelta(minutes=30):
+        run["state"]="expired"
+        state="expired"
+    if state in ("stopping","completed","failed","expired"):
+        if not run.get("cleaned"): recovery_runtime.cleanup(run)
+        if state=="stopping": run["state"]="stopped"
+    elif state in ("requested","provisioning","ready"):
+        recovery_runtime.reconcile(run)
+
 def reconcile_once():
     for project in store.list_projects():
         def action(p):
@@ -38,6 +50,10 @@ def reconcile_once():
                 try: reconcile_run(run)
                 except Exception:
                     logging.exception("Lab reconciliation failed; retrying")
+            for run in p.get("recovery",[]):
+                try: reconcile_recovery(run)
+                except Exception:
+                    logging.exception("Recovery reconciliation failed; retrying")
         store.change(project["id"],action)
 
 def main():

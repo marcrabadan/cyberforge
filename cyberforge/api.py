@@ -379,8 +379,9 @@ def recovery_start(pid:str,body:TrainingStart):
     except ValueError as e: raise HTTPException(422,str(e))
     def action(p):
         runs=p.setdefault("recovery",[])
-        if len(runs)>=100: raise ValueError("Recovery limit")
-        run={"id":uid(),"template":body.template,"spec":spec,"failed":list(spec["initial_failures"]),"state":"active","mode":"local","created":now(),"timeline":[]}
+        if len(runs)>=100 or sum(r["state"] in ("active","requested","ready","provisioning","stopping") for r in runs)>=3: raise ValueError("Recovery limit")
+        live=labs.controller_mode()
+        run={"id":uid(),"template":body.template,"spec":spec,"failed":list(spec["initial_failures"]),"state":"requested" if live else "active","mode":"kubernetes" if live else "local","created":now(),"timeline":[],"observed":{}}
         run["assessment"]=training.evaluate(spec,run["failed"])
         runs.append(run)
         return run
@@ -393,12 +394,15 @@ def recovery_read(pid:str,rid:str): return training_run(get(pid),"recovery",rid)
 def recovery_change(pid:str,rid:str,body:RecoveryChange):
     def action(p):
         run=training_run(p,"recovery",rid)
-        if run["state"]!="active": raise ValueError("Recovery exercise not active")
+        if run["state"] not in ("active","ready","provisioning"): raise ValueError("Recovery exercise not active")
         if len(run["timeline"])>=100: raise ValueError("Decision limit reached")
         failed=sorted(set(body.failed))
         result=training.evaluate(run["spec"],failed)
         run.update(failed=failed,assessment=result)
         run["timeline"].append({"at":now(),"failed":failed,"score":result["score"]})
+        if run["mode"]=="kubernetes":
+            run["state"]="provisioning"
+            run["observed"]={}
         return run
     return mutate(pid,action)
 
@@ -406,9 +410,18 @@ def recovery_change(pid:str,rid:str,body:RecoveryChange):
 def recovery_finish(pid:str,rid:str):
     def action(p):
         run=training_run(p,"recovery",rid)
-        if run["state"]!="active": raise ValueError("Recovery exercise not active")
+        if run["state"] not in ("active","ready"): raise ValueError("Recovery exercise not ready")
         run["state"]="completed"
         run["score"]=run["assessment"]["score"]
+        return run
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/recovery/{rid}/stop")
+def recovery_stop(pid:str,rid:str):
+    def action(p):
+        run=training_run(p,"recovery",rid)
+        if run["state"] not in ("completed","stopped","expired","failed"):
+            run["state"]="stopping" if run["mode"]=="kubernetes" else "stopped"
         return run
     return mutate(pid,action)
 
