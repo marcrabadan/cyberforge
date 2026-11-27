@@ -45,3 +45,6 @@ Live HTTP smoke script added (CI local mode and operator-run Kubernetes mode). P
 
 ## Unified 0.4
 Integrated PR #1's declarative catalog, progressive missions, recovery assessment, evidence heuristics, patch impact, local mentor and navigation into PR #2. Recovery uses the canonical graph; controller can reconcile synthetic per-asset deployments. Real service protocols, browser E2E and live OrbStack isolation remain open.
+
+## P0–P3 advanced training
+Added an initial incident command center, four advanced tabletop labs, custom snapshot incidents, visual topology editor, architecture heuristics and personal competency reports. See docs/advanced-training.md. Production and live browser gates remain open.

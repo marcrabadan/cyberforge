@@ -238,3 +238,6 @@ See [technical roadmap](docs/roadmap.md) and [production guide](docs/production.
 Before commercial production: validate real IdP integration and token renewal, browser end-to-end flows, staging load and backup/restore, container scanning and supply-chain provenance, cluster isolation (if enabled), monitoring, retention and independent security review. Vendor-specific firmware/OS applicability, redundancy modeling, full protocol emulation and versioned migrations remain future work.
 
 CyberForge is a defensive training and infrastructure analysis platform. It does not claim to be an antivirus, penetration-testing service or certified production security control.
+
+## 0.6 advanced training (P0–P3)
+Incident Command Center: four authored advanced scenarios plus snapshot-based custom exercises, conditional outcomes, simulated time, risk, exposure, evidence, dependency-weighted availability and illustrative cost units. Infrastructure includes a visual draft editor (150 visible assets), atomic revision-checked saves and declared-control architecture heuristics. Competency reports summarize the current operator's completed incidents in a project. No live exploitation, real cost estimates, compliance certification, or automatic changes to production. See docs/advanced-training.md.

@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings
+from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer
 from .httpguard import HTTPGuard
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -23,7 +23,7 @@ async def lifespan(app):
     await run_in_threadpool(store.ready)
     yield
 
-app = FastAPI(title="CyberForge", version="0.5.0", lifespan=lifespan,
+app = FastAPI(title="CyberForge", version="0.6.0", lifespan=lifespan,
               docs_url=None if settings.production() else "/docs",
               redoc_url=None if settings.production() else "/redoc",
               openapi_url=None if settings.production() else "/openapi.json")
@@ -55,7 +55,6 @@ async def auth(request: Request, authorization: str = Header(default="")):
         raise HTTPException(403,"Viewer is read-only")
     pid=request.path_params.get("pid")
     if pid:
-        from starlette.concurrency import run_in_threadpool
         try: tenant=await run_in_threadpool(store.project_tenant,pid)
         except KeyError: raise HTTPException(404,"Project not found")
         if not access.permits(principal,{"tenant":tenant}): raise HTTPException(404,"Project not found")
@@ -143,6 +142,49 @@ class Behavior(BaseModel):
 class MentorQuestion(BaseModel):
     question: str = Field(min_length=1,max_length=4000)
 
+class IncidentStart(BaseModel):
+    template: str = Field(max_length=100)
+    snapshot_id: str | None = Field(default=None,max_length=64)
+    target: str | None = Field(default=None,max_length=64)
+
+class IncidentDecision(BaseModel):
+    revision: int = Field(ge=0,le=12)
+    action: str = Field(max_length=40)
+
+class DesignAsset(BaseModel):
+    asset_id: str = Field(max_length=64)
+    type: str = Field(max_length=32)
+    hostname: str = Field(min_length=1,max_length=200)
+    zone: str = Field(min_length=1,max_length=200)
+    criticality: int = Field(ge=1,le=5)
+    os: str = Field(default="",max_length=1024)
+    os_version: str = Field(default="",max_length=1024)
+    vendor: str = Field(default="",max_length=1024)
+    model: str = Field(default="",max_length=1024)
+    firmware_version: str = Field(default="",max_length=1024)
+
+class DesignRelation(BaseModel):
+    source_id: str = Field(max_length=64)
+    target_id: str = Field(max_length=64)
+    relation_type: Literal["depends_on","connects_to","hosts"]
+
+class Position(BaseModel):
+    x: int = Field(ge=0,le=10000)
+    y: int = Field(ge=0,le=10000)
+
+class Controls(BaseModel):
+    mfa: Literal["yes","no","unknown"] = "unknown"
+    backup: Literal["yes","no","unknown"] = "unknown"
+    monitoring: Literal["yes","no","unknown"] = "unknown"
+    segmentation: Literal["yes","no","unknown"] = "unknown"
+
+class Design(BaseModel):
+    revision: str = Field(max_length=64)
+    assets: list[DesignAsset] = Field(max_length=1000)
+    relationships: list[DesignRelation] = Field(max_length=5000)
+    layout: dict[str,Position] = Field(default_factory=dict,max_length=1000)
+    controls: dict[str,Controls] = Field(default_factory=dict,max_length=1000)
+
 class Answer(BaseModel):
     choice: int = Field(ge=0,le=2)
 
@@ -179,7 +221,7 @@ def create(p: Project):
 @api.get("/projects/{pid}")
 def project(pid: str):
     p=get(pid)
-    return {k:v for k,v in p.items() if k not in ("snapshots","audit")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
+    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
 
 @api.post("/projects/{pid}/assets/import")
 def import_assets(pid:str, body:Import):
@@ -466,5 +508,50 @@ def mentor_ask(pid:str,body:MentorQuestion):
     try: return mentor.ask(body.question)
     except ValueError as e: raise HTTPException(422,str(e))
     except (OSError,KeyError,TypeError): raise HTTPException(502,"Local mentor unavailable")
+
+@api.get("/incident-catalog")
+def incident_catalog(): return incidents.catalog()
+
+@api.get("/projects/{pid}/incidents")
+def incident_list(pid:str):
+    actor=access.current.get().user
+    return [{"id":r["id"],"title":r["title"],"state":r["state"]} for r in get(pid).get("incidents",[]) if r["actor"]==actor]
+
+def own_incident(p,rid):
+    actor=access.current.get().user
+    r=next((x for x in p.get("incidents",[]) if x["id"]==rid and x["actor"]==actor),None)
+    if r is None: raise HTTPException(404,"Incident not found")
+    return r
+
+@api.post("/projects/{pid}/incidents")
+def incident_start(pid:str,body:IncidentStart):
+    def action(p):
+        runs=p.setdefault("incidents",[])
+        if len(runs)>=50: raise ValueError("Incident limit reached")
+        snap=p["snapshots"].get(body.snapshot_id) if body.snapshot_id else None
+        if body.snapshot_id and snap is None: raise ValueError("Unknown snapshot")
+        r=incidents.start(body.template,uid(),access.current.get().user,now(),snap,body.target)
+        runs.append(r)
+        return incidents.view(r)
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/incidents/{rid}")
+def incident_read(pid:str,rid:str): return incidents.view(own_incident(get(pid),rid))
+
+@api.post("/projects/{pid}/incidents/{rid}/decision")
+def incident_decide(pid:str,rid:str,body:IncidentDecision):
+    return mutate(pid,lambda p:incidents.decide(own_incident(p,rid),body.revision,body.action))
+
+@api.get("/projects/{pid}/competency")
+def competency(pid:str): return incidents.competency(get(pid).get("incidents",[]),access.current.get().user)
+
+@api.get("/projects/{pid}/design")
+def design_read(pid:str): return designer.view(get(pid))
+
+@api.put("/projects/{pid}/design")
+def design_save(pid:str,body:Design): return mutate(pid,lambda p:designer.save(p,body.model_dump()))
+
+@api.get("/projects/{pid}/architecture-review")
+def architecture_review(pid:str): return designer.validate(get(pid))
 
 app.include_router(api)

@@ -46,6 +46,7 @@ jobs:
           python scripts/smoke.py
       - run: node --check cyberforge/static/app.js
       - run: node --check cyberforge/static/graph.js
+      - run: node --check cyberforge/static/advanced.js
       - run: helm lint helm/cyberforge
       - run: helm template cyberforge helm/cyberforge --set labMode=controller --set databaseSecret=pg-secret --set labNamespace=cyberforge-labs > /tmp/controller.yaml
       - run: bash -n scripts/run.sh scripts/down.sh
