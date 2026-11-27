@@ -40,3 +40,5 @@ Current: FastAPI modular service, SQLite, static web UI, Kubernetes Jobs for ben
 ## Alpha 0.3
 
 Implemented inventory-linked OSV candidate refresh (public opt-in, bounded/cache), offline transactional SQLite→PostgreSQL migration, configured tenant RBAC and bounded audit, separate lab namespace and controller job permissions, namespace quota and lifecycle expiry. Tests cover tenant isolation, read-only permissions, private package exclusion and migration idempotence/conflicts. Remaining release gates: live source validation, vendor-specific CPE and backport matching, identity provider and immutable audit, cluster-level isolation for untrusted workloads, end-to-end live OrbStack deployment and commercial pilot. No live malware execution.
+
+Live HTTP smoke script added (CI local mode and operator-run Kubernetes mode). Production isolation and actual OrbStack validation remain release gates.

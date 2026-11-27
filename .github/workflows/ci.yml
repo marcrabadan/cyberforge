@@ -31,6 +31,19 @@ jobs:
         env:
           CYBERFORGE_DATABASE_URL: postgresql://cyberforge:ci-only-password@localhost:5432/cyberforge
       - run: python -c "from cyberforge.api import app; assert app.title"
+      - name: Live HTTP smoke (local lab mode)
+        env:
+          CYBERFORGE_TOKEN: ci-only-token-not-for-production-123
+          CYBERFORGE_DB: /tmp/cyberforge-smoke.db
+        run: |
+          uvicorn cyberforge.api:app --host 127.0.0.1 --port 8000 > /tmp/cyberforge-smoke.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then break; fi
+            sleep 1
+          done
+          python scripts/smoke.py
       - run: node --check cyberforge/static/app.js
       - run: node --check cyberforge/static/graph.js
       - run: helm lint helm/cyberforge
