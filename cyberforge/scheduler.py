@@ -1,11 +1,23 @@
-"""Run one scheduled evaluation cycle, using the existing transaction lock."""
+"""Run one scheduled cycle; isolate failures and audit successful changes atomically."""
+import logging
 from datetime import datetime,timezone
 from . import store,regression,organization
-def main():
-    now=datetime.now(timezone.utc)
+
+def cycle(now=None):
+    now=now or datetime.now(timezone.utc); failures=0
     for project in store.list_projects():
         def action(p):
-            regression.tick(p,now)
-            organization.retain(p,now)
-        store.change(project["id"],action)
+            ran=regression.tick(p,now)
+            removed=organization.retain(p,now)
+            return (["scheduler regression plans executed: "+str(ran)] if ran else [])+(["scheduler incident retention removed: "+str(removed)] if removed else [])
+        try: store.change(project["id"],action,system_audit=True)
+        except Exception:
+            failures+=1
+            logging.exception("Scheduled project evaluation failed")
+    return failures
+
+def main():
+    logging.basicConfig(level=logging.INFO)
+    store.ready()
+    if cycle(): raise SystemExit(1)
 if __name__=="__main__": main()

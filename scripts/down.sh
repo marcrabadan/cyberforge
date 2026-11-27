@@ -7,6 +7,6 @@ if helm status cyberforge --kube-context "$context" -n cyberforge >/dev/null 2>&
 fi
 kubectl --context "$context" -n cyberforge delete jobs -l cyberforge.io/lab=true --ignore-not-found
 if kubectl --context "$context" get namespace cyberforge-labs >/dev/null 2>&1; then
-  kubectl --context "$context" -n cyberforge-labs delete jobs,deployments -l cyberforge.io/lab=true --ignore-not-found
+  kubectl --context "$context" -n cyberforge-labs delete jobs,deployments,services,networkpolicies -l cyberforge.io/lab=true --ignore-not-found
 fi
 echo "Persistent volume and secret retained intentionally."

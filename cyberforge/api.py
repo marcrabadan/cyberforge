@@ -22,9 +22,10 @@ from starlette.concurrency import run_in_threadpool
 async def lifespan(app):
     settings.validate()
     await run_in_threadpool(store.ready)
-    yield
+    try: yield
+    finally: await run_in_threadpool(store.close_pools)
 
-app = FastAPI(title="CyberForge", version="0.10.0", lifespan=lifespan,
+app = FastAPI(title="CyberForge", version="1.0.0-rc.1", lifespan=lifespan,
               docs_url=None if settings.production() else "/docs",
               redoc_url=None if settings.production() else "/redoc",
               openapi_url=None if settings.production() else "/openapi.json")

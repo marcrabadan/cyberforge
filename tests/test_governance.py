@@ -61,7 +61,8 @@ class GovernanceAPITest(unittest.TestCase):
             self.assertEqual(r.status_code,200,r.text);plan=r.json()
             self.assertTrue(plan["history"][0]["passed"])
             report=c.get(b+"/integration-export").json()
-            self.assertEqual(regression_gate.check(report,plan["id"],120),1)
+            latest=plan["history"][0]
+            self.assertEqual(regression_gate.check(report,plan["id"],120,project=pid,candidate=sid,candidate_sha256=latest["candidate_sha256"],baseline_sha256=latest["baseline_sha256"]),1)
             self.assertEqual(c.put(b+"/controls/access",json={"status":"reviewed"}).status_code,422)
             self.assertEqual(c.put(b+"/controls/access",json={"status":"reviewed","evidence":"Training evidence reference"}).status_code,200)
             self.assertEqual(c.get(b+"/controls?framework=NIS2").json()["reviewed"],1)

@@ -11,7 +11,7 @@ def role(principal,p):
 
 def retain(p,now):
     days=p.get("retention_days",0)
-    if not days: return
+    if not days: return 0
     cutoff=now-timedelta(days=days)
     kept=[]
     for run in p.get("incidents",[]):
@@ -23,3 +23,4 @@ def retain(p,now):
         p["incidents"]=kept
         p.setdefault("audit",[]).append({"at":now.isoformat(),"actor":"scheduler","operation":"incident retention","removed":removed})
         del p["audit"][:-2000]
+    return removed

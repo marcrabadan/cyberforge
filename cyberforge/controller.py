@@ -54,12 +54,14 @@ def reconcile_once():
                 try: reconcile_recovery(run)
                 except Exception:
                     logging.exception("Recovery reconciliation failed; retrying")
-        store.change(project["id"],action)
+        try: store.change(project["id"],action)
+        except Exception: logging.exception("Project reconciliation failed; continuing")
 
 def main():
     if not store.postgres() or not labs.controller_mode():
         raise SystemExit("Controller requires PostgreSQL and controller mode")
     logging.basicConfig(level=logging.INFO)
+    store.ready()
     while True:
         try: reconcile_once()
         except Exception: logging.exception("Controller cycle failed")

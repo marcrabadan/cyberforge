@@ -6,6 +6,9 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import time
 import hashlib
+import atexit
+import threading
+from . import migrations
 from . import settings
 
 def path():
@@ -22,37 +25,58 @@ class Connection:
             query = query.replace("?", "%s")
         return self.db.execute(query, args)
 
+_pools={}
+_pool_lock=threading.Lock()
+
+def pool():
+    from psycopg_pool import ConnectionPool
+    dsn=os.environ["CYBERFORGE_DATABASE_URL"]
+    with _pool_lock:
+        if dsn not in _pools:
+            # One bounded pool per process; never reuse a migration credential in API.
+            _pools[dsn]=ConnectionPool(dsn,min_size=0,max_size=8,timeout=5,max_idle=60,kwargs={"connect_timeout":5},open=True)
+        return _pools[dsn]
+
+def close_pools():
+    with _pool_lock:
+        for p in _pools.values(): p.close()
+        _pools.clear()
+
+atexit.register(close_pools)
+
 @contextmanager
 def connection(initialize=False):
     pg = postgres()
+    pooled=pg and settings.production() and not initialize
     if pg:
         import psycopg
-        db = psycopg.connect(os.environ["CYBERFORGE_DATABASE_URL"], connect_timeout=5)
+        p=pool() if pooled else None
+        db=p.getconn() if p else psycopg.connect(os.environ["CYBERFORGE_DATABASE_URL"],connect_timeout=5)
     else:
-        db = sqlite3.connect(path(), timeout=10)
+        p=None
+        db=sqlite3.connect(path(),timeout=10)
     try:
-        conn = Connection(db, pg)
+        conn=Connection(db,pg)
         if initialize or not settings.production():
-            if pg:
-                conn.execute("SELECT pg_advisory_xact_lock(20481913)")
-            conn.execute("CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, data TEXT NOT NULL)")
-            conn.execute("CREATE TABLE IF NOT EXISTS audit_events (project_id TEXT NOT NULL, event_id TEXT PRIMARY KEY, actor TEXT NOT NULL, tenant TEXT NOT NULL, operation TEXT NOT NULL, created TEXT NOT NULL)")
-            conn.execute("CREATE INDEX IF NOT EXISTS audit_project_idx ON audit_events(project_id,created)")
-            conn.execute("CREATE TABLE IF NOT EXISTS request_limits (subject TEXT NOT NULL, window_id BIGINT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(subject,window_id))")
+            if pg: conn.execute("SELECT pg_advisory_xact_lock(20481913)")
+            else: conn.execute("BEGIN IMMEDIATE")
+            migrations.apply(conn)
             db.commit()
         yield conn
         db.commit()
-    except Exception:
+    except BaseException:
         db.rollback()
         raise
     finally:
-        db.close()
+        if p: p.putconn(db)
+        else: db.close()
 
 def ready():
     with connection() as db:
         db.execute("SELECT 1 FROM projects LIMIT 1").fetchone()
         db.execute("SELECT 1 FROM audit_events LIMIT 1").fetchone()
         db.execute("SELECT 1 FROM request_limits LIMIT 1").fetchone()
+        migrations.require_current(db)
 
 def initialize():
     with connection(initialize=True):
@@ -131,7 +155,7 @@ def get(id):
             raise KeyError(id)
         return json.loads(row[0])
 
-def change(id, fn, audit_actor=None, audit_operation=None):
+def change(id, fn, audit_actor=None, audit_operation=None, system_audit=False):
     with connection() as db:
         if not db.pg:
             db.execute("BEGIN IMMEDIATE")
@@ -140,6 +164,9 @@ def change(id, fn, audit_actor=None, audit_operation=None):
             raise KeyError(id)
         p = json.loads(row[0])
         result = fn(p)
+        if system_audit:
+            for operation in (result or []):
+                append_audit(db,id,"scheduler",p.get("tenant","default"),operation)
         raw=json.dumps(p)
         if settings.production() and len(raw.encode())>64*1024*1024: raise ValueError("Project storage quota reached")
         db.execute("UPDATE projects SET data=? WHERE id=?", (raw, id))
