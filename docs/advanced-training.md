@@ -9,3 +9,5 @@ P2: visual infrastructure editor with position persistence, asset and edge CRUD,
 P3: architecture checks highlight missing declared controls, cross-zone connectivity and mandatory dependency bottlenecks. Unknown is not a failed live control. Personal competency averages six dimensions for completed incidents; no formal psychometric validation. All endpoints use existing tenant authentication/RBAC. Runs are scoped to the current operator. The incident engine never creates Kubernetes workloads, calls attack tools or accesses real infrastructure.
 
 Acceptance: validate API tests, concurrency and stale revision, scenario branching, custom snapshot isolation, read-only and cross-tenant authorization, visual browser workflow, deployment smoke and dependency audit before release. Browser and cluster verification require staging.
+
+Scoring applies penalties for delayed containment, waiting and premature restoration. Cost units accumulate per turn from affected asset criticality and remain after recovery. The designer also edits OS, version, vendor, model and firmware fields. Tests cover operator-owned incident access, cross-tenant restrictions and viewer write denial.

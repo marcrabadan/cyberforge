@@ -6,9 +6,9 @@ Understand enterprise infrastructure, assess vulnerability exposure, rehearse op
 
 [![CI](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml/badge.svg)](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)
-![Release candidate](https://img.shields.io/badge/status-0.5%20release%20candidate-orange)
+![Release candidate](https://img.shields.io/badge/status-0.6%20release%20candidate-orange)
 
-**Release status:** 0.5 is a production-hardening candidate, not an approved production release. The production deployment profile is subject to the [release gates](docs/production.md#release-gates-required).
+**Release status:** 0.6 includes the production-hardening profile and advanced training features; it is a release candidate, not an approved production release. The production deployment profile is subject to the [release gates](docs/production.md#release-gates-required).
 
 ## Why CyberForge?
 

@@ -31,25 +31,28 @@ def start(template,ident,actor,created,snapshot=None,target=None):
         if snapshot or target: raise ValueError("Only custom incidents use a snapshot")
         model=demo(); target=spec["target"]
     if not model["assets"] or len(model["assets"])>1000 or len(model["relationships"])>5000 or target not in {a["asset_id"] for a in model["assets"]}: raise ValueError("Invalid or oversized incident topology")
-    return {"id":ident,"template":template,"title":spec["title"],"actor":actor,"created":created,"state":"active","revision":0,"spec":spec,"model":deepcopy(model),"target":target,"flags":[],"failed":[target],"compromised":[target],"minutes":0,"exposure":40,"evidence":0,"risk":50,"scores":dict.fromkeys(DIMENSIONS,0),"timeline":[{"minute":0,"event":spec["initial"]}]}
+    return {"id":ident,"template":template,"title":spec["title"],"actor":actor,"created":created,"state":"active","revision":0,"spec":spec,"model":deepcopy(model),"target":target,"flags":[],"failed":[target],"compromised":[target],"minutes":0,"cost_units":0,"penalties":dict.fromkeys(DIMENSIONS,0),"exposure":40,"evidence":0,"risk":50,"scores":dict.fromkeys(DIMENSIONS,0),"timeline":[{"minute":0,"event":spec["initial"]}]}
 
 def metrics(run):
     model=run["model"]; failed=run["failed"]
     affected=set(core.impact(model["assets"],model["relationships"],failed)["affected"]) if failed else set()
     total=sum(a["criticality"] for a in model["assets"])
     lost=sum(a["criticality"] for a in model["assets"] if a["asset_id"] in affected)
-    return {"availability":round(100*(total-lost)/total),"affected":sorted(affected),"compromised":len(run["compromised"]),"exposure":run["exposure"],"evidence":run["evidence"],"risk":run["risk"],"minutes":run["minutes"],"estimated_cost_units":round(lost*run["minutes"]),"limitations":"Synthetic criticality-weighted availability and cost units; not actual money, RTO or probability."}
+    return {"availability":round(100*(total-lost)/total),"affected":sorted(affected),"compromised":len(run["compromised"]),"exposure":run["exposure"],"evidence":run["evidence"],"risk":run["risk"],"minutes":run["minutes"],"estimated_cost_units":run.get("cost_units",0),"limitations":"Synthetic criticality-weighted availability and cost units; not actual money, RTO or probability."}
 
 def view(run):
     spec=run["spec"]
     choices=[{"id":a,"label":spec["protect"] if a=="protect" else LABELS[a]} for a in spec["actions"] if a not in run["flags"]]
     if run["state"]=="active": choices.append({"id":"wait","label":LABELS["wait"]})
-    return {"id":run["id"],"template":run["template"],"title":run["title"],"actor":run["actor"],"state":run["state"],"revision":run["revision"],"goal":spec["goal"],"target":run["target"],"metrics":metrics(run),"scores":run["scores"],"timeline":run["timeline"],"choices":choices if run["state"]=="active" else [],"assets":run["model"]["assets"],"failed":run["failed"],"compromised":run["compromised"]}
+    return {"id":run["id"],"template":run["template"],"title":run["title"],"actor":run["actor"],"state":run["state"],"revision":run["revision"],"goal":spec["goal"],"target":run["target"],"metrics":metrics(run),"scores":{d:max(0,run["scores"][d]-run.get("penalties",{}).get(d,0)) for d in DIMENSIONS},"timeline":run["timeline"],"choices":choices if run["state"]=="active" else [],"assets":run["model"]["assets"],"failed":run["failed"],"compromised":run["compromised"]}
 
 def decide(run,revision,action):
     if run["state"]!="active" or revision!=run["revision"]: raise ValueError("Stale or completed incident")
     if action not in {c["id"] for c in view(run)["choices"]}: raise ValueError("Invalid or already completed action")
     flags=run["flags"]; scores=run["scores"]; target=run["target"]
+    impacted=set(metrics(run)["affected"])
+    run["cost_units"]=run.get("cost_units",0)+5*sum(a["criticality"] for a in run["model"]["assets"] if a["asset_id"] in impacted)
+    penalties=run.setdefault("penalties",dict.fromkeys(DIMENSIONS,0))
     run["revision"]+=1; run["minutes"]+=5
     def add(d,v): scores[d]=max(0,min(100,scores[d]+v))
     if action=="isolate":
@@ -69,16 +72,20 @@ def decide(run,revision,action):
             run["risk"]=min(100,run["risk"]+20);add("recovery",20)
             msg="Premature restoration is rejected: containment, evidence and prerequisites are incomplete."
             # Allow restoration retry after prerequisites; record penalty in timeline.
+            penalties["recovery"]+=15; penalties["risk"]+=10
             action="restore-rejected"
     elif action=="communicate":
         add("risk",50);msg="Stakeholders receive a simulated impact update."
-    else: msg="No action taken; simulated time advances."
+    else:
+        penalties["risk"]+=5
+        msg="No action taken; simulated time advances."
     if action not in ("wait","restore-rejected"): flags.append(action)
     run["timeline"].append({"minute":run["minutes"],"action":action,"event":msg})
     if run["revision"] in (1,3):
         run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["events"][0 if run["revision"]==1 else 1]})
     if "isolate" not in flags and "restore" not in flags:
         run["exposure"]=min(100,run["exposure"]+10);run["risk"]=min(100,run["risk"]+5)
+        penalties["containment"]+=5
         run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["pressure"]})
     if {"isolate","preserve","protect","restore","communicate"}<=set(flags) or run["revision"]>=12:
         run["state"]="completed"
@@ -86,5 +93,5 @@ def decide(run,revision,action):
 
 def competency(runs,actor):
     completed=[r for r in runs if r["actor"]==actor and r["state"]=="completed"]
-    values={d:round(sum(r["scores"][d] for r in completed)/len(completed)) if completed else None for d in DIMENSIONS}
+    values={d:round(sum(max(0,r["scores"][d]-r.get("penalties",{}).get(d,0)) for r in completed)/len(completed)) if completed else None for d in DIMENSIONS}
     return {"completed":len(completed),"dimensions":values,"limitations":"Internal authored exercise scores, not a validated professional certification."}

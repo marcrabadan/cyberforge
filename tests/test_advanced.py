@@ -14,6 +14,8 @@ class AdvancedTest(unittest.TestCase):
             for i,a in enumerate(("isolate","preserve","protect","restore","communicate"),1): incidents.decide(r,i,a)
             self.assertEqual(r["state"],"completed")
             self.assertEqual(incidents.metrics(r)["availability"],100)
+            self.assertGreater(incidents.metrics(r)["estimated_cost_units"],0)
+            self.assertLess(incidents.competency([r],"alice")["dimensions"]["recovery"],100)
             self.assertLess(initial["availability"],100)
             self.assertEqual(incidents.competency([r],"alice")["completed"],1)
             self.assertIsNone(incidents.competency([r],"bob")["dimensions"]["recovery"])
@@ -36,3 +38,23 @@ class AdvancedTest(unittest.TestCase):
             self.assertEqual(c.post(url,json={"revision":0,"action":"isolate"}).status_code,200)
             self.assertEqual(c.post(url,json={"revision":0,"action":"wait"}).status_code,422)
             self.assertEqual(c.get(base+"/competency").json()["completed"],0)
+
+    def test_operator_and_tenant_isolation(self):
+        import hashlib,json
+        def principal(user,tenant,role,token):
+            return {"user":user,"tenant":tenant,"role":role,"sha256":hashlib.sha256(token.encode()).hexdigest()}
+        users=[principal("alice","one","editor","a"*32),principal("bob","one","editor","b"*32),principal("viewer","one","viewer","v"*32),principal("other","two","editor","o"*32)]
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{"CYBERFORGE_DB":d+"/db","CYBERFORGE_DATABASE_URL":"","CYBERFORGE_ENV":"development","CYBERFORGE_PRINCIPALS_JSON":json.dumps(users),"CYBERFORGE_OIDC_ISSUER":""}):
+            c=TestClient(app)
+            def login(t): c.headers["Authorization"]="Bearer "+t*32
+            login("a")
+            p=c.post("/api/projects",json={"name":"Test"}).json()["id"];base="/api/projects/"+p
+            rid=c.post(base+"/incidents",json={"template":"dark-cluster"}).json()["id"]
+            login("b")
+            self.assertEqual(c.get(base+"/incidents").json(),[])
+            self.assertEqual(c.get(base+"/incidents/"+rid).status_code,404)
+            login("v")
+            self.assertEqual(c.post(base+"/incidents",json={"template":"dark-cluster"}).status_code,403)
+            login("o")
+            self.assertEqual(c.get(base+"/design").status_code,404)
+            self.assertEqual(c.get(base+"/competency").status_code,404)
