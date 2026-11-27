@@ -113,11 +113,9 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Install disposable k3d runner
         run: |
-          curl -fsSLo /tmp/k3d https://github.com/k3d-io/k3d/releases/download/v5.8.3/k3d-linux-amd64
-          curl -fsSLo /tmp/checksums.txt https://github.com/k3d-io/k3d/releases/download/v5.8.3/checksums.txt
+          curl -fsSLo /tmp/k3d-linux-amd64 https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64
           cd /tmp
-          mv k3d k3d-linux-amd64
-          awk '$2 == "k3d-linux-amd64" || $2 == "*k3d-linux-amd64" {print $1 "  k3d-linux-amd64"}' checksums.txt | sha256sum --check
+          echo "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  k3d-linux-amd64" | sha256sum --check
           sudo install -m 755 k3d-linux-amd64 /usr/local/bin/k3d
       - run: k3d cluster create cf-validation --wait --timeout 180s
       - run: ./scripts/verify_isolation.sh --context k3d-cf-validation --confirm-disposable
