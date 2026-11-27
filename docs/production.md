@@ -35,3 +35,6 @@ Use managed database point-in-time recovery. Verify restoration on an isolated i
 Do not claim production-ready until these gates pass. This profile does not include interactive OIDC login, normalized relational storage, versioned schema migrations, immutable external audit, live cluster verification or production monitoring infrastructure.
 
 Optional Scenario Studio generation: off by default. Enable only an approved private HTTPS Ollama-compatible gateway with operator-managed model and token Secret, verified TLS, restricted egress, data handling approval and explicit user consent. Manual authoring needs no model. See [sector training](sector-training.md). Real provider connectivity and security must be validated in staging; no model has operational tools.
+
+## Automated verification in 0.9
+CI now exercises browser workflows, database dump/restore, real isolated protocol transactions and the chart network policy using a disposable k3d cluster. These checks do not certify the target environment. Run the isolation verification on a disposable representative cluster with the intended CNI and restricted admission; confirm actual controller reconciliation and cleanup separately. Production OIDC browser SSO and token renewal, real IdP TLS, performance SLOs, backup retention/PITR, external monitoring and independent security signoff remain gates.

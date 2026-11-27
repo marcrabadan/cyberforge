@@ -6,9 +6,9 @@ Understand enterprise infrastructure, assess vulnerability exposure, rehearse op
 
 [![CI](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml/badge.svg)](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)
-![Release candidate](https://img.shields.io/badge/status-0.8%20release%20candidate-orange)
+![Release candidate](https://img.shields.io/badge/status-0.9%20release%20candidate-orange)
 
-**Release status:** 0.8 includes the production-hardening profile and advanced training features; it is a release candidate, not an approved production release. The production deployment profile is subject to the [release gates](docs/production.md#release-gates-required).
+**Release status:** 0.9 includes the production-hardening profile and advanced training features; it is a release candidate, not an approved production release. The production deployment profile is subject to the [release gates](docs/production.md#release-gates-required).
 
 ## Why CyberForge?
 
@@ -247,3 +247,6 @@ Scenario Studio supports manual authoring and optional local Ollama drafting of 
 
 ## 0.8 enterprise simulation (P6–P11)
 Fixed HTTP services with real DNS loopback and SQLite checks, local queue and identity fixtures in controller recovery mode; adaptive logical incident pressure, 12 additional authored incidents, snapshot resilience scoring, searchable synthetic SOC events and evidence notes, baseline/candidate design comparison with explicit alternative dependencies, and instructor-managed learning paths with historical personal results. See [enterprise simulation guide](docs/enterprise-training.md). Real cluster isolation and browser validation remain release gates. These are bounded training models, not actual enterprise protocols for every service, live attacks, or verified security certifications.
+
+## 0.9 validation and real protocol lab
+Run `./scripts/protocol-lab.sh` to exercise real disposable PostgreSQL SQL, RabbitMQ AMQP, and Keycloak OIDC services on an internal Docker network. No host ports are exposed. The normalized JSONL output can be imported into an incident in SOC Investigation Workspace with explicit authorization and source provenance. The existing Kubernetes recovery pods still use bounded service fixtures; the real-protocol suite is a separate disposable lab, not a live replacement in every recovery exercise. Resilience now evaluates every supported asset for single-failure impact. CI adds Chromium UI tests, database backup/restore and a disposable k3d isolation check (not kind). Run `./scripts/verify_isolation.sh --context orbstack --confirm-disposable` against a disposable local environment; requires kubectl, Helm and Python with PyYAML. See docs/validation.md for release boundaries.

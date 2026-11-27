@@ -54,3 +54,6 @@ Implemented initial Scenario Studio, collaborative incidents with role-based act
 
 ## P6–P11
 Initial implementations of fixed service fixtures, adaptive logical incidents, snapshot resilience assessment, SOC evidence workspace, comparative architecture what-if analysis and learning paths. Real protocol fidelity, independent staging checks and production validation remain open. See docs/enterprise-training.md.
+
+## 0.9 validation
+Real disposable protocol suite, incident-scoped normalized log imports, exhaustive single-failure assessment, Chromium E2E and cluster isolation/restore verification. Production release remains gated on representative deployment and independent review. See docs/validation.md.

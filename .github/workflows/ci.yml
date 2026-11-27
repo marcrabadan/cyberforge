@@ -30,6 +30,10 @@ jobs:
       - run: python -m unittest discover -s tests -p test_postgres.py -v && python -m unittest discover -s tests -p test_migrate.py -v && python -m unittest discover -s tests -p test_production_postgres.py -v
         env:
           CYBERFORGE_DATABASE_URL: postgresql://cyberforge:ci-only-password@localhost:5432/cyberforge
+      - name: PostgreSQL backup and restore verification
+        env:
+          CF_CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: ./scripts/verify_database.sh
       - run: python -c "from cyberforge.api import app; assert app.title"
       - name: Live HTTP smoke (local lab mode)
         env:
@@ -44,6 +48,22 @@ jobs:
             sleep 1
           done
           python scripts/smoke.py
+      - name: Chromium end-to-end
+        env:
+          CYBERFORGE_TOKEN: ci-browser-token-not-for-production-123
+          CYBERFORGE_DB: /tmp/cyberforge-browser.db
+          CYBERFORGE_LAB_MODE: local
+        run: |
+          pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          uvicorn cyberforge.api:app --host 127.0.0.1 --port 8000 > /tmp/cyberforge-browser.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then break; fi
+            sleep 1
+          done
+          python scripts/browser_e2e.py
       - run: node --check cyberforge/static/app.js
       - run: node --check cyberforge/static/graph.js
       - run: node --check cyberforge/static/advanced.js
@@ -69,3 +89,37 @@ jobs:
           python-version: "3.12"
       - run: pip install pip-audit
       - run: pip-audit -r requirements.txt
+
+  protocol-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/protocol-lab.sh protocol-evidence.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: protocol-evidence
+          path: protocol-evidence.jsonl
+          if-no-files-found: warn
+  kubernetes-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - name: Install disposable k3d runner
+        run: |
+          curl -fsSLo /tmp/k3d https://github.com/k3d-io/k3d/releases/download/v5.8.3/k3d-linux-amd64
+          curl -fsSLo /tmp/checksums.txt https://github.com/k3d-io/k3d/releases/download/v5.8.3/checksums.txt
+          cd /tmp
+          mv k3d k3d-linux-amd64
+          grep ' k3d-linux-amd64$' checksums.txt | sha256sum --check
+          sudo install -m 755 k3d-linux-amd64 /usr/local/bin/k3d
+      - run: k3d cluster create cf-validation --wait --timeout 180s
+      - run: ./scripts/verify_isolation.sh --context k3d-cf-validation --confirm-disposable
+      - if: always()
+        run: k3d cluster delete cf-validation

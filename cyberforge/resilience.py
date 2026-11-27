@@ -1,5 +1,6 @@
 """Bounded snapshot analysis and explicit alternate dependency models."""
 from . import core,designer
+from collections import defaultdict,deque
 
 def bounded(s):
     a,r=s["assets"],s["relationships"]
@@ -18,7 +19,16 @@ def impact(s,failed,alternates=()):
         if source not in ids or len(targets)<2 or not targets<=deps[source] or grouped.get(source,set())&targets: raise ValueError("Invalid or overlapping alternate prerequisite group")
         grouped.setdefault(source,set()).update(targets)
     affected=set(failed)
-    while True:
+    if not alternates:
+        reverse=defaultdict(set)
+        for source,targets in deps.items():
+            for target in targets: reverse[target].add(source)
+        q=deque(affected)
+        while q:
+            for dependent in reverse[q.popleft()]:
+                if dependent not in affected:
+                    affected.add(dependent);q.append(dependent)
+    while alternates:
         before=len(affected)
         for source,d in deps.items():
             if (d-grouped.get(source,set()))&affected: affected.add(source)
@@ -42,14 +52,14 @@ def assess(s):
     assets,rels=bounded(s)
     ordered=sorted(assets,key=lambda a:(-a["criticality"],a["asset_id"]))
     cases=[]
-    for a in ordered[:100]:
+    for a in ordered:
         x=impact(s,[a["asset_id"]])
         cases.append({"failed":a["asset_id"],"availability":x["availability"],"critical_affected":len(x["critical_affected"]),"affected":len(x["affected"])})
     cases.sort(key=lambda c:(c["availability"],-c["critical_affected"],c["failed"]))
     dimensions={k:coverage(assets,s.get("controls",{}),k) for k in designer.CONTROLS}
     mean=round(sum(c["availability"] for c in cases)/len(cases))
     values=[x["lower_bound"] for x in dimensions.values() if x["lower_bound"] is not None]
-    return {"score":round((mean+sum(values))/(1+len(values))),"sampled":len(cases),"total_assets":len(assets),"mean_availability":mean,"controls":dimensions,"cases":cases,"recommendations":designer.validate(s)["findings"][:30],"method":"Equal-weight average of sampled single-failure availability and applicable declared-control lower bounds; unknown controls are unverified, not confirmed failures.","limitations":"Heuristic snapshot score, not measured uptime, probability or compliance certification."}
+    return {"score":round((mean+sum(values))/(1+len(values))),"sampled":len(cases),"total_assets":len(assets),"mean_availability":mean,"controls":dimensions,"cases":cases,"recommendations":designer.validate(s)["findings"][:30],"method":"Equal-weight average of exhaustive modeled single-failure availability and applicable declared-control lower bounds; unknown controls are unverified, not confirmed failures.","limitations":"Heuristic snapshot score, not measured uptime, probability or compliance certification."}
 
 def compare(baseline,candidate,failed,alternates):
     a=impact(baseline,failed);b=impact(candidate,failed,alternates)

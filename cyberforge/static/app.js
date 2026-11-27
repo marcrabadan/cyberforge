@@ -4,7 +4,7 @@ let token="", pid="", project=null, templates={};
 async function api(path,method="GET",body){const res=await fetch("/api"+path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});if(!res.ok){const e=await res.json();throw Error(typeof e.detail==="string"?e.detail:JSON.stringify(e.detail));}return res.json();}
 function endpoint(s=""){if(!pid)throw Error("Select a project");return "/projects/"+encodeURIComponent(pid)+s}
 function message(text,error=false){$("status").textContent=text;$("status").className=error?"error":""}
-function bind(id,fn){$(id).addEventListener("click",async()=>{try{await fn();message("Done");}catch(e){message(e.message,true)}})}
+function bind(id,fn){$(id).addEventListener("click",async()=>{const button=$(id);button.disabled=true;message("Working…");try{await fn();message("Done");}catch(e){message(e.message,true)}finally{button.disabled=false}})}
 function show(id,data){$(id).textContent=JSON.stringify(data,null,2)}
 function options(id,rows,label,value){let el=$(id),old=el.value;el.replaceChildren();for(const r of rows){let o=document.createElement("option");o.value=value(r);o.textContent=label(r);el.append(o)}if([...el.options].some(o=>o.value===old))el.value=old}
 function table(id,rows,keys){let t=document.createElement("table"),h=t.createTHead().insertRow();for(const k of keys){let c=document.createElement("th");c.textContent=k;h.append(c)}let body=t.createTBody();for(const row of rows){let tr=body.insertRow();for(const k of keys)tr.insertCell().textContent=String(row[k]??"")}$(id).replaceChildren(t)}

@@ -23,7 +23,7 @@ async def lifespan(app):
     await run_in_threadpool(store.ready)
     yield
 
-app = FastAPI(title="CyberForge", version="0.8.0", lifespan=lifespan,
+app = FastAPI(title="CyberForge", version="0.9.0", lifespan=lifespan,
               docs_url=None if settings.production() else "/docs",
               redoc_url=None if settings.production() else "/redoc",
               openapi_url=None if settings.production() else "/openapi.json")
@@ -169,6 +169,10 @@ class ArchitectureComparison(BaseModel):
     candidate: str = Field(max_length=64)
     failed: list[str] = Field(min_length=1,max_length=20)
     alternates: list[AlternateGroup] = Field(default_factory=list,max_length=20)
+class EvidenceImport(BaseModel):
+    records: list[investigation.ImportedEvent] = Field(min_length=1,max_length=250)
+    authorized: bool = False
+
 class InvestigationNote(BaseModel):
     event_ids: list[str] = Field(min_length=1,max_length=20)
     conclusion: str = Field(min_length=1,max_length=2000)
@@ -660,9 +664,18 @@ def architecture_compare(pid:str,body:ArchitectureComparison):
     except ValueError as e: raise HTTPException(422,str(e))
 
 @api.get("/projects/{pid}/incidents/{rid}/investigation")
-def investigate(pid:str,rid:str,q:str="",category:str="",asset:str=""):
+def investigate(pid:str,rid:str,q:str="",category:str="",asset:str="",source:Literal["","simulation","imported-unverified"]=""):
     if len(q)>200 or len(category)>40 or len(asset)>64: raise HTTPException(422,"Filter too long")
-    return investigation.search(own_incident(get(pid),rid),q,category,asset)
+    return investigation.search(own_incident(get(pid),rid),q,category,asset,source)
+
+@api.post("/projects/{pid}/incidents/{rid}/investigation/import")
+def import_investigation(pid:str,rid:str,body:EvidenceImport):
+    if not body.authorized: raise HTTPException(422,"Confirm authorization and removal of secrets")
+    def action(p):
+        r=own_incident(p,rid);actor=access.current.get()
+        if collaboration.role(r,actor)=="observer": raise HTTPException(403,"Observer cannot import evidence")
+        return investigation.ingest(r,[e.model_dump(mode="json") for e in body.records],actor.user,now())
+    return mutate(pid,action)
 
 @api.post("/projects/{pid}/incidents/{rid}/investigation")
 def record_conclusion(pid:str,rid:str,body:InvestigationNote):
