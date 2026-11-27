@@ -62,9 +62,9 @@ kind: Deployment
 metadata:
   name: {{ .Release.Name }}
 spec:
-  replicas: 1
+  replicas: {{ .Values.replicas }}
   strategy:
-    type: Recreate
+    type: {{ if .Values.databaseSecret }}RollingUpdate{{ else }}Recreate{{ end }}
   selector:
     matchLabels:
       app: {{ .Release.Name }}
@@ -88,6 +88,16 @@ spec:
           ports:
             - containerPort: 8000
           env:
+            - name: CYBERFORGE_ENV
+              value: {{ if .Values.production }}production{{ else }}development{{ end }}
+            {{- if .Values.production }}
+            - name: CYBERFORGE_OIDC_ISSUER
+              value: {{ .Values.oidc.issuer | quote }}
+            - name: CYBERFORGE_OIDC_AUDIENCE
+              value: {{ .Values.oidc.audience | quote }}
+            - name: CYBERFORGE_OIDC_JWKS_URL
+              value: {{ .Values.oidc.jwksUrl | quote }}
+            {{- else }}
             - name: CYBERFORGE_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -99,6 +109,7 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.principalsSecret }}
                   key: principals.json
+            {{- end }}
             {{- end }}
             {{- if .Values.databaseSecret }}
             - name: CYBERFORGE_DATABASE_URL
@@ -129,21 +140,26 @@ spec:
               memory: 512Mi
           readinessProbe:
             httpGet:
-              path: /health
+              path: /ready
               port: 8000
+            timeoutSeconds: 6
           livenessProbe:
             httpGet:
               path: /health
               port: 8000
           volumeMounts:
+            {{- if not .Values.databaseSecret }}
             - name: data
               mountPath: /data
+            {{- end }}
             - name: tmp
               mountPath: /tmp
       volumes:
+        {{- if not .Values.databaseSecret }}
         - name: data
           persistentVolumeClaim:
             claimName: {{ .Values.claimName }}
+        {{- end }}
         - name: tmp
           emptyDir: {}
 ---

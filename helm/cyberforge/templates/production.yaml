@@ -1,0 +1,39 @@
+{{- if .Values.production }}
+{{- if not .Values.databaseSecret }}{{ fail "Production requires databaseSecret" }}{{ end }}
+{{- if not (regexMatch "^.+@sha256:[a-f0-9]{64}$" .Values.image) }}{{ fail "Production requires a digest-pinned image" }}{{ end }}
+{{- if not (and .Values.oidc.issuer .Values.oidc.audience .Values.oidc.jwksUrl) }}{{ fail "Production requires OIDC issuer, audience and JWKS URL" }}{{ end }}
+{{- if not (and (hasPrefix "https://" .Values.oidc.issuer) (hasPrefix "https://" .Values.oidc.jwksUrl)) }}{{ fail "OIDC requires HTTPS" }}{{ end }}
+{{- if not (and .Values.ingress.enabled .Values.ingress.host .Values.ingress.tlsSecret .Values.ingress.className) }}{{ fail "Production requires TLS ingress configuration" }}{{ end }}
+{{- if not (or (eq .Values.labMode "local") (eq .Values.labMode "controller")) }}{{ fail "Direct Kubernetes mode forbidden" }}{{ end }}
+{{- if lt (int .Values.replicas) 2 }}{{ fail "Production requires at least two API replicas" }}{{ end }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  ingressClassName: {{ .Values.ingress.className | quote }}
+  tls:
+    - hosts: [{{ .Values.ingress.host | quote }}]
+      secretName: {{ .Values.ingress.tlsSecret }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}
+                port:
+                  number: 8000
+{{- end }}

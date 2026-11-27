@@ -3,6 +3,10 @@ import json
 import os
 import sqlite3
 from contextlib import contextmanager
+from datetime import datetime, timezone
+import time
+import hashlib
+from . import settings
 
 def path():
     return os.environ.get("CYBERFORGE_DB", "cyberforge.db")
@@ -32,6 +36,9 @@ def connection():
             # Serialize schema bootstrap across API and controller.
             conn.execute("SELECT pg_advisory_xact_lock(20481913)")
         conn.execute("CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, data TEXT NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS audit_events (project_id TEXT NOT NULL, event_id TEXT PRIMARY KEY, actor TEXT NOT NULL, tenant TEXT NOT NULL, operation TEXT NOT NULL, created TEXT NOT NULL)")
+        conn.execute("CREATE INDEX IF NOT EXISTS audit_project_idx ON audit_events(project_id,created)")
+        conn.execute("CREATE TABLE IF NOT EXISTS request_limits (subject TEXT NOT NULL, window_id BIGINT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(subject,window_id))")
         db.commit()
         yield conn
         db.commit()
@@ -41,13 +48,41 @@ def connection():
     finally:
         db.close()
 
+def ready():
+    with connection() as db: db.execute("SELECT 1").fetchone()
+
+def append_audit(db,pid,actor,tenant,operation):
+    from uuid import uuid4
+    db.execute("INSERT INTO audit_events VALUES (?,?,?,?,?,?)",(pid,uuid4().hex,actor,tenant,operation,datetime.now(timezone.utc).isoformat()))
+
+def audit_events(pid):
+    with connection() as db:
+        rows=db.execute("SELECT actor,tenant,operation,created FROM audit_events WHERE project_id=? ORDER BY created DESC LIMIT 2000",(pid,)).fetchall()
+        return [{"actor":a,"tenant":t,"operation":o,"at":c} for a,t,o,c in rows]
+
+def allow_request(tenant,user,method):
+    window=int(time.time())//60
+    category="read" if method in ("GET","HEAD","OPTIONS") else "write"
+    subject=hashlib.sha256(json.dumps([tenant,user,category]).encode()).hexdigest()
+    limit=120 if category=="read" else 30
+    with connection() as db:
+        row=db.execute("INSERT INTO request_limits VALUES (?,?,1) ON CONFLICT(subject,window_id) DO UPDATE SET count=request_limits.count+1 RETURNING count",(subject,window)).fetchone()
+        db.execute("DELETE FROM request_limits WHERE subject=? AND window_id<?",(subject,window-2))
+        return row[0]<=limit
+
 def create(id, name, tenant="default", actor=None):
     p = {"id": id, "name": name, "assets": [], "relationships": [], "advisories": [], "snapshots": {}, "simulations": [], "labs": [], "evidence": [], "intelligence": {}, "tenant": tenant, "components": [], "audit": []}
     if actor:
         from datetime import datetime, timezone
         p["audit"].append({"at":datetime.now(timezone.utc).isoformat(),"actor":actor,"operation":"POST /api/projects"})
     with connection() as db:
+        if db.pg: db.execute("SELECT pg_advisory_xact_lock(20481914)")
+        else: db.execute("BEGIN IMMEDIATE")
+        if settings.production():
+            count=db.execute("SELECT COUNT(*) FROM projects WHERE COALESCE(data::jsonb->>'tenant','default')=?",(tenant,)).fetchone()[0]
+            if count>=100: raise ValueError("Tenant project quota reached")
         db.execute("INSERT INTO projects VALUES (?,?)", (id, json.dumps(p)))
+        if actor: append_audit(db,id,actor,tenant,"POST /api/projects")
     return p
 
 def list_projects():
@@ -61,7 +96,7 @@ def get(id):
             raise KeyError(id)
         return json.loads(row[0])
 
-def change(id, fn):
+def change(id, fn, audit_actor=None, audit_operation=None):
     with connection() as db:
         if not db.pg:
             db.execute("BEGIN IMMEDIATE")
@@ -70,5 +105,9 @@ def change(id, fn):
             raise KeyError(id)
         p = json.loads(row[0])
         result = fn(p)
-        db.execute("UPDATE projects SET data=? WHERE id=?", (json.dumps(p), id))
+        raw=json.dumps(p)
+        if settings.production() and len(raw.encode())>64*1024*1024: raise ValueError("Project storage quota reached")
+        db.execute("UPDATE projects SET data=? WHERE id=?", (raw, id))
+        if audit_actor and audit_operation and not audit_operation.startswith("GET "):
+            append_audit(db,id,audit_actor.user,audit_actor.tenant,audit_operation)
         return result

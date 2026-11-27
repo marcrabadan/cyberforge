@@ -1,0 +1,35 @@
+# CyberForge production release candidate
+
+This is a hardened deployment profile, not a production certification. Do not enable live workloads before validating cluster isolation.
+
+## Prerequisites
+- Managed PostgreSQL with encrypted storage, backups, verified TLS (sslmode=verify-full and trusted CA), least-privilege app credentials. Current schema bootstraps on startup; isolate DDL privileges in a future migration job.
+- OIDC issuer with signed RS256 access tokens, exact issuer and audience and administrator-managed claims token_use=access, cf_tenant and cf_role (admin/editor/viewer). Tenant admins are tenant-scoped. The application accepts access tokens through its existing token input; interactive SSO/refresh is not implemented. Use short-lived tokens.
+- Kubernetes with two API replicas, TLS ingress, private Service, ingress controller enforcing TLS redirect, request size/timeouts, IP and connection rate limits. Configure a trusted CA for PostgreSQL, DNS and restricted network egress at platform level. No automatic external scan or host access.
+- Build, scan and publish the image in your own registry; deploy by immutable digest, not a tag.
+
+## Deployment
+Create an existing Secret cyberforge-postgres with key url using your secret manager. Do not commit credentials. Ensure the namespace exists and TLS Secret is issued for the public hostname. Copy values-production.yaml and fill in image (digest), OIDC and ingress fields. Set labMode=local unless a separately isolated training namespace has been validated.
+
+```sh
+helm upgrade --install cyberforge helm/cyberforge -n cyberforge \
+  -f helm/cyberforge/values-production.yaml -f /secure/path/values.yaml --atomic --timeout 5m
+```
+
+The chart expects existing database and TLS secrets. Configure network isolation at the cluster level; TLS termination does not automatically imply a redirect or secure ingress configuration. API has no Kubernetes token in local or controller mode. Only trusted synthetic lab images are supported.
+
+## Operations
+/health is process liveness; /ready queries database. Correlate logs using x-request-id. Forward JSON request events to centralized logs; log policy must exclude credentials and bodies. Set logger cyberforge.http INFO in your Uvicorn log configuration. Disable default access logs if request paths contain sensitive object identifiers. Application quotas: 4 MiB request, 100 projects/tenant, 64 MiB per stored project, 120 reads/30 writes per authenticated user per minute. Configure ingress limits for anonymous and slow clients and keep upstream JWKS protected. Audit rows are appended transactionally with successful writes, and are not immutable against database admins; export to write-once storage with restricted access. Existing embedded audit histories remain in project JSON; migration/backfill is not automatic. Apply retention and deletion policies based on agreements.
+
+Use managed database point-in-time recovery. Verify restoration on an isolated instance, record RPO/RTO, test Helm rollback and keep a pre-deploy backup. Monitor PostgreSQL locks, request duration/error rates, connection use, audit growth and lab cleanup. Run the existing smoke script using a short-lived access token. Do not run destructive tests against production.
+
+## Release gates (required)
+- CI unit/integration, dependency audit, image build, chart validation.
+- Staging with real IdP/JWKS rotation, issuer/audience/tenant tests, TLS and ingress limits.
+- Browser end-to-end including login/token renewal, project switching and lab flows.
+- Real PostgreSQL backup/restore and load/concurrency tests, connection budget and migration rehearsals.
+- Image/SBOM scanning, vulnerability remediation, supply-chain provenance and independent security review.
+- Kubernetes restricted admission, network-policy enforcement, resource quotas and cleanup under controller restarts, if enabled.
+- On-call alerts, incident runbook, privacy/retention signoff, pilot acceptance.
+
+Do not claim production-ready until these gates pass. This profile does not include interactive OIDC login, normalized relational storage, independent database migrations, immutable external audit, live cluster verification or production monitoring infrastructure.

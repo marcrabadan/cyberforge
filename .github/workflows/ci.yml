@@ -49,3 +49,21 @@ jobs:
       - run: helm lint helm/cyberforge
       - run: helm template cyberforge helm/cyberforge --set labMode=controller --set databaseSecret=pg-secret --set labNamespace=cyberforge-labs > /tmp/controller.yaml
       - run: bash -n scripts/run.sh scripts/down.sh
+
+      - name: Production chart guardrails
+        run: |
+          if helm template cyberforge helm/cyberforge -f helm/cyberforge/values-production.yaml; then exit 1; fi
+          helm template cyberforge helm/cyberforge -f helm/cyberforge/values-production.yaml --set-string image=example.invalid/cyberforge@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --set oidc.issuer=https://id.example --set oidc.jwksUrl=https://id.example/jwks --set oidc.audience=cyberforge --set ingress.className=nginx --set ingress.host=cyberforge.example --set ingress.tlsSecret=tls > /tmp/production.yaml
+          grep -q 'kind: PodDisruptionBudget' /tmp/production.yaml
+          grep -q 'kind: Ingress' /tmp/production.yaml
+      - name: Build container
+        run: docker build -t cyberforge:ci .
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements.txt

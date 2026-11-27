@@ -8,3 +8,15 @@ databaseSecret: ""
 
 labNamespace: ""
 principalsSecret: ""
+
+production: false
+replicas: 1
+oidc:
+  issuer: ""
+  audience: ""
+  jwksUrl: ""
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  tlsSecret: ""

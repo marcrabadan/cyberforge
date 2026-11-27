@@ -12,9 +12,22 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor
+from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings
+from .httpguard import HTTPGuard
+from contextlib import asynccontextmanager
+from starlette.concurrency import run_in_threadpool
 
-app = FastAPI(title="CyberForge", version="0.4.0")
+@asynccontextmanager
+async def lifespan(app):
+    settings.validate()
+    await run_in_threadpool(store.ready)
+    yield
+
+app = FastAPI(title="CyberForge", version="0.5.0", lifespan=lifespan,
+              docs_url=None if settings.production() else "/docs",
+              redoc_url=None if settings.production() else "/redoc",
+              openapi_url=None if settings.production() else "/openapi.json")
+app.add_middleware(HTTPGuard)
 ROOT = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=ROOT), name="static")
 
@@ -24,14 +37,20 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if settings.production(): response.headers["Strict-Transport-Security"] = "max-age=31536000"
     if request.url.path == "/" or request.url.path.startswith("/static/"):
         response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
     return response
 
 async def auth(request: Request, authorization: str = Header(default="")):
-    try: principal=access.authenticate(authorization)
+    try: principal=await run_in_threadpool(access.authenticate,authorization)
     except (ValueError,TypeError,KeyError): raise HTTPException(503,"Invalid operator authentication configuration")
     if principal is None: raise HTTPException(401,"Unauthorized")
+    if settings.production():
+        if not await run_in_threadpool(store.allow_request,principal.tenant,principal.user,request.method):
+            raise HTTPException(429,"Rate limit exceeded",headers={"Retry-After":"60"})
     if principal.role=="viewer" and request.method not in ("GET","HEAD","OPTIONS"):
         raise HTTPException(403,"Viewer is read-only")
     pid=request.path_params.get("pid")
@@ -64,7 +83,7 @@ def mutate(pid, fn):
             events.append({"at":now(),"actor":principal.user,"operation":op})
             del events[:-2000]
         return result
-    try: return store.change(pid, audited)
+    try: return store.change(pid, audited, audit_actor=access.current.get(), audit_operation=access.operation.get())
     except KeyError: raise HTTPException(404, "Project not found")
     except ValueError as e: raise HTTPException(422, str(e))
 
@@ -137,6 +156,12 @@ def index(): return FileResponse(ROOT / "index.html")
 @app.get("/health")
 def health(): return {"status":"ok"}
 
+@app.get("/ready")
+def readiness():
+    try: store.ready()
+    except Exception: raise HTTPException(503,"Database unavailable")
+    return {"status":"ready"}
+
 from fastapi import APIRouter
 api=APIRouter(prefix="/api", dependencies=[Depends(auth)])
 
@@ -148,7 +173,8 @@ def projects():
 @api.post("/projects", status_code=201)
 def create(p: Project):
     actor=access.current.get()
-    return store.create(uid(),p.name,tenant=actor.tenant,actor=actor.user)
+    try: return store.create(uid(),p.name,tenant=actor.tenant,actor=actor.user)
+    except ValueError as e: raise HTTPException(422,str(e))
 
 @api.get("/projects/{pid}")
 def project(pid: str):
@@ -342,7 +368,7 @@ def correlate(pid:str,body:Correlate):
 @api.get("/projects/{pid}/audit")
 def audit(pid:str):
     if access.current.get().role=="viewer": raise HTTPException(403,"Audit requires editor or admin")
-    return get(pid).get("audit",[])
+    return store.audit_events(pid) if settings.production() else get(pid).get("audit",[])
 
 @api.get("/training/catalog")
 def training_catalog(): return training.catalog()

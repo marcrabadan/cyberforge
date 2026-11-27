@@ -6,12 +6,14 @@ import os
 from dataclasses import dataclass
 from contextvars import ContextVar
 from .core import valid_id
+from . import settings, oidc
 
 @dataclass(frozen=True)
 class Principal:
     user: str
     tenant: str
     role: str
+    global_admin: bool = False
 
 current = ContextVar("principal", default=None)
 operation = ContextVar("operation", default=None)
@@ -19,6 +21,13 @@ operation = ContextVar("operation", default=None)
 def authenticate(header):
     raw=os.getenv("CYBERFORGE_PRINCIPALS_JSON","")
     supplied=header.removeprefix("Bearer ") if header.startswith("Bearer ") else ""
+    if settings.production() or os.getenv("CYBERFORGE_OIDC_ISSUER"):
+        result=oidc.claims(supplied)
+        if result is None: return None
+        user,tenant,role=(result.get(k) for k in ("sub","cf_tenant","cf_role"))
+        if not isinstance(user,str) or not 1<=len(user)<=200 or any(ord(c)<32 for c in user) or not isinstance(tenant,str) or not valid_id(tenant) or role not in ("admin","editor","viewer"):
+            return None
+        return Principal(user,tenant,role)
     if raw:
         records=json.loads(raw)
         if not isinstance(records,list) or not records or len(records)>1000:
@@ -32,13 +41,13 @@ def authenticate(header):
                 raise ValueError("Invalid principal record")
             seen.add(expected)
             if supplied and hmac.compare_digest(digest,expected):
-                found=Principal(user,tenant,role)
+                found=Principal(user,tenant,role,role=="admin")
         return found
     token=os.getenv("CYBERFORGE_TOKEN","")
     if len(token)<24: raise ValueError("Configure operator authentication")
     if supplied and hmac.compare_digest(supplied.encode(),token.encode()):
-        return Principal("legacy-operator","default","admin")
+        return Principal("legacy-operator","default","admin",True)
     return None
 
 def permits(principal, project):
-    return principal.role=="admin" or project.get("tenant","default")==principal.tenant
+    return principal.global_admin or project.get("tenant","default")==principal.tenant
