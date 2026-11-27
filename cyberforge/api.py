@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration
+from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning
 from .httpguard import HTTPGuard
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -23,7 +23,7 @@ async def lifespan(app):
     await run_in_threadpool(store.ready)
     yield
 
-app = FastAPI(title="CyberForge", version="0.7.0", lifespan=lifespan,
+app = FastAPI(title="CyberForge", version="0.8.0", lifespan=lifespan,
               docs_url=None if settings.production() else "/docs",
               redoc_url=None if settings.production() else "/redoc",
               openapi_url=None if settings.production() else "/openapi.json")
@@ -161,6 +161,20 @@ class MemberChange(BaseModel):
     user: str = Field(min_length=1,max_length=200)
     role: Literal["commander","analyst","containment","recovery","observer"] | None = None
 
+class AlternateGroup(BaseModel):
+    dependent: str = Field(max_length=64)
+    alternatives: list[str] = Field(min_length=2,max_length=10)
+class ArchitectureComparison(BaseModel):
+    baseline: str = Field(max_length=64)
+    candidate: str = Field(max_length=64)
+    failed: list[str] = Field(min_length=1,max_length=20)
+    alternates: list[AlternateGroup] = Field(default_factory=list,max_length=20)
+class InvestigationNote(BaseModel):
+    event_ids: list[str] = Field(min_length=1,max_length=20)
+    conclusion: str = Field(min_length=1,max_length=2000)
+class LearningAssignment(BaseModel):
+    user: str = Field(min_length=1,max_length=200)
+    path: str = Field(max_length=64)
 class IncidentDecision(BaseModel):
     revision: int = Field(ge=0,le=12)
     action: str = Field(max_length=40)
@@ -235,7 +249,7 @@ def create(p: Project):
 @api.get("/projects/{pid}")
 def project(pid: str):
     p=get(pid)
-    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents","authored_scenarios")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
+    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents","authored_scenarios","learning_assignments")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
 
 @api.post("/projects/{pid}/assets/import")
 def import_assets(pid:str, body:Import):
@@ -270,7 +284,7 @@ def snapshot(pid:str):
     def action(p):
         if len(p["snapshots"])>=25: raise ValueError("Snapshot limit reached")
         key=uid()
-        p["snapshots"][key]={"created":now(),"assets":p["assets"],"relationships":p["relationships"]}
+        p["snapshots"][key]={"created":now(),"assets":p["assets"],"relationships":p["relationships"],"controls":p.get("controls",{})}
         return {"id":key}
     return mutate(pid,action)
 
@@ -628,5 +642,59 @@ def design_save(pid:str,body:Design): return mutate(pid,lambda p:designer.save(p
 
 @api.get("/projects/{pid}/architecture-review")
 def architecture_review(pid:str): return designer.validate(get(pid))
+
+def require_snapshot(p,sid):
+    s=p["snapshots"].get(sid)
+    if s is None: raise HTTPException(404,"Snapshot not found")
+    return s
+
+@api.get("/projects/{pid}/resilience/{sid}")
+def resilience_assessment(pid:str,sid:str):
+    try: return resilience.assess(require_snapshot(get(pid),sid))
+    except ValueError as e: raise HTTPException(422,str(e))
+
+@api.post("/projects/{pid}/architecture-compare")
+def architecture_compare(pid:str,body:ArchitectureComparison):
+    p=get(pid)
+    try: return resilience.compare(require_snapshot(p,body.baseline),require_snapshot(p,body.candidate),body.failed,[x.model_dump() for x in body.alternates])
+    except ValueError as e: raise HTTPException(422,str(e))
+
+@api.get("/projects/{pid}/incidents/{rid}/investigation")
+def investigate(pid:str,rid:str,q:str="",category:str="",asset:str=""):
+    if len(q)>200 or len(category)>40 or len(asset)>64: raise HTTPException(422,"Filter too long")
+    return investigation.search(own_incident(get(pid),rid),q,category,asset)
+
+@api.post("/projects/{pid}/incidents/{rid}/investigation")
+def record_conclusion(pid:str,rid:str,body:InvestigationNote):
+    def action(p):
+        r=own_incident(p,rid);actor=access.current.get()
+        if collaboration.role(r,actor)=="observer": raise HTTPException(403,"Observer cannot record conclusions")
+        return investigation.note(r,body.event_ids,body.conclusion,actor.user,now())
+    return mutate(pid,action)
+
+@api.get("/learning/catalog")
+def learning_catalog(): return learning.catalog()
+
+@api.get("/projects/{pid}/learning")
+def learning_status(pid:str):
+    actor=access.current.get();p=get(pid)
+    return {"assignments":[learning.progress(p,x,actor.tenant) for x in p.get("learning_assignments",[]) if x["user"]==actor.user and p.get("tenant","default")==actor.tenant],"history":learning.history(p,actor.user,actor.tenant)}
+
+def instructor(p):
+    actor=access.current.get()
+    if actor.role!="admin" or p.get("tenant","default")!=actor.tenant: raise HTTPException(403,"Tenant administrator required")
+    return actor
+
+@api.get("/projects/{pid}/learning/instructor")
+def instructor_dashboard(pid:str):
+    p=get(pid);actor=instructor(p)
+    return learning.dashboard(p,actor.tenant)
+
+@api.post("/projects/{pid}/learning/assign")
+def assign_learning(pid:str,body:LearningAssignment):
+    def action(p):
+        actor=instructor(p)
+        return learning.assign(p,actor.user,body.user,body.path,now())
+    return mutate(pid,action)
 
 app.include_router(api)

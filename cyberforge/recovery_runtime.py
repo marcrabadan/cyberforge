@@ -1,6 +1,7 @@
 """Controller-only synthetic deployments. No user-controlled image or command."""
 import os
 import re
+from . import service_lab
 
 def client():
     from kubernetes import client, config
@@ -14,10 +15,12 @@ def labels(run):
 def manifest(run,index,asset):
     tags=labels(run)|{"cyberforge.io/slot":str(index)}
     name="cf-"+run["id"]+"-"+str(index)
+    profile=service_lab.profile(asset)
     return {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":name,"labels":tags},
         "spec":{"replicas":0 if asset["asset_id"] in run["failed"] else 1,"selector":{"matchLabels":tags},
         "template":{"metadata":{"labels":tags},"spec":{"automountServiceAccountToken":False,"securityContext":{"runAsNonRoot":True,"runAsUser":10001,"seccompProfile":{"type":"RuntimeDefault"}},
-        "containers":[{"name":"synthetic","image":os.environ["CYBERFORGE_LAB_IMAGE"],"imagePullPolicy":"IfNotPresent","command":["python","-c","import time; time.sleep(3600)"],
+        "containers":[{"name":"synthetic","image":os.environ["CYBERFORGE_LAB_IMAGE"],"imagePullPolicy":"IfNotPresent","command":["python","-m","cyberforge.service_lab","--profile",profile],
+        "ports":[{"containerPort":8080}],"readinessProbe":{"httpGet":{"path":"/health","port":8080},"periodSeconds":5,"timeoutSeconds":2},"livenessProbe":{"httpGet":{"path":"/health","port":8080},"periodSeconds":15,"timeoutSeconds":2},
         "resources":{"requests":{"cpu":"25m","memory":"32Mi"},"limits":{"cpu":"100m","memory":"64Mi"}},
         "securityContext":{"allowPrivilegeEscalation":False,"readOnlyRootFilesystem":True,"capabilities":{"drop":["ALL"]}}}]}}}}
 
@@ -41,6 +44,8 @@ def reconcile(run,api=None):
             continue
         ready=d.status.ready_replicas or 0
         observed[asset["asset_id"]]={"desired":desired,"ready":ready,"converged":ready==desired and (d.status.replicas or 0)==desired}
+    for asset in run["spec"]["assets"]:
+        observed[asset["asset_id"]]["profile"]=service_lab.profile(asset)
     run["observed"]=observed
     run["state"]="ready" if all(v["converged"] for v in observed.values()) else "provisioning"
 

@@ -1,6 +1,6 @@
 """Deterministic, bounded tabletop simulation. No external actions or commands."""
 from copy import deepcopy
-from . import core, sectors
+from . import core, sectors, extended_catalog
 
 DIMENSIONS=("architecture","detection","investigation","containment","recovery","risk")
 # Each scenario uses authored, simulated evidence and scenario-specific decision effects.
@@ -12,6 +12,7 @@ CATALOG={
  "custom":{"title":"Enterprise incident","topic":"Snapshot-based exercise","difficulty":"custom","initial":"A simulated incident affects the selected asset in your infrastructure snapshot.","events":["A dependent service reports degraded availability.","The incident owner requests verified recovery evidence."],"goal":"Scope the selected asset, preserve evidence, apply controls and recover dependencies.","actions":["isolate","preserve","protect","restore","communicate"],"protect":"Validate compensating controls and recovery prerequisites","pressure":"An uncontained incident increases simulated disruption."}
 }
 CATALOG.update(sectors.CATALOG)
+CATALOG.update(extended_catalog.CATALOG)
 LABELS={"isolate":"Contain affected asset","preserve":"Preserve evidence and investigate scope","restore":"Restore and verify service","communicate":"Communicate status and business priorities","wait":"Wait for more information"}
 def catalog():
     return [{"id":k,"title":v["title"],"topic":v["topic"],"difficulty":v["difficulty"],"goal":v["goal"],"sector":v.get("sector","Enterprise")} for k,v in CATALOG.items()]
@@ -27,12 +28,12 @@ def start(template,ident,actor,created,snapshot=None,target=None,authored=None):
     spec=deepcopy(authored if authored is not None else CATALOG[template])
     if template=="custom" or authored is not None:
         if not snapshot or not target: raise ValueError("Custom incident requires snapshot and target")
-        model={"assets":snapshot["assets"],"relationships":snapshot["relationships"]}
+        model={"assets":snapshot["assets"],"relationships":snapshot["relationships"],"controls":snapshot.get("controls",{})}
     else:
         if snapshot or target: raise ValueError("Only custom incidents use a snapshot")
         model=spec.pop("model",None) or demo(); target=spec["target"]
     if not model["assets"] or len(model["assets"])>1000 or len(model["relationships"])>5000 or target not in {a["asset_id"] for a in model["assets"]}: raise ValueError("Invalid or oversized incident topology")
-    return {"id":ident,"template":template,"title":spec["title"],"actor":actor,"created":created,"state":"active","revision":0,"spec":spec,"model":deepcopy(model),"target":target,"flags":[],"failed":[target],"compromised":[target],"minutes":0,"cost_units":0,"penalties":dict.fromkeys(DIMENSIONS,0),"exposure":40,"evidence":0,"risk":50,"scores":dict.fromkeys(DIMENSIONS,0),"timeline":[{"minute":0,"event":spec["initial"]}]}
+    return {"id":ident,"template":template,"title":spec["title"],"actor":actor,"created":created,"state":"active","revision":0,"spec":spec,"model":deepcopy(model),"target":target,"flags":[],"failed":[target],"compromised":[target],"minutes":0,"cost_units":0,"penalties":dict.fromkeys(DIMENSIONS,0),"exposure":40,"evidence":0,"risk":50,"scores":dict.fromkeys(DIMENSIONS,0),"timeline":[{"minute":0,"event":spec["initial"],"asset":target,"category":"alert"}]}
 
 def metrics(run):
     model=run["model"]; failed=run["failed"]
@@ -89,13 +90,21 @@ def decide(run,revision,action):
         penalties["risk"]+=5
         msg="No action taken; simulated time advances."
     if action not in ("wait","restore-rejected","gate-rejected"): flags.append(action)
-    run["timeline"].append({"minute":run["minutes"],"action":action,"event":msg})
+    run["timeline"].append({"minute":run["minutes"],"action":action,"event":msg,"asset":target,"category":"decision"})
     if run["revision"] in (1,3):
         run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["events"][0 if run["revision"]==1 else 1]})
     if "isolate" not in flags and "restore" not in flags:
         run["exposure"]=min(100,run["exposure"]+10);run["risk"]=min(100,run["risk"]+5)
         penalties["containment"]+=5
-        run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["pressure"]})
+        run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["pressure"],"category":"alert","asset":target,"technique":"T1078","mapping":"Illustrative defensive monitoring label; not evidence of actual technique."})
+        if run["revision"] in (2,4):
+            model=run["model"]; controls=model.get("controls",{})
+            candidates=sorted({r["source_id"] for r in model["relationships"] if r["relation_type"]=="depends_on" and r["target_id"] in run["compromised"] and r["source_id"] not in run["compromised"]})
+            for candidate in candidates:
+                if controls.get(candidate,{}).get("segmentation")=="yes":
+                    run["timeline"].append({"minute":run["minutes"],"event":"Declared segmentation limits modeled secondary impact.","asset":candidate,"category":"control"});continue
+                run["compromised"].append(candidate);run["failed"].append(candidate)
+                run["timeline"].append({"minute":run["minutes"],"event":"Synthetic secondary disruption; investigate dependent service.","asset":candidate,"category":"alert"});break
     if set(run["spec"]["actions"])<=set(flags) or run["revision"]>=12:
         run["state"]="completed"
     return view(run)

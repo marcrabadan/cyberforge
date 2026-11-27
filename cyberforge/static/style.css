@@ -6,3 +6,5 @@
 #designCanvas svg{display:block;touch-action:none;background:#142234;border:1px solid #40536c;border-radius:8px}#designCanvas g[role=button]{cursor:grab}#designCanvas g[role=button]:focus rect{stroke:#38bdf8;stroke-width:3}#competencyView progress{width:min(420px,100%);accent-color:#38bdf8}#incidentView .metric strong{font-size:23px}
 
 #scenarioDraft{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:12px 0}#scenarioDraft label{display:flex;flex-direction:column;align-items:stretch}#scenarioDraft input,#scenarioDraft textarea{width:100%}
+
+#socEvents label{display:block;padding:7px;border-bottom:1px solid #40536c}#socEvents input{width:auto}#resilienceOutput,#compareOutput,#learningOutput,#instructorOutput{margin-top:12px}#compareAlternates{min-height:80px}

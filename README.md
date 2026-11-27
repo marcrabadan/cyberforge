@@ -6,9 +6,9 @@ Understand enterprise infrastructure, assess vulnerability exposure, rehearse op
 
 [![CI](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml/badge.svg)](https://github.com/marcrabadan/cyberforge/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)
-![Release candidate](https://img.shields.io/badge/status-0.7%20release%20candidate-orange)
+![Release candidate](https://img.shields.io/badge/status-0.8%20release%20candidate-orange)
 
-**Release status:** 0.7 includes the production-hardening profile and advanced training features; it is a release candidate, not an approved production release. The production deployment profile is subject to the [release gates](docs/production.md#release-gates-required).
+**Release status:** 0.8 includes the production-hardening profile and advanced training features; it is a release candidate, not an approved production release. The production deployment profile is subject to the [release gates](docs/production.md#release-gates-required).
 
 ## Why CyberForge?
 
@@ -244,3 +244,6 @@ Incident Command Center: four authored advanced scenarios plus snapshot-based cu
 
 ## 0.7 scenario authoring and sector exercises (P4–P5)
 Scenario Studio supports manual authoring and optional local Ollama drafting of bounded text-only scenarios. Explicit human review is required before publication; published drafts use a selected immutable snapshot and the fixed defensive engine. AI authoring is off by default in production; an operator may configure a trusted HTTPS model gateway and explicit consent. Manual authoring remains available. Collaborative incidents support facilitator, commander, analyst, containment, recovery and observer roles, explicit same-tenant membership by subject ID, attributed decisions, optimistic revisions and separate team scores. Refresh shared exercises to see other decisions. Six fictional sector labs cover industrial continuity, payment integrity, financial fraud, electric utility, healthcare and water utility continuity; restoration requires sector-specific authorization gates. See [P4–P5 guide](docs/sector-training.md).
+
+## 0.8 enterprise simulation (P6–P11)
+Fixed HTTP services with real DNS loopback and SQLite checks, local queue and identity fixtures in controller recovery mode; adaptive logical incident pressure, 12 additional authored incidents, snapshot resilience scoring, searchable synthetic SOC events and evidence notes, baseline/candidate design comparison with explicit alternative dependencies, and instructor-managed learning paths with historical personal results. See [enterprise simulation guide](docs/enterprise-training.md). Real cluster isolation and browser validation remain release gates. These are bounded training models, not actual enterprise protocols for every service, live attacks, or verified security certifications.

@@ -7,7 +7,7 @@ from cyberforge import training
 class TrainingTest(unittest.TestCase):
     def test_catalog_and_all_scenarios(self):
         self.assertEqual(len(training.catalog()["missions"]),3)
-        self.assertEqual(len(training.catalog()["recovery"]),6)
+        self.assertEqual(len(training.catalog()["recovery"]),7)
         for ident in training.SCENARIOS:
             spec=training.scenario(ident)
             self.assertEqual(training.evaluate(spec,[])["score"],100)

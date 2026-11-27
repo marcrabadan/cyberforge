@@ -1,0 +1,61 @@
+{
+  "id": "service-continuity",
+  "title": "Service Continuity — protocol fixtures",
+  "role": "Infrastructure Engineer",
+  "briefing": "Recover fixed training services. Kubernetes controller mode checks local protocol fixtures through real HTTP readiness probes; no production traffic.",
+  "assets": [
+    {
+      "id": "dns",
+      "name": "DNS resolver",
+      "type": "service",
+      "depends_on": []
+    },
+    {
+      "id": "identity",
+      "name": "Identity",
+      "type": "service",
+      "depends_on": [
+        "dns"
+      ]
+    },
+    {
+      "id": "db",
+      "name": "Database",
+      "type": "server",
+      "depends_on": []
+    },
+    {
+      "id": "broker",
+      "name": "Message broker",
+      "type": "service",
+      "depends_on": [
+        "dns"
+      ]
+    },
+    {
+      "id": "http",
+      "name": "HTTP application",
+      "type": "application",
+      "depends_on": [
+        "dns",
+        "identity",
+        "db",
+        "broker"
+      ]
+    }
+  ],
+  "initial_failures": [
+    "dns"
+  ],
+  "objectives": [
+    "dns",
+    "identity",
+    "db",
+    "broker",
+    "http"
+  ],
+  "evidence": [
+    "Training DNS fixture unavailable",
+    "Check readiness and dependency states independently"
+  ]
+}

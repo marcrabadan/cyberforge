@@ -51,3 +51,6 @@ Added an initial incident command center, four advanced tabletop labs, custom sn
 
 ## P4–P5
 Implemented initial Scenario Studio, collaborative incidents with role-based actions, and six specialized sector scenarios. AI drafting is opt-in; production defaults to disabled and requires an approved HTTPS provider to enable. Manual authoring remains available. Real-time multi-user push, external identity provisioning and live model/staging validation remain open. See docs/sector-training.md.
+
+## P6–P11
+Initial implementations of fixed service fixtures, adaptive logical incidents, snapshot resilience assessment, SOC evidence workspace, comparative architecture what-if analysis and learning paths. Real protocol fidelity, independent staging checks and production validation remain open. See docs/enterprise-training.md.
