@@ -1,6 +1,6 @@
 """Deterministic, bounded tabletop simulation. No external actions or commands."""
 from copy import deepcopy
-from . import core, sectors, extended_catalog
+from . import core, sectors, extended_catalog, lab_quality
 
 DIMENSIONS=("architecture","detection","investigation","containment","recovery","risk")
 # Each scenario uses authored, simulated evidence and scenario-specific decision effects.
@@ -26,6 +26,7 @@ def demo():
 def start(template,ident,actor,created,snapshot=None,target=None,authored=None):
     if template not in CATALOG and authored is None: raise ValueError("Unknown incident")
     spec=deepcopy(authored if authored is not None else CATALOG[template])
+    if authored is None and template in lab_quality.DETAILS: spec["quality"]=deepcopy(lab_quality.DETAILS[template])
     if template=="custom" or authored is not None:
         if not snapshot or not target: raise ValueError("Custom incident requires snapshot and target")
         model={"assets":snapshot["assets"],"relationships":snapshot["relationships"],"controls":snapshot.get("controls",{})}
@@ -45,10 +46,12 @@ def metrics(run):
 def view(run):
     spec=run["spec"]
     choices=[{"id":a,"label":spec["protect"] if a=="protect" else spec["gate_label"] if a==spec.get("gate") else LABELS[a]} for a in spec["actions"] if a not in run["flags"]]
-    if run["state"]=="active": choices.append({"id":"wait","label":LABELS["wait"]})
+    if run["state"]=="active":
+        if spec.get("quality") and "isolate" not in run["flags"] and "preserve" in run["flags"]: choices.append({"id":"targeted-containment","label":spec["quality"]["alternative"]})
+        choices.append({"id":"wait","label":LABELS["wait"]})
     weights=spec.get("sdk_weights",{})
     weighted=round(sum(max(0,run["scores"][d]-run.get("penalties",{}).get(d,0))*w for d,w in weights.items())/100) if weights else None
-    return {"sdk_weighted_score":weighted,"id":run["id"],"template":run["template"],"title":run["title"],"actor":run["actor"],"state":run["state"],"revision":run["revision"],"goal":spec["goal"],"target":run["target"],"metrics":metrics(run),"scores":{d:max(0,run["scores"][d]-run.get("penalties",{}).get(d,0)) for d in DIMENSIONS},"timeline":run["timeline"],"choices":choices if run["state"]=="active" else [],"assets":run["model"]["assets"],"failed":run["failed"],"compromised":run["compromised"]}
+    return {"debrief":lab_quality.debrief(run) if run["state"]=="completed" else None,"sdk_weighted_score":weighted,"id":run["id"],"template":run["template"],"title":run["title"],"actor":run["actor"],"state":run["state"],"revision":run["revision"],"goal":spec["goal"],"target":run["target"],"metrics":metrics(run),"scores":{d:max(0,run["scores"][d]-run.get("penalties",{}).get(d,0)) for d in DIMENSIONS},"timeline":run["timeline"],"choices":choices if run["state"]=="active" else [],"assets":run["model"]["assets"],"failed":run["failed"],"compromised":run["compromised"]}
 
 def decide(run,revision,action):
     if run["state"]!="active" or revision!=run["revision"]: raise ValueError("Stale or completed incident")
@@ -61,10 +64,17 @@ def decide(run,revision,action):
     def add(d,v): scores[d]=max(0,min(100,scores[d]+v))
     if action=="isolate":
         run["exposure"]=max(0,run["exposure"]-25); add("containment",100); add("architecture",35)
+        run["containment_strategy"]="Immediate containment"
         msg="Containment reduces simulated exposure; service remains unavailable pending recovery."
+    elif action=="targeted-containment":
+        run["exposure"]=max(0,run["exposure"]-20); add("containment",95);add("architecture",35);add("risk",10)
+        run["containment_strategy"]="Evidence-led targeted containment"
+        msg=run["spec"]["quality"]["feedback"]
+        flags.append("isolate")
     elif action=="preserve":
         run["evidence"]=100 if "restore" not in flags else 50; add("detection",100); add("investigation",run["evidence"])
         msg="Evidence is preserved and scope is reviewed."
+        if run["spec"].get("quality"): msg+=" "+run["spec"]["quality"]["evidence"]
     elif action=="protect":
         run["risk"]=max(0,run["risk"]-35); add("architecture",65); add("risk",50)
         msg="Scenario-specific recovery or mitigation prerequisites are verified in the simulation."
@@ -98,7 +108,7 @@ def decide(run,revision,action):
     if "isolate" not in flags and "restore" not in flags:
         run["exposure"]=min(100,run["exposure"]+10);run["risk"]=min(100,run["risk"]+5)
         penalties["containment"]+=5
-        run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["pressure"],"category":"alert","asset":target,"technique":"T1078","mapping":"Illustrative defensive monitoring label; not evidence of actual technique."})
+        run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["pressure"],"category":"alert","asset":target})
         if run["revision"] in (2,4):
             model=run["model"]; controls=model.get("controls",{})
             candidates=sorted({r["source_id"] for r in model["relationships"] if r["relation_type"]=="depends_on" and r["target_id"] in run["compromised"] and r["source_id"] not in run["compromised"]})

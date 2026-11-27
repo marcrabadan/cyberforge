@@ -1,7 +1,7 @@
 """Explicit same-tenant team membership and server-side exercise roles."""
 ROLES={"commander","analyst","containment","recovery","observer"}
 ACTIONS={"commander":{"communicate","wait","safety","reconcile","coordinate"},
-         "analyst":{"preserve"},"containment":{"isolate","protect"},"recovery":{"restore"},"observer":set()}
+         "analyst":{"preserve"},"containment":{"isolate","protect","targeted-containment"},"recovery":{"restore"},"observer":set()}
 
 def owner(run,principal):
     return run["actor"]==principal.user and run.get("owner_tenant",principal.tenant)==principal.tenant
