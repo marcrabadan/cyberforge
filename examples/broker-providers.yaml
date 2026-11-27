@@ -1,0 +1,17 @@
+# Overlay existing production values. Replace aliases with those configured in Keycloak.
+browserSSO:
+  enabled: true
+  clientId: cyberforge
+  authorizationUrl: https://identity.example.invalid/realms/cyberforge/protocol/openid-connect/auth
+  tokenUrl: https://identity.example.invalid/realms/cyberforge/protocol/openid-connect/token
+  redirectUri: https://cyberforge.example.invalid/
+  revocationUrl: https://identity.example.invalid/realms/cyberforge/protocol/openid-connect/revoke
+  providers:
+    - {alias: google, label: Google}
+    - {alias: entra, label: Microsoft Entra ID}
+    - {alias: github, label: GitHub}
+    - {alias: gitlab, label: GitLab}
+    - {alias: okta, label: Okta}
+    - {alias: auth0, label: Auth0}
+aiProviders:
+  configSecret: cyberforge-ai-providers

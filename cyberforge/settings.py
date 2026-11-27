@@ -1,5 +1,7 @@
 """Production startup validation."""
 import os
+import json
+import re
 from urllib.parse import urlsplit
 
 def production():
@@ -18,11 +20,27 @@ def authoring_provider():
         raise ValueError("AI authoring provider requires a trusted HTTPS /api/chat URL, model and token")
     return url,model,token
 
+def broker_providers():
+    raw=os.getenv("CYBERFORGE_BROKER_PROVIDERS_JSON","")
+    if not raw: return []
+    entries=json.loads(raw)
+    if not isinstance(entries,list) or not 1<=len(entries)<=20: raise ValueError("Invalid broker provider list")
+    seen=set()
+    for entry in entries:
+        if not isinstance(entry,dict) or set(entry)!={"alias","label"}: raise ValueError("Invalid broker provider")
+        alias,label=entry["alias"],entry["label"]
+        if not isinstance(alias,str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}",alias) or alias in seen or not isinstance(label,str) or not 1<=len(label)<=80 or any(ord(c)<32 or ord(c)>126 for c in label): raise ValueError("Invalid broker alias or label")
+        seen.add(alias)
+    return entries
+
 def browser_oidc():
     keys=("CYBERFORGE_BROWSER_CLIENT_ID","CYBERFORGE_BROWSER_AUTH_URL","CYBERFORGE_BROWSER_TOKEN_URL","CYBERFORGE_BROWSER_REDIRECT")
     cid,auth,token,redirect=(os.getenv(k,"").strip() for k in keys)
     revoke=os.getenv("CYBERFORGE_BROWSER_REVOKE_URL","").strip()
-    if not any((cid,auth,token,redirect,revoke)): return None
+    brokers=broker_providers()
+    if not any((cid,auth,token,redirect,revoke)):
+        if brokers: raise ValueError("Broker choices require configured browser OIDC")
+        return None
     issuer=os.getenv("CYBERFORGE_OIDC_ISSUER","")
     if not (cid and len(cid)<=200 and os.getenv("CYBERFORGE_OIDC_AUDIENCE") and os.getenv("CYBERFORGE_OIDC_JWKS_URL") and https_url(issuer) and https_url(auth) and https_url(token)):
         raise ValueError("Invalid browser OIDC configuration")
@@ -35,7 +53,8 @@ def browser_oidc():
     target=urlsplit(redirect)
     if not clean(target) or target.path!="/" or not (https_url(redirect) or (not production() and target.scheme=="http" and target.hostname in ("localhost","127.0.0.1"))):
         raise ValueError("Browser redirect must be an exact HTTPS root (loopback HTTP allowed in development)")
-    return {"enabled":True,"client_id":cid,"authorization_url":auth,"token_url":token,"revocation_url":revoke,"redirect_uri":redirect,"origin":base.scheme+"://"+base.netloc}
+    if brokers and not auth.endswith("/protocol/openid-connect/auth"): raise ValueError("Broker choices require a Keycloak-compatible authorization endpoint")
+    return {"providers":brokers,"enabled":True,"client_id":cid,"authorization_url":auth,"token_url":token,"revocation_url":revoke,"redirect_uri":redirect,"origin":base.scheme+"://"+base.netloc}
 
 def validate():
     if os.getenv("CYBERFORGE_ENV","development") not in ("development","production"):

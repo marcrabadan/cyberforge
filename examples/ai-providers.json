@@ -1,0 +1,44 @@
+[
+  {
+    "id": "openai-cloud",
+    "type": "openai",
+    "label": "OpenAI",
+    "model": "REPLACE_WITH_CHAT_MODEL",
+    "tenants": [
+      "training"
+    ],
+    "api_key": "REPLACE_WITH_OPENAI_API_KEY"
+  },
+  {
+    "id": "claude-cloud",
+    "type": "anthropic",
+    "label": "Anthropic Claude",
+    "model": "REPLACE_WITH_CLAUDE_MODEL",
+    "tenants": [
+      "training"
+    ],
+    "api_key": "REPLACE_WITH_ANTHROPIC_API_KEY"
+  },
+  {
+    "id": "ollama-private",
+    "type": "ollama",
+    "label": "Private Ollama",
+    "model": "REPLACE_WITH_LOCAL_MODEL",
+    "tenants": [
+      "training"
+    ],
+    "url": "https://ollama.example.invalid/api/chat",
+    "api_key": "REPLACE_WITH_GATEWAY_TOKEN"
+  },
+  {
+    "id": "vllm-private",
+    "type": "openai-compatible",
+    "label": "Private vLLM",
+    "model": "REPLACE_WITH_LOCAL_MODEL",
+    "tenants": [
+      "training"
+    ],
+    "url": "https://inference.example.invalid/v1/chat/completions",
+    "api_key": "REPLACE_WITH_GATEWAY_TOKEN"
+  }
+]

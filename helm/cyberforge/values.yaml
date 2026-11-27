@@ -40,6 +40,8 @@ browserSSO:
   tokenUrl: ""
   redirectUri: ""
   revocationUrl: ""
+  # Keycloak identity-provider aliases, not credentials. Configure these in the broker.
+  providers: []
 
 observability:
   metricsSecret: ""

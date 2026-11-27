@@ -121,6 +121,10 @@ spec:
               value: {{ required "browserSSO.redirectUri required" .Values.browserSSO.redirectUri | quote }}
             - name: CYBERFORGE_BROWSER_REVOKE_URL
               value: {{ .Values.browserSSO.revocationUrl | quote }}
+            {{- if .Values.browserSSO.providers }}
+            - name: CYBERFORGE_BROKER_PROVIDERS_JSON
+              value: {{ .Values.browserSSO.providers | toJson | quote }}
+            {{- end }}
             {{- end }}
             {{- else }}
             - name: CYBERFORGE_TOKEN
