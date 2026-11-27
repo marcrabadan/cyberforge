@@ -18,12 +18,14 @@ trap cleanup EXIT
 "${k[@]}" create namespace "$outside"; made_outside=1
 for ns in "$lab" "$outside"; do
   "${k[@]}" label namespace "$ns" pod-security.kubernetes.io/enforce=restricted
+  "${k[@]}" -n "$ns" create serviceaccount cf-probe
   "${k[@]}" -n "$ns" apply -f - <<'YAML'
 apiVersion: v1
 kind: Pod
 metadata:
   name: probe
 spec:
+  serviceAccountName: cf-probe
   automountServiceAccountToken: false
   securityContext:
     runAsNonRoot: true

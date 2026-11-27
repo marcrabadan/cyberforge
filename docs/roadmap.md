@@ -62,3 +62,5 @@ Real disposable protocol suite, incident-scoped normalized log imports, exhausti
 Initial connected range, offline IaC metadata import, scheduled modeled regression gates, control evidence themes, versioned declarative SDK and project governance/export. Remaining: full enterprise orchestration, authoritative framework mapping, interactive SSO/SCIM and managed integrations. P15 and P17 intentionally not included.
 
 Optional browser SSO implementation, range desired-state checkpoints, evidence-weighted SDK score, explicit IaC dependency inference and offline CI gate added. Real IdP browser verification, SCIM and managed outbound integrations remain open.
+
+P16 includes related official article/category/control references for traceability, not complete coverage or legal validation.
