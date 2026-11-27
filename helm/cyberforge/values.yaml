@@ -31,3 +31,11 @@ authoring:
 # Optional persistent regression/retention worker (PostgreSQL only).
 scheduler:
   enabled: false
+
+# Optional public OIDC browser client, Authorization Code + PKCE, no client secret.
+browserSSO:
+  enabled: false
+  clientId: ""
+  authorizationUrl: ""
+  tokenUrl: ""
+  redirectUri: ""

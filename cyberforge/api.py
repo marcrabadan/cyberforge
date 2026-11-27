@@ -42,8 +42,14 @@ async def security_headers(request: Request, call_next):
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     if settings.production(): response.headers["Strict-Transport-Security"] = "max-age=31536000"
     if request.url.path == "/" or request.url.path.startswith("/static/"):
-        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        config=settings.browser_oidc()
+        extra=" "+config["origin"] if config else ""
+        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'"+extra+"; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
     return response
+
+@app.get("/auth/config")
+def browser_auth_config():
+    return settings.browser_oidc() or {"enabled":False}
 
 async def auth(request: Request, authorization: str = Header(default="")):
     try: principal=await run_in_threadpool(access.authenticate,authorization)

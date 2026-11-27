@@ -18,10 +18,29 @@ def authoring_provider():
         raise ValueError("AI authoring provider requires a trusted HTTPS /api/chat URL, model and token")
     return url,model,token
 
+def browser_oidc():
+    keys=("CYBERFORGE_BROWSER_CLIENT_ID","CYBERFORGE_BROWSER_AUTH_URL","CYBERFORGE_BROWSER_TOKEN_URL","CYBERFORGE_BROWSER_REDIRECT")
+    cid,auth,token,redirect=(os.getenv(k,"").strip() for k in keys)
+    if not any((cid,auth,token,redirect)): return None
+    issuer=os.getenv("CYBERFORGE_OIDC_ISSUER","")
+    if not (cid and len(cid)<=200 and os.getenv("CYBERFORGE_OIDC_AUDIENCE") and os.getenv("CYBERFORGE_OIDC_JWKS_URL") and https_url(issuer) and https_url(auth) and https_url(token)):
+        raise ValueError("Invalid browser OIDC configuration")
+    base=urlsplit(issuer)
+    def clean(p):
+        return not p.query and not p.fragment and not p.username and not p.password
+    for value in (auth,token):
+        p=urlsplit(value)
+        if not clean(p) or (p.scheme,p.netloc)!=(base.scheme,base.netloc): raise ValueError("Browser OIDC endpoints must share issuer origin")
+    target=urlsplit(redirect)
+    if not clean(target) or target.path!="/" or not (https_url(redirect) or (not production() and target.scheme=="http" and target.hostname in ("localhost","127.0.0.1"))):
+        raise ValueError("Browser redirect must be an exact HTTPS root (loopback HTTP allowed in development)")
+    return {"enabled":True,"client_id":cid,"authorization_url":auth,"token_url":token,"redirect_uri":redirect,"origin":base.scheme+"://"+base.netloc}
+
 def validate():
     if os.getenv("CYBERFORGE_ENV","development") not in ("development","production"):
         raise ValueError("Invalid CYBERFORGE_ENV")
     authoring_provider()
+    browser_oidc()
     if not production(): return
     from psycopg.conninfo import conninfo_to_dict
     dsn=os.getenv("CYBERFORGE_DATABASE_URL","")

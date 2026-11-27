@@ -103,6 +103,16 @@ spec:
               value: {{ .Values.oidc.audience | quote }}
             - name: CYBERFORGE_OIDC_JWKS_URL
               value: {{ .Values.oidc.jwksUrl | quote }}
+            {{- if .Values.browserSSO.enabled }}
+            - name: CYBERFORGE_BROWSER_CLIENT_ID
+              value: {{ required "browserSSO.clientId required" .Values.browserSSO.clientId | quote }}
+            - name: CYBERFORGE_BROWSER_AUTH_URL
+              value: {{ required "browserSSO.authorizationUrl required" .Values.browserSSO.authorizationUrl | quote }}
+            - name: CYBERFORGE_BROWSER_TOKEN_URL
+              value: {{ required "browserSSO.tokenUrl required" .Values.browserSSO.tokenUrl | quote }}
+            - name: CYBERFORGE_BROWSER_REDIRECT
+              value: {{ required "browserSSO.redirectUri required" .Values.browserSSO.redirectUri | quote }}
+            {{- end }}
             {{- else }}
             - name: CYBERFORGE_TOKEN
               valueFrom:
