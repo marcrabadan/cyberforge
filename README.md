@@ -76,7 +76,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000), paste the generated token i
 
 See [product strategy](docs/product-strategy.md) for the product assessment, positioning and roadmap behind this workflow.
 
-[components.csv](examples/components.csv) illustrates package inventory. External OSV correlation is opt-in and queries only explicitly public package coordinates. Never mark confidential package names as public.
+[examples/iac](examples/iac) has Kubernetes, Docker Compose, Terraform plan and Ansible inventory files you can import in **Infrastructure**, with notes on what each format brings in. [components.csv](examples/components.csv) illustrates package inventory. External OSV correlation is opt-in and queries only explicitly public package coordinates. Never mark confidential package names as public.
 
 ## Training catalog
 

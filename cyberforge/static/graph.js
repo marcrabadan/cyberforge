@@ -28,6 +28,15 @@ const CyberGraph=(()=>{
     const mean=items=>items.reduce((s,a)=>s+(height.get(a.asset_id)||0),0)/items.length;
     const zones=[...groups.entries()].sort((x,y)=>mean(y[1])-mean(x[1])||x[0].localeCompare(y[0]));
     for(const [,items] of zones)items.sort((a,b)=>(height.get(b.asset_id)||0)-(height.get(a.asset_id)||0)||b.criticality-a.criticality||a.hostname.localeCompare(b.hostname));
+    // Within a column, walk dependency chains depth-first so each asset sits just above its prerequisites.
+    const prereqs=new Map();
+    for(const r of project.relationships)if(r.relation_type==="depends_on"){if(!prereqs.has(r.source_id))prereqs.set(r.source_id,[]);prereqs.get(r.source_id).push(r.target_id)}
+    for(const zone of zones){
+      const items=zone[1],inZone=new Map(items.map(a=>[a.asset_id,a])),rank=new Map(items.map((a,i)=>[a.asset_id,i])),ordered=[],seen=new Set();
+      const visit=a=>{if(seen.has(a.asset_id))return;seen.add(a.asset_id);ordered.push(a);for(const t of (prereqs.get(a.asset_id)||[]).filter(t=>inZone.has(t)).sort((x,y)=>rank.get(x)-rank.get(y)))visit(inZone.get(t))};
+      for(const a of items)visit(a);
+      zone[1]=ordered;
+    }
     const fit=root.clientWidth?Math.floor((root.clientWidth-24)/zones.length):230;
     const colW=Math.max(204,Math.min(240,fit)),rowH=64,width=Math.max(720,zones.length*colW+20),tallest=Math.max(...zones.map(([,g])=>g.length));
     const H=Math.max(220,tallest*rowH+70);
@@ -47,7 +56,12 @@ const CyberGraph=(()=>{
       const hot=active&&r.relation_type==="depends_on"&&affected.has(r.source_id)&&affected.has(r.target_id);
       const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,sx=Math.abs(dx)>1?Math.sign(dx)*92:0,sy=Math.abs(dx)>1?0:Math.sign(dy)*22;
       const x1=sx?a.x+sx:a.x+dx/len*25,y1=sy?a.y+sy:a.y+dy/len*25,x2=sx?b.x-sx-Math.sign(dx)*4:b.x-dx/len*28,y2=sy?b.y-sy-Math.sign(dy)*4:b.y-dy/len*28;
-      const line=svg("line",{x1,y1,x2,y2,class:"edge"+(r.relation_type==="depends_on"?(r.group?" grp":""):" ctx")+(hot?" hot":""),"marker-end":hot?"url(#cfArrowHot)":"url(#cfArrow)"});
+      const attrs={class:"edge"+(r.relation_type==="depends_on"?(r.group?" grp":""):" ctx")+(hot?" hot":""),"marker-end":hot?"url(#cfArrowHot)":"url(#cfArrow)"};
+      // In one column, a straight edge that skips rows would pass behind the nodes between and suggest a chain
+      // that does not exist; route it as a curve along the right side of the column instead.
+      const skipped=sx?0:Math.round(Math.abs(dy)/rowH)-1;
+      const ex=a.x+92,off=12+3*Math.min(skipped-1,3);
+      const line=skipped>0?svg("path",{...attrs,d:"M"+ex+" "+a.y+" C"+(ex+off)+" "+a.y+" "+(ex+off)+" "+b.y+" "+(ex+3)+" "+b.y}):svg("line",{x1,y1,x2,y2,...attrs});
       if(r.group)line.append(svg("title",{},"Redundancy group "+r.group+": "+a.a.hostname+" needs any one member"));
       edges.append(line);
     }

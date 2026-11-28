@@ -32,11 +32,14 @@ def parse(fmt,text):
     if fmt in ("kubernetes","helm"):
         allowed={"Deployment","StatefulSet","DaemonSet","Service","Ingress","Job","CronJob","Pod"}
         workloads=[];services=[];ingresses=[]
+        # `kubectl get ... -o yaml` wraps several resources in one List document.
+        docs=[i for d in docs for i in (d.get("items") if isinstance(d,dict) and d.get("kind")=="List" and isinstance(d.get("items"),list) else [d])]
         for d in docs:
             if not isinstance(d,dict) or d.get("kind") not in allowed: continue
             m=d.get("metadata") or {}; name=m.get("name");zone=m.get("namespace","default");kind=d["kind"]
             if not name: continue
-            key=add(str(zone)+"/"+kind+"/"+str(name),name,"service" if kind in ("Service","Ingress") else "application",zone)
+            # kubectl-style names keep a Service and the workload it selects distinguishable (service/web, deployment/web).
+            key=add(str(zone)+"/"+kind+"/"+str(name),kind.lower()+"/"+str(name),"service" if kind in ("Service","Ingress") else "application",zone)
             spec=d.get("spec") or {}
             if kind in ("Deployment","StatefulSet","DaemonSet","Pod"):
                 labels=m.get("labels",{}) if kind=="Pod" else (spec.get("template") or {}).get("metadata",{}).get("labels",{})
