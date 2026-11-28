@@ -1,0 +1,54 @@
+name: Sync GitHub Wiki
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/wiki/**'
+      - '.github/workflows/wiki.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: cyberforge-wiki
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish documentation to Wiki
+        env:
+          WIKI_TOKEN: ${{ secrets.WIKI_TOKEN || github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "$WIKI_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          export GIT_TERMINAL_PROMPT=0
+          wiki="$(mktemp -d)"
+          trap 'rm -rf "$wiki"' EXIT
+          if ! git clone "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$wiki"; then
+            echo "::error::Wiki unavailable. Enable Wikis and save the first Home page in the repository. If authentication fails, configure a WIKI_TOKEN secret with wiki write access."
+            exit 1
+          fi
+          test -s docs/wiki/Home.md
+          for source in docs/wiki/*.md; do
+            name="$(basename "$source")"
+            sed -E 's@\]\(\.\./roadmap\.md\)@](https://github.com/'"$GITHUB_REPOSITORY"'/blob/main/docs/roadmap.md)@g; s@\]\(([A-Za-z0-9_-]+)\.md\)@](\1)@g' "$source" > "$wiki/$name"
+          done
+          git -C "$wiki" config user.name "github-actions[bot]"
+          git -C "$wiki" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$wiki" add -- '*.md'
+          if git -C "$wiki" diff --cached --quiet; then
+            echo "Wiki is already up to date."
+          else
+            git -C "$wiki" commit -m "Sync CyberForge documentation from ${GITHUB_SHA:0:12}"
+            git -C "$wiki" push origin HEAD
+          fi
