@@ -11,6 +11,7 @@
 <script defer src="/static/advanced.js"></script>
 <script defer src="/static/enterprise.js"></script>
 <script defer src="/static/governance.js"></script>
+<script defer src="/static/inventory.js"></script>
 <script defer src="/static/console.js"></script>
 <script defer src="/static/browser-auth.js"></script>
 </head>
@@ -113,51 +114,162 @@
 <!-- INFRASTRUCTURE -->
 <section id="inventory" class="tab" aria-labelledby="inventoryTitle" hidden>
   <div class="page-head">
-    <h1 id="inventoryTitle" tabindex="-1">Infrastructure model</h1>
-    <p>Assets, dependencies and software components. Everything else in CyberForge is computed from this model.</p>
+    <h1 id="inventoryTitle" tabindex="-1">Infrastructure inventory</h1>
+    <p>What you run, where it runs, which networks it uses and what it depends on. Simulations, exposure and exercises all fail and recover assets through these relationships.</p>
   </div>
 
-  <div class="split">
-    <article class="panel" id="assetImport" aria-labelledby="assetImportTitle">
-      <h2 id="assetImportTitle">Import assets</h2>
-      <p class="hint">CSV columns: asset_id, type, hostname, zone, criticality (1–5), plus optional os, os_version, vendor, model, firmware_version. Re-importing updates matching asset IDs. <a href="/static/samples/assets.csv" download>Download template</a></p>
-      <label for="assetsFile">Asset CSV</label>
-      <input id="assetsFile" type="file" accept=".csv">
-      <div class="actions">
-        <button id="previewAssets" type="button">Check file</button>
-        <button id="commitAssets" type="button" class="primary">Import assets</button>
+  <div id="inventorySummary" class="inv-summary" aria-label="Inventory summary"></div>
+
+  <div class="workbench">
+    <article class="panel inv-list-panel" aria-labelledby="invListTitle">
+      <div class="panel-head">
+        <h2 id="invListTitle">Assets</h2>
+        <button id="invAdd" type="button" class="primary">Add asset</button>
       </div>
-      <div id="assetsResult" class="result" aria-live="polite"></div>
+      <div class="fields">
+        <label>Search <input id="invSearch" type="search" placeholder="Name, IP, software…" spellcheck="false"></label>
+        <label>Layer <select id="invLayer"><option value="">All layers</option></select></label>
+        <label>View <select id="invView"><option value="layer">By layer</option><option value="placement">Where it runs</option></select></label>
+      </div>
+      <p id="invFilterNote" class="summary-line" aria-live="polite"></p>
+      <div id="invList" class="inv-list"></div>
     </article>
 
-    <article class="panel" id="dependencyImport" aria-labelledby="dependencyImportTitle">
-      <h2 id="dependencyImportTitle">Import dependencies</h2>
-      <p class="hint">CSV columns: source_id, target_id, relation_type, plus an optional group. Direction is dependent → prerequisite. Only <code>depends_on</code> propagates outages; <code>connects_to</code> and <code>hosts</code> are context. Give redundant prerequisites of the same dependent the same group name (for example two web servers behind one load balancer): the dependent then fails only when every member of the group fails. Importing replaces all relationships. <a href="/static/samples/relationships.csv" download>Download template</a></p>
-      <label for="relationsFile">Relationship CSV</label>
-      <input id="relationsFile" type="file" accept=".csv">
-      <div class="actions">
-        <button id="previewRelations" type="button">Check file</button>
-        <button id="commitRelations" type="button" class="primary">Replace dependencies</button>
-      </div>
-      <div id="relationsResult" class="result" aria-live="polite"></div>
+    <article class="panel inv-editor" id="invEditor" aria-labelledby="invEditorTitle">
+      <h2 id="invEditorTitle" tabindex="-1">Select an asset</h2>
+      <p id="invEditorHint" class="hint">Choose an asset in the list or on the map, or add a new one.</p>
+      <form id="invForm" hidden autocomplete="off">
+        <div id="invContext" class="inv-context"></div>
+        <fieldset>
+          <legend>Identity</legend>
+          <div class="fields">
+            <label>Name <input id="invName" maxlength="200" required></label>
+            <label>Type <select id="invType"></select></label>
+            <label>Asset ID <input id="invId" maxlength="64" spellcheck="false"></label>
+            <label>Zone <input id="invZone" maxlength="200" list="invZones" required></label>
+            <label>Environment <select id="invEnvironment"></select></label>
+            <label>Criticality <select id="invCriticality"><option value="1">1 Minimal</option><option value="2">2 Low</option><option value="3">3 Moderate</option><option value="4">4 High</option><option value="5">5 Mission critical</option></select></label>
+            <label>Site <input id="invSite" maxlength="100" list="invSites" placeholder="Data center, region or account"></label>
+            <label>Owner <input id="invOwner" maxlength="100" list="invOwners" placeholder="Team"></label>
+          </div>
+          <datalist id="invZones"></datalist><datalist id="invSites"></datalist><datalist id="invOwners"></datalist>
+        </fieldset>
+        <fieldset id="invTech">
+          <legend>Technical details</legend>
+          <p class="hint">Product and version fields are matched against advisories in Exposure.</p>
+          <div class="fields">
+            <label data-field="ip_address"><span id="invIpLabel">IP address</span> <input id="invIp" maxlength="64" spellcheck="false"></label>
+            <label data-field="vlan">VLAN ID <input id="invVlan" inputmode="numeric" maxlength="4"></label>
+            <label data-field="os">Operating system <input id="invOs" maxlength="200"></label>
+            <label data-field="os_version">OS version <input id="invOsVersion" maxlength="200"></label>
+            <label data-field="vendor">Vendor <input id="invVendor" maxlength="200"></label>
+            <label data-field="model">Model <input id="invModel" maxlength="200"></label>
+            <label data-field="firmware_version">Firmware or OS version <input id="invFirmware" maxlength="200"></label>
+            <label data-field="software">Software <input id="invSoftware" maxlength="200" placeholder="Product name"></label>
+            <label data-field="software_version">Software version <input id="invSoftwareVersion" maxlength="200"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Relationships</legend>
+          <div class="rel-row">
+            <h3 id="invRunsOnLabel">Runs on</h3>
+            <p class="hint">The host this asset runs on: a server, hypervisor, virtual machine or Kubernetes cluster or node. If the host fails, this asset fails. Pick several only for replicas or failover; any one of them keeps it running.</p>
+            <div id="invRunsOn" class="picker" aria-labelledby="invRunsOnLabel"></div>
+          </div>
+          <div class="rel-row">
+            <h3 id="invNetworkLabel">Networks</h3>
+            <p class="hint">Network segments (VLANs or subnets) this asset needs.</p>
+            <div id="invNetwork" class="picker" aria-labelledby="invNetworkLabel"></div>
+            <label class="inline-label">When attached to several <select id="invNetMode"><option value="all">It needs all of them</option><option value="any">Any one is enough (redundant links)</option></select></label>
+          </div>
+          <div class="rel-row">
+            <h3 id="invDependsLabel">Depends on</h3>
+            <p class="hint">Services, data stores or devices this asset needs to work. Each one is mandatory.</p>
+            <div id="invDepends" class="picker" aria-labelledby="invDependsLabel"></div>
+          </div>
+          <div class="rel-row">
+            <h3>Redundant dependencies</h3>
+            <p class="hint">Alternatives where any one keeps this asset running, such as a DNS pair or database replicas.</p>
+            <div id="invGroups"></div>
+            <button id="invAddGroup" type="button">Add redundancy group</button>
+          </div>
+          <div class="rel-row">
+            <h3 id="invTalksLabel">Talks to</h3>
+            <p class="hint">Traffic flows that matter for security review but do not cause failures.</p>
+            <div id="invTalks" class="picker" aria-labelledby="invTalksLabel"></div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Declared controls</legend>
+          <div class="fields" id="invControls"></div>
+        </fieldset>
+        <div class="actions">
+          <button id="invSave" type="button" class="primary">Save asset</button>
+          <button id="invCancel" type="button">Discard changes</button>
+          <button id="invDelete" type="button" class="danger">Delete asset</button>
+        </div>
+        <div class="actions lab-actions">
+          <span>Use in labs:</span>
+          <button id="invSimulate" type="button">Simulate failure</button>
+          <button id="invRehearse" type="button">Rehearse incident</button>
+        </div>
+      </form>
     </article>
   </div>
 
-  <article class="panel" aria-labelledby="assetsTitle">
-    <h2 id="assetsTitle">Assets</h2>
-    <div id="assetsTable" class="scroll"></div>
+  <article class="panel" aria-labelledby="topologyTitle">
+    <div class="panel-head">
+      <h2 id="topologyTitle">Topology</h2>
+      <div class="fields">
+        <label>Rows <select id="topoGroup"><option value="layer">By layer</option><option value="zone">By zone</option></select></label>
+        <label>Find asset <input id="topoSearch" type="search" placeholder="Name or ID"></label>
+      </div>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span class="key key-dep">Depends on</span>
+      <span class="key key-runs">Runs on</span>
+      <span class="key key-net">Attached to network</span>
+      <span class="key key-grp">Redundant (any one is enough)</span>
+      <span class="key key-ctx">Talks to (no failure impact)</span>
+      <span class="key key-critical">Criticality 4–5</span>
+    </div>
+    <div id="inventoryMap" class="scroll map"></div>
   </article>
 
-  <article class="panel" aria-labelledby="relationsTitle">
-    <h2 id="relationsTitle">Dependencies</h2>
-    <p class="hint">Links with a redundancy group are any-of: one available member keeps the dependent running. All other <code>depends_on</code> links are mandatory.</p>
-    <div id="relationsTable" class="scroll"></div>
-  </article>
-
-  <details class="tool" id="componentsTool">
-    <summary>Software components</summary>
+  <details class="tool" id="importTool">
+    <summary>Import and export</summary>
     <div class="tool-body">
-      <p class="hint">CSV columns: asset_id, ecosystem, name, version, public. Only rows marked <code>public=true</code> can ever be looked up externally. Never mark internal package names as public. Importing replaces all components. <a href="/static/samples/components.csv" download>Download template</a></p>
+      <p class="hint">Bulk-load the inventory from spreadsheets or other tools, or export it to edit offline and re-import. <a href="/static/samples/assets.csv" download>Asset template</a>, <a href="/static/samples/relationships.csv" download>relationship template</a>. See the README for every column and relationship type.</p>
+      <div class="actions">
+        <button id="exportAssets" type="button">Export assets (CSV)</button>
+        <button id="exportRelations" type="button">Export relationships (CSV)</button>
+      </div>
+      <div class="split">
+        <div id="assetImport">
+          <h3>Assets CSV</h3>
+          <p class="hint">Required: asset_id, type, hostname, zone, criticality (1–5). Optional: environment, site, owner, ip_address, vlan, os, os_version, vendor, model, firmware_version, software, software_version. Re-importing updates matching asset IDs.</p>
+          <label for="assetsFile">Asset CSV</label>
+          <input id="assetsFile" type="file" accept=".csv">
+          <div class="actions">
+            <button id="previewAssets" type="button">Check file</button>
+            <button id="commitAssets" type="button" class="primary">Import assets</button>
+          </div>
+          <div id="assetsResult" class="result" aria-live="polite"></div>
+        </div>
+        <div id="dependencyImport">
+          <h3>Relationships CSV</h3>
+          <p class="hint">Columns: source_id, target_id, relation_type (depends_on, runs_on, attached_to, connects_to), optional group. Links of one asset that share a group are redundant: any one is enough. Importing replaces all relationships.</p>
+          <label for="relationsFile">Relationship CSV</label>
+          <input id="relationsFile" type="file" accept=".csv">
+          <div class="actions">
+            <button id="previewRelations" type="button">Check file</button>
+            <button id="commitRelations" type="button" class="primary">Replace relationships</button>
+          </div>
+          <div id="relationsResult" class="result" aria-live="polite"></div>
+        </div>
+      </div>
+      <h3>Software components</h3>
+      <p class="hint">CSV columns: asset_id, ecosystem, name, version, public. Only rows marked <code>public=true</code> can ever be looked up externally. Importing replaces all components. <a href="/static/samples/components.csv" download>Download template</a></p>
       <label for="componentsFile">Component CSV</label>
       <input id="componentsFile" type="file" accept=".csv">
       <div class="actions">
@@ -165,68 +277,27 @@
         <button id="commitComponents" type="button" class="primary">Replace components</button>
       </div>
       <div id="componentsResult" class="result" aria-live="polite"></div>
-    </div>
-  </details>
-
-  <details class="tool" id="iacTool">
-    <summary>Import from infrastructure as code</summary>
-    <div class="tool-body">
-      <p class="hint">Reads resource metadata only. Configuration is never executed and nothing is deployed. Remove secrets before uploading.</p>
+      <h3 id="iacTool">Infrastructure as code</h3>
+      <p class="hint">Reads resource names and declared relationships from Kubernetes, rendered Helm, Docker Compose, Terraform plan JSON or Ansible inventories. Nothing is executed or deployed. Remove secrets before uploading. Examples are in <code>examples/iac</code>.</p>
       <div class="fields">
         <label>Format <select id="iacFormat"><option value="kubernetes">Kubernetes manifests</option><option value="helm">Rendered Helm manifests</option><option value="compose">Docker Compose</option><option value="terraform">Terraform plan JSON</option><option value="ansible">Ansible YAML inventory</option></select></label>
         <label>File <input id="iacFile" type="file" accept=".yaml,.yml,.json"></label>
       </div>
       <div class="actions">
         <button id="iacPreview" type="button">Preview resources</button>
-        <button id="iacCommit" type="button" class="primary">Merge into model</button>
+        <button id="iacCommit" type="button" class="primary">Merge into inventory</button>
       </div>
       <div id="iacOutput" class="result" aria-live="polite"></div>
     </div>
   </details>
 
-  <details class="tool" id="designerTool">
-    <summary>Edit the model visually</summary>
+  <details class="tool" id="tablesTool">
+    <summary>Asset and relationship tables</summary>
     <div class="tool-body">
-      <p class="hint">Load the saved model into a draft, add or edit assets, connect dependencies and drag nodes. Arrow keys move a focused node. Nothing changes until you save, and saving fails safely if someone else changed the model first. Up to 150 assets.</p>
-      <div class="actions">
-        <button id="designLoad" type="button">Load draft (discards unsaved changes)</button>
-        <button id="designSave" type="button" class="primary">Save model</button>
-      </div>
-      <fieldset class="fields">
-        <legend>Asset</legend>
-        <label>Asset ID <input id="designId" maxlength="64"></label>
-        <label>Hostname <input id="designName" maxlength="200"></label>
-        <label>Type <select id="designType"><option>server</option><option>router</option><option>switch</option><option>firewall</option><option>pc</option><option>service</option><option>application</option><option>other</option></select></label>
-        <label>Zone <input id="designZone" value="Internal"></label>
-        <label>Criticality <select id="designCritical"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-        <label>OS <input id="designOS"></label>
-        <label>OS version <input id="designOSVersion"></label>
-        <label>Vendor <input id="designVendor"></label>
-        <label>Model <input id="designModel"></label>
-        <label>Firmware <input id="designFirmware"></label>
-        <div class="actions">
-          <button id="designUpsert" type="button">Add or update asset</button>
-          <button id="designRemove" type="button" class="danger">Remove selected asset</button>
-        </div>
-      </fieldset>
-      <fieldset class="fields">
-        <legend>Dependency</legend>
-        <p class="hint">For redundant prerequisites, add one link per member with the same group name. A group needs at least two members.</p>
-        <label>Dependent (source) <select id="designSource"></select></label>
-        <label>Prerequisite (target) <select id="designTarget"></select></label>
-        <label>Relation <select id="designRelation"><option>depends_on</option><option>connects_to</option><option>hosts</option></select></label>
-        <label>Redundancy group (optional) <input id="designGroup" maxlength="64" placeholder="web-pool" spellcheck="false"></label>
-        <div class="actions">
-          <button id="designLink" type="button">Add link</button>
-          <button id="designUnlink" type="button" class="danger">Remove link</button>
-        </div>
-      </fieldset>
-      <fieldset class="fields">
-        <legend>Declared controls for the selected asset</legend>
-        <div id="designControls" class="fields"></div>
-      </fieldset>
-      <div id="designCanvas" class="scroll canvas"></div>
-      <p id="designStatus" role="status"></p>
+      <h3>Assets</h3>
+      <div id="assetsTable" class="scroll"></div>
+      <h3>Relationships</h3>
+      <div id="relationsTable" class="scroll"></div>
     </div>
   </details>
 </section>
@@ -289,7 +360,7 @@
 <section id="impact" class="tab" aria-labelledby="impactTitle" hidden>
   <div class="page-head">
     <h1 id="impactTitle" tabindex="-1">Impact</h1>
-    <p>Simulate an outage and see everything that depends on it. Results follow mandatory <code>depends_on</code> links in a saved snapshot. They show logical dependency, not measured availability.</p>
+    <p>Simulate an outage and see everything that fails with it: what runs on it, what is attached to it and what depends on it, in a saved snapshot. Redundancy groups keep an asset up while any member survives. Results show logical dependency, not measured availability.</p>
   </div>
 
   <article class="panel" id="blastRadius" aria-labelledby="blastTitle">
@@ -303,6 +374,7 @@
     </div>
     <div id="impactResult" class="result" aria-live="polite"></div>
     <div class="graph-controls">
+      <label>Rows <select id="graphGroup"><option value="layer">By layer</option><option value="zone">By zone</option></select></label>
       <label>Zone <select id="graphZone"></select></label>
       <label>Find asset <input id="graphSearch" placeholder="Hostname or ID"></label>
       <button id="graphReset" type="button">Reset view</button>
@@ -311,10 +383,12 @@
       <span class="key key-failed">Failed</span>
       <span class="key key-affected">Affected through dependencies</span>
       <span class="key key-reduced">Running with reduced redundancy</span>
+      <span class="key key-dep">Depends on</span>
+      <span class="key key-runs">Runs on</span>
+      <span class="key key-net">Attached to network</span>
+      <span class="key key-grp">Redundant (any one is enough)</span>
+      <span class="key key-ctx">Talks to (no failure impact)</span>
       <span class="key key-critical">Criticality 4–5</span>
-      <span class="key key-dep">Mandatory dependency</span>
-      <span class="key key-grp">Redundant dependency (any one member is enough)</span>
-      <span class="key key-ctx">Context link</span>
     </div>
     <div id="graph" class="scroll map"></div>
     <div id="nodeDetail" class="result"></div>

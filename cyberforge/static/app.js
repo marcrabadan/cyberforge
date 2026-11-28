@@ -1,13 +1,15 @@
 "use strict";
 const $=id=>document.getElementById(id);
-let token="", pid="", project=null, templates={}, trainingCatalog={missions:[],recovery:[]}, lastImpact=null;
+let token="", pid="", project=null, templates={}, trainingCatalog={missions:[],recovery:[]}, lastImpact=null, staleSnapshots=new Set();
+/* Snapshots saved before the latest model change are stale for actions that need the current model. */
+function markModelChanged(){if(project)for(const s of project.snapshots)staleSnapshots.add(s.id)}
 
 async function api(path,method="GET",body){
   if(typeof renewBrowserToken==="function")await renewBrowserToken();
   const res=await fetch("/api"+path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
   if(!res.ok){
     let detail="Request failed ("+res.status+")";
-    try{const e=await res.json();detail=typeof e.detail==="string"?e.detail:JSON.stringify(e.detail)}catch(_){}
+    try{const e=await res.json();detail=typeof e.detail==="string"?e.detail:Array.isArray(e.detail)?e.detail.slice(0,3).map(x=>((x.loc||[]).slice(1).filter(v=>typeof v==="string").join(" ")||"request")+": "+x.msg).join("; "):JSON.stringify(e.detail)}catch(_){}
     throw Error(detail);
   }
   return res.json();
@@ -30,7 +32,7 @@ function simpleTable(rows,keys,labels){
   const t=el("table"),h=t.createTHead().insertRow(),b=t.createTBody();
   keys.forEach((k,i)=>{const c=el("th",labels?.[i]??humanKey(k));c.scope="col";h.append(c)});
   for(const r of rows){const tr=b.insertRow();for(const k of keys){const v=r[k];tr.insertCell().textContent=Array.isArray(v)?v.join(", "):v===undefined?"":isScalar(v)?scalarText(v):JSON.stringify(v)}}
-  const wrap=el("div",null,"table-scroll");wrap.append(t);return wrap;
+  const wrap=el("div",null,"table-scroll");wrap.tabIndex=0;wrap.setAttribute("role","region");wrap.setAttribute("aria-label","Table: "+keys.map((k,i)=>labels?.[i]??humanKey(k)).join(", "));wrap.append(t);return wrap;
 }
 /* Readable rendering of any API response, with the raw JSON one click away. */
 function summarize(data){
@@ -72,7 +74,7 @@ function table(id,rows,keys){
   prev.addEventListener("click",()=>{if(page){page--;render()}});next.addEventListener("click",()=>{if((page+1)*size<matched.length){page++;render()}});
   if(rows.length>size){toolbar.append(search,prev,next,info);root.append(toolbar)}
   if(!rows.length){root.append(el("p","Nothing here yet.","summary-line"));return}
-  const scroll=document.createElement("div");scroll.className="table-scroll";scroll.append(t);root.append(scroll);render()
+  const scroll=document.createElement("div");scroll.className="table-scroll";scroll.tabIndex=0;scroll.setAttribute("role","region");scroll.setAttribute("aria-label",humanKey(id.replace(/Table$|Results$|Output$/,""))+" table");scroll.append(t);root.append(scroll);render()
 }
 
 /* ---------- Navigation ---------- */
@@ -100,13 +102,13 @@ async function loadProjects(){
   options("projects",rows,r=>r.name,r=>r.id);
   pid=$("projects").value;
   if(pid)await refresh();
-  else{project=null;if(typeof consoleRefresh==="function")consoleRefresh(null);message("Create a project to begin.")}
+  else{project=null;if(typeof inventoryRefresh==="function")inventoryRefresh(null);if(typeof consoleRefresh==="function")consoleRefresh(null);message("Create a project to begin.")}
 }
 async function refresh(){
   const owner=pid,p=await api(endpoint());
   if(pid!==owner)return;
   project=p;
-  table("assetsTable",p.assets,["asset_id","hostname","type","zone","criticality","os","os_version","vendor","model"]);
+  table("assetsTable",p.assets,["asset_id","hostname","type","zone","criticality","environment","ip_address","os","os_version","software","software_version","model","firmware_version"]);
   table("findingsTable",p.findings,["asset_id","advisory_id","status","score","source","fixed_version"]);
   const previousSnapshot=$("snapshots").value;
   options("snapshots",p.snapshots,r=>fmtTime(r.created),r=>r.id);
@@ -114,7 +116,7 @@ async function refresh(){
   options("failedAsset",[...p.assets].sort((a,b)=>b.criticality-a.criticality||a.hostname.localeCompare(b.hostname)),r=>r.hostname+" ("+r.asset_id+", C"+r.criticality+")",r=>r.asset_id);
   options("failedAsset2",[{asset_id:"",hostname:"None",criticality:0},...[...p.assets].sort((a,b)=>a.hostname.localeCompare(b.hostname))],r=>r.asset_id?r.hostname+" ("+r.asset_id+")":"None",r=>r.asset_id);
   const hostName=id=>p.assets.find(a=>a.asset_id===id)?.hostname||id;
-  table("relationsTable",p.relationships.map(r=>({dependent:hostName(r.source_id),prerequisite:hostName(r.target_id),relation:r.relation_type,group:r.group||(r.relation_type==="depends_on"?"(mandatory)":"")})),["dependent","prerequisite","relation","group"]);
+  table("relationsTable",p.relationships.map(r=>({asset:hostName(r.source_id),relation:r.relation_type.replace("_"," "),target:hostName(r.target_id),group:r.group||(["depends_on","runs_on","attached_to"].includes(r.relation_type)?"(mandatory)":"(no failure impact)")})),["asset","relation","target","group"]);
   options("runs",p.labs,r=>(templates[r.template]?.title||r.template)+", "+r.state,r=>r.id);
   options("recoveryRuns",p.recovery||[],r=>(r.spec?.title||r.template)+", "+r.state,r=>r.id);
   options("missionRuns",p.missions||[],r=>(trainingCatalog.missions.find(m=>m.id===r.template)?.title||r.template)+", "+r.state,r=>r.id);
@@ -126,6 +128,7 @@ async function refresh(){
   if(pid!==owner)return;
   const providers=await api(endpoint("/ai-providers"));
   if(pid===owner){for(const id of ["mentorProvider","scenarioProvider"])options(id,providers,x=>x.label+" ("+x.model+")",x=>x.id);$("mentorConsent").checked=false;$("scenarioConsent").checked=false}
+  if(pid===owner&&typeof inventoryRefresh==="function")inventoryRefresh(p);
   if(pid===owner&&typeof consoleRefresh==="function")consoleRefresh(p);
 }
 async function connectSession(){
@@ -142,9 +145,10 @@ bind("connect",async()=>{if(typeof clearBrowserSession==="function")clearBrowser
 $("signinForm").addEventListener("submit",e=>{e.preventDefault();$("connect").click()});
 $("signOut").addEventListener("click",()=>{if(!$("sessionLogout").hidden){$("sessionLogout").click();return}token="";location.replace(location.origin+"/")});
 function resetProjectView(){
-  lastImpact=null;queueCache=null;$("failedAsset2").value="";
-  for(const id of ["question","labResult","missionStage","recoveryStage","patchTable","exposureSummary","impactResult","nodeDetail","assetsResult","relationsResult","componentsResult","intelResult","correlationResult","architectureResults","reportView"])$(id).replaceChildren();
+  lastImpact=null;queueCache=null;staleSnapshots=new Set();$("failedAsset2").value="";
+  for(const id of ["question","labResult","missionStage","recoveryStage","patchTable","exposureSummary","impactResult","nodeDetail","assetsResult","relationsResult","componentsResult","intelResult","correlationResult","architectureResults","reportView","graph","inventoryMap"])$(id).replaceChildren();
   if(typeof advancedClear==="function")advancedClear();
+  if(typeof inventoryReset==="function")inventoryReset();
 }
 bind("create",async()=>{
   const name=$("projectName").value.trim();if(!name)throw Error("Enter a project name");
@@ -166,7 +170,7 @@ function importResult(root,r,noun){
   if(r.errors.length)root.append(simpleTable(r.errors.slice(0,100),["row","error"],["Row","Problem"]));
   if(r.preview?.length){const d=el("details"),s=el("summary","Preview of first "+r.preview.length+" rows");d.append(s,simpleTable(r.preview,Object.keys(r.preview[0])));root.append(d)}
 }
-async function csvImport(fileId,path,result,commit,noun){let f=await file(fileId);let r=await api(endpoint(path),"POST",{text:await f.text(),commit});importResult($(result),r,noun);if(r.committed)await refresh()}
+async function csvImport(fileId,path,result,commit,noun){let f=await file(fileId);let r=await api(endpoint(path),"POST",{text:await f.text(),commit});importResult($(result),r,noun);if(r.committed){markModelChanged();await refresh()}}
 bind("previewAssets",()=>csvImport("assetsFile","/assets/import","assetsResult",false,"asset"));bind("commitAssets",()=>csvImport("assetsFile","/assets/import","assetsResult",true,"asset"));
 bind("previewRelations",()=>csvImport("relationsFile","/relationships/import","relationsResult",false,"relationship"));bind("commitRelations",()=>csvImport("relationsFile","/relationships/import","relationsResult",true,"relationship"));
 bind("previewComponents",()=>csvImport("componentsFile","/components/import","componentsResult",false,"component"));
@@ -190,7 +194,8 @@ function impactView(r){
     root.append(simpleTable(reduced.map(x=>({asset:assetName(x.asset_id),group:x.group,down:x.unavailable.map(assetName).join(", "),up:x.available.map(assetName).join(", ")})),["asset","group","down","up"],["Asset","Redundancy group","Members down","Members still available"]));
     root.append(el("p","These assets stay up only while the remaining members hold. A further failure in the group takes them down.","hint"));
   }
-  root.append(el("p",r.assumptions.join(" "),"hint"),rawDetails(r));
+  const snap=project?.snapshots.find(s=>s.id===r.snapshot_id);
+  root.append(el("p","Simulated on the snapshot saved "+(snap?fmtTime(snap.created):"earlier")+(staleSnapshots.has(r.snapshot_id)?". The inventory has changed since then; save a new snapshot to include the changes.":"."),staleSnapshots.has(r.snapshot_id)?"notice warn":"hint"),el("p",r.assumptions.join(" "),"hint"),rawDetails(r));
 }
 bind("simulate",async()=>{
   if(!$("snapshots").value)throw Error("Save a snapshot first");
@@ -199,8 +204,9 @@ bind("simulate",async()=>{
   if(pid!==owner)return;
   lastImpact=r;impactView(r);await refresh();
 });
-function drawGraph(){if(!project)return;CyberGraph.render($("graph"),project,$("graphZone").value,$("graphSearch").value,a=>{show("nodeDetail",a);$("failedAsset").value=a.asset_id},lastImpact)}
+function drawGraph(){if(!project||$("impact").hidden)return;CyberGraph.render($("graph"),project,$("graphZone").value,$("graphSearch").value,a=>{show("nodeDetail",a);$("failedAsset").value=a.asset_id},lastImpact,{group:$("graphGroup").value})}
 $("graphZone").addEventListener("change",drawGraph);
+$("graphGroup").addEventListener("change",drawGraph);
 $("graphSearch").addEventListener("input",drawGraph);
 bind("graphReset",async()=>{$("graphSearch").value="";$("graphZone").value="All zones";$("failedAsset2").value="";lastImpact=null;$("impactResult").replaceChildren();drawGraph()});
 

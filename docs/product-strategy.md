@@ -81,7 +81,7 @@ The sources list is at the end.
 
 | Capability | Decision | Rationale and action taken |
 | --- | --- | --- |
-| Asset and dependency CSV import | IMPROVE | Valuable foundation, but output was raw JSON. **Done:** readable validation (rows ready, per-row errors, preview), templates to download. Next: connectors (section 8). |
+| Asset and dependency CSV import | IMPROVE | **Done:** readable validation, templates, the deep-inventory columns and CSV export for spreadsheet round trips. Next: connectors (section 8). |
 | Software components and opt-in OSV correlation | KEEP | Privacy-preserving by design (public flag plus explicit consent), which suits self-hosted buyers. |
 | Advisory JSON import | IMPROVE | Hand-written JSON is a barrier. Next: CSAF/VEX or CPE-based import. |
 | Single CVE lookup (NVD/KEV/EPSS) | IMPROVE, then MERGE | **Done:** readable verdict with KEV, EPSS and CVSS badges. Next: enrich every queue candidate automatically instead of one-off lookups. |
@@ -89,10 +89,15 @@ The sources list is at the end.
 | Topology graph | REDESIGN | **Done:** dependents ordered left of prerequisites, outage overlay (failed, affected, propagation edges), fits the container, state not shown by color alone. |
 | Impact simulation | REDESIGN | **Done:** a plain-language verdict, an affected-assets table with failure paths, and the same result drawn on the map. |
 | Redundancy in the main model | ADD | **Done** (follow-up request): `depends_on` links take an optional redundancy group, and a dependent fails only when every member of a group fails. One engine serves simulation, the patch plan, incidents, drills, single-failure scoring, comparison and regression. Simulations list dependents running on reduced redundancy. The architecture review flags groups whose members share a prerequisite (common-mode failure). Data without groups behaves exactly as before. |
+| Deep inventory (systems, network and software perspectives) | ADD | **Done** (follow-up request).
+  - **Model:** 21 asset types in five layers. Placement (`runs_on`) and network attachment (`attached_to`) propagate failures like dependencies. Assets gain environment, site, owner, IP or subnet, VLAN, and software and version.
+  - **Rules:** hosts must be able to host, attachments must point to segments, several hosts need a redundancy group, and placement loops are rejected.
+  - **Workbench:** a type-aware editor, a "where it runs" tree, data-quality filters, a layered topology and lab actions on every asset.
+  - **Exposure and review:** software advisories now match, and a new review rule flags software with no host. |
 | Snapshots | SIMPLIFY | **Done:** actions that need a snapshot use the latest one, or create one and say so. |
 | Single-point-of-failure assessment | KEEP, VALIDATE | Valuable, but the score mixes topology with declared-control lower bounds. The sample scores very low only because no controls are declared. Show the two separately. |
 | Design comparison and regression checks | KEEP (collapsed) | Plausibly a unique differentiator ("resilience regression"). The JSON alternatives field is expert-only; a UI for it is P2. |
-| IaC import, visual editor | KEEP (collapsed) | Secondary ways to build the model. |
+| Visual model editor (drag-and-drop canvas) | REPLACE | **Done** (follow-up request): replaced by the inventory workbench below. Free-form positions did not express where things run, and one form served every asset type. |
 | Incident command (26 scenarios) | KEEP | This is the rehearsal core. The custom scenario on your own snapshot is the differentiating mode. |
 | Missions, recovery labs, quick drills | MERGE | Five separate launchers. **Done:** one searchable exercise library with format, sector and "Your model" filters that launches the existing runners. |
 | Quick drills | VALIDATE (candidate REMOVE) | One multiple-choice question with obviously wrong options such as "Delete evidence". Little instructional value. Removal needs owner approval, so they were not removed. |
@@ -153,6 +158,8 @@ Validated means supported by repository facts or regulation text. Experimental m
 | P1 | After-action improvement plan: debrief gaps become owned actions that are re-tested | Validated convention (CISA HSEEP AAR/IP) |
 | P2 | Map DORA Art. 8, 11, 24–25 and NIS2 Art. 21 evidence to CyberForge outputs, replacing generic "illustrative" control lists | Experimental: confirm with an auditor or consultant first |
 | P2 | A single exercise run view replacing four runner panels | Inferred: Exercises is still the longest section |
+| P1 | Infer placement from imports: Kubernetes workloads to their cluster, Compose services to a host, VMs from hypervisor exports | Inferred: placement is now the core of realistic cascades, and entering it by hand does not scale |
+| P2 | Import from NetBox (devices, virtual machines, clusters, prefixes and VLANs) and CMDB exports | Inferred: NetBox's model maps directly onto the new layers |
 | P2 | Design comparison UI for redundancy what-ifs instead of JSON | Inferred |
 | P2 | Capacity-aware redundancy (N of M members required) and partial degradation states | Inferred: the current any-of model assumes surviving members carry the full load |
 | P3 | Report branding and PDF export for consultancies, live collaborative facilitation, scenario injects driven by the model's dependency paths | Experimental |
@@ -193,8 +200,9 @@ All changes are in the browser console except one stale server string. No API, d
 
 | Check | Result |
 | --- | --- |
-| Python unit and API tests | 71 run, all pass (3 skipped, as before the change): the 57 existing tests plus 14 new redundancy tests (CSV validation, propagation, what-if compatibility, common-mode rule and budget, design and IaC saves, incident spread, patch-plan counts, API flow). The incident-spread test was confirmed to fail against the original code. |
+| Python unit and API tests | 91 run, all pass (3 skipped, as before the change). That is the 57 existing tests plus 34 new: redundancy, review fixes, IaC examples, and deep-inventory validation, normalization, placement rules and loops, cascades, review rules and API. |
 | Independent code review (separate agent, given the code but not my conclusions) | Found 1 high, 4 medium and several low issues; all fixed. High: switching project while the sample loaded could write sample advisories into the other project. Medium: the common-mode check took 59.4 s on a 950-asset, 150-group model (now 0.05 s with identical findings); a new project inherited the previous project's simulation overlay; the readiness report counted grouped links as mandatory and repeated an outdated redundancy limitation; the skip link reset the current section. |
+| Second independent review (deep inventory) | Found 1 high, 4 medium and several low issues; all fixed. High: the editor erased fields its type form did not show. Medium: concurrent edits were silently overwritten, a project switch during a save could write to the wrong project, previously valid CSV files were rejected, and some labels were misleading. Browser tests now cover field preservation and edit conflicts. |
 | Chromium E2E (`scripts/browser_e2e.py`) | Passes. It covers every previous flow plus sign-in with Enter, import validation errors, simulation and map overlay, library launch, "Your model" filter, sample load, the remediation queue, "Show blast radius", "Rehearse incident", redundancy (one member absorbed, both members failing, the dependencies table, the common-mode finding), report build, skip-link focus, clean state for a new project, and back navigation. |
 | axe-core WCAG 2.1 A/AA scan of all 7 sections plus sign-in, light and dark | 0 violations after one fix (map node accessible names) |
 | Horizontal overflow at 390 px | None (scrollWidth equals viewport) |

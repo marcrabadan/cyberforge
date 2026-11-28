@@ -1,0 +1,34 @@
+{
+  "layers": [
+    {"id": "endpoint", "label": "Endpoints"},
+    {"id": "application", "label": "Applications"},
+    {"id": "platform", "label": "Platform and data"},
+    {"id": "compute", "label": "Compute"},
+    {"id": "network", "label": "Network"},
+    {"id": "other", "label": "Other"}
+  ],
+  "types": [
+    {"type": "firewall", "label": "Firewall", "layer": "network", "fields": ["ip_address", "vendor", "model", "firmware_version"]},
+    {"type": "router", "label": "Router", "layer": "network", "fields": ["ip_address", "vendor", "model", "firmware_version"]},
+    {"type": "switch", "label": "Switch", "layer": "network", "fields": ["ip_address", "vendor", "model", "firmware_version"]},
+    {"type": "load_balancer", "label": "Load balancer", "layer": "network", "fields": ["ip_address", "vendor", "model", "firmware_version"]},
+    {"type": "network_segment", "label": "Network segment (VLAN or subnet)", "layer": "network", "fields": ["ip_address", "vlan"]},
+    {"type": "server", "label": "Physical server", "layer": "compute", "host": true, "fields": ["ip_address", "os", "os_version", "vendor", "model", "firmware_version"]},
+    {"type": "hypervisor", "label": "Hypervisor host", "layer": "compute", "host": true, "fields": ["ip_address", "os", "os_version", "vendor", "model", "firmware_version"]},
+    {"type": "virtual_machine", "label": "Virtual machine", "layer": "compute", "host": true, "fields": ["ip_address", "os", "os_version"]},
+    {"type": "kubernetes_cluster", "label": "Kubernetes cluster", "layer": "compute", "host": true, "fields": ["ip_address", "software", "software_version"]},
+    {"type": "kubernetes_node", "label": "Kubernetes node", "layer": "compute", "host": true, "fields": ["ip_address", "os", "os_version"]},
+    {"type": "storage", "label": "Storage system", "layer": "compute", "fields": ["ip_address", "vendor", "model", "firmware_version"]},
+    {"type": "database", "label": "Database", "layer": "platform", "fields": ["software", "software_version", "ip_address"]},
+    {"type": "message_queue", "label": "Message queue", "layer": "platform", "fields": ["software", "software_version", "ip_address"]},
+    {"type": "cache", "label": "Cache", "layer": "platform", "fields": ["software", "software_version", "ip_address"]},
+    {"type": "identity", "label": "Identity provider or directory", "layer": "platform", "fields": ["software", "software_version", "ip_address"]},
+    {"type": "dns", "label": "DNS service", "layer": "platform", "fields": ["software", "software_version", "ip_address"]},
+    {"type": "application", "label": "Application", "layer": "application", "fields": ["software", "software_version", "ip_address"]},
+    {"type": "service", "label": "Service or API", "layer": "application", "fields": ["software", "software_version", "ip_address"]},
+    {"type": "pc", "label": "Workstation", "layer": "endpoint", "fields": ["ip_address", "os", "os_version", "vendor", "model"]},
+    {"type": "ot_device", "label": "OT or IoT device", "layer": "endpoint", "fields": ["ip_address", "vendor", "model", "firmware_version"]},
+    {"type": "other", "label": "Other", "layer": "other", "host": true, "fields": ["ip_address", "os", "os_version", "vendor", "model", "firmware_version", "software", "software_version"]}
+  ],
+  "environments": ["production", "staging", "test", "development", "dr"]
+}

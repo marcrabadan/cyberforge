@@ -1,4 +1,9 @@
 source_id,target_id,relation_type,group
-app,db,depends_on,
-app,fw,depends_on,
-ws,fw,connects_to,
+fw-01,net-app,attached_to,
+vm-app-01,esx-01,runs_on,
+vm-db-01,esx-01,runs_on,
+vm-app-01,net-app,attached_to,
+vm-db-01,net-app,attached_to,
+orders-db,vm-db-01,runs_on,
+orders-api,vm-app-01,runs_on,
+orders-api,orders-db,depends_on,

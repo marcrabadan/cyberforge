@@ -26,12 +26,12 @@ def main():
         fill("token",os.environ["CYBERFORGE_TOKEN"]);page.locator("#token").press("Enter");done()
         expect(page.locator("#app")).to_be_visible();expect(page.locator("#signin")).to_be_hidden()
         fill("projectName","Browser integration");click("create");done()
-        expect(page.locator("#homeChecklist")).to_contain_text("Import your assets")
+        expect(page.locator("#homeChecklist")).to_contain_text("Build your inventory")
         expect(page.locator("#sampleBox")).to_be_visible()
 
-        # Infrastructure model.
-        tab("inventory")
-        page.locator("#assetsFile").set_input_files({"name":"assets.csv","mimeType":"text/csv","buffer":b"asset_id,type,hostname,zone,criticality\ndb,server,Database,Data,5\napp,service,App,DMZ,5\n"})
+        # Infrastructure inventory: bulk import, then the structured editor.
+        tab("inventory");open_tool("importTool")
+        page.locator("#assetsFile").set_input_files({"name":"assets.csv","mimeType":"text/csv","buffer":b"asset_id,type,hostname,zone,criticality,os,os_version\ndb,database,Database,Data,5,,\napp,service,App,DMZ,5,DemoOS,1\n"})
         click("previewAssets");done();expect(page.locator("#assetsResult")).to_contain_text("Nothing has been imported yet")
         click("commitAssets");done();expect(page.locator("#assetsResult")).to_contain_text("Imported 2 assets")
         expect(page.locator("#assetsTable")).to_contain_text("Database")
@@ -39,8 +39,24 @@ def main():
         click("commitRelations");done();expect(page.locator("#relationsResult")).to_contain_text("Nothing was imported")
         page.locator("#relationsFile").set_input_files({"name":"relationships.csv","mimeType":"text/csv","buffer":b"source_id,target_id,relation_type\napp,db,depends_on\n"})
         click("commitRelations");done()
-        open_tool("designerTool");click("designLoad");done();expect(page.locator("#designCanvas svg")).to_be_visible()
-        open_tool("iacTool")
+        click("invAdd");fill("invName","vm-db");page.locator("#invType").select_option("virtual_machine");fill("invZone","Data");fill("invIp","10.0.30.11");click("invSave");done()
+        expect(page.locator("#invList")).to_contain_text("vm-db")
+        page.locator("#invList .inv-item",has_text="Database").click()
+        page.locator("#invRunsOn select").select_option("vm-db");click("invSave");done()
+        expect(page.locator("#invList")).to_contain_text("on vm-db")
+        expect(page.locator("#inventoryMap .edge.rel-runs_on")).to_have_count(1)
+        page.locator("#invView").select_option("placement");expect(page.locator("#invList .inv-tree")).to_contain_text("Database")
+        page.locator("#invView").select_option("layer")
+        # Saving keeps fields the type's form does not normally show (a service with an OS recorded).
+        page.locator("#invList .inv-item",has_text="App").first.click();expect(page.locator("#invOs")).to_have_value("DemoOS")
+        page.locator("#invCriticality").select_option("4");click("invSave");done();expect(page.locator("#assetsTable")).to_contain_text("DemoOS")
+        # A save is refused when someone else changed the asset after it was opened.
+        auth={"Authorization":"Bearer "+os.environ["CYBERFORGE_TOKEN"]};url=BASE+"/api/projects/"+page.evaluate("pid")+"/design"
+        design=page.request.get(url,headers=auth).json();next(a for a in design["assets"] if a["asset_id"]=="app")["owner"]="Another team"
+        assert page.request.put(url,headers=auth,data=design).ok
+        page.locator("#invCriticality").select_option("3");click("invSave");expect(page.locator("#status")).to_contain_text("changed by someone else")
+        expect(page.locator("#invOwner")).to_have_value("Another team")
+        page.locator("#invCriticality").select_option("3");click("invSave");done()
         page.locator("#iacFormat").select_option("compose");page.locator("#iacFile").set_input_files({"name":"compose.yaml","mimeType":"text/yaml","buffer":b"services:\n  sample:\n    image: example\n"});click("iacPreview");done();expect(page.locator("#iacOutput")).to_contain_text("sample");click("iacCommit");done()
 
         # Governance control evidence.
@@ -96,23 +112,25 @@ def main():
         fill("projectName","Sample environment");click("create");done()
         expect(page.locator("#impactResult")).to_be_empty();expect(page.locator("#graph .node.dim")).to_have_count(0)
         click("sampleLoad");done()
-        expect(page.locator("#metrics")).to_contain_text("15")
+        expect(page.locator("#metrics")).to_contain_text("27")
         expect(page.locator("#homeExposure")).to_contain_text("DEMO-2026-0101")
         tab("exposure")
-        expect(page.locator("#exposureSummary")).to_contain_text("15 candidates")
+        expect(page.locator("#exposureSummary")).to_contain_text("12 candidates")
         expect(page.locator("#patchTable")).to_contain_text("Known exploited")
-        page.locator("#patchTable .queue > li",has_text="core-sw-01 (core-sw)").get_by_role("button",name="Show blast radius").click();done()
+        page.locator("#patchTable .queue > li",has_text="esx-02 (esx-02)").get_by_role("button",name="Show blast radius").click();done()
         expect(page.locator("#impactResult")).to_contain_text("dependent asset")
         expect(page.locator("#graph .node.failed")).to_have_count(1)
-        # Redundancy: one web node down is absorbed; both down takes the load balancer with them.
-        page.locator("#failedAsset").select_option("web-01");page.locator("#failedAsset2").select_option("");click("simulate");done()
+        # Redundancy: one Kubernetes node down is absorbed by the cluster; losing both DNS servers is not.
+        page.locator("#failedAsset").select_option("k8s-node-1");page.locator("#failedAsset2").select_option("");click("simulate");done()
         expect(page.locator("#impactResult")).to_contain_text("no other modeled asset goes down")
         expect(page.locator("#impactResult")).to_contain_text("Running on reduced redundancy")
         expect(page.locator("#graph .node.reduced")).to_have_count(1)
-        page.locator("#failedAsset2").select_option("web-02");click("simulate");done()
-        expect(page.locator("#impactResult")).to_contain_text("every member of group web-pool is down")
+        page.locator("#failedAsset").select_option("dns-01");page.locator("#failedAsset2").select_option("dns-02");click("simulate");done()
+        expect(page.locator("#impactResult")).to_contain_text("every member of group dns is down")
         click("architectureReview");done();expect(page.locator("#architectureResults")).to_contain_text("redundancy group dns")
-        tab("inventory");expect(page.locator("#relationsTable")).to_contain_text("web-pool")
+        tab("inventory");expect(page.locator("#relationsTable")).to_contain_text("nodes")
+        expect(page.locator("#inventorySummary")).to_contain_text("Compute")
+        page.locator("#invView").select_option("placement");expect(page.locator("#invList .inv-tree")).to_contain_text("orders-db");page.locator("#invView").select_option("layer")
         tab("exposure")
         page.locator("#patchTable .queue > li").first.get_by_role("button",name="Rehearse incident").click();done()
         expect(page.locator("#incidentView")).to_contain_text("Enterprise incident")
@@ -120,7 +138,7 @@ def main():
         tab("governance");click("reportBuild");done()
         expect(page.locator("#reportView")).to_contain_text("Readiness report: Sample environment")
         expect(page.locator("#reportView")).to_contain_text("Single points of failure")
-        expect(page.locator("#reportView")).to_contain_text("Redundancy declared for 3 dependents (groups: dns, web-pool)")
+        expect(page.locator("#reportView")).to_contain_text("Redundancy declared for 9 dependents (groups: core, dns, nodes, uplink)")
         tab("home");expect(page.locator("#homeActivity")).to_contain_text("Enterprise incident")
         page.go_back();expect(page.locator("#governance")).to_be_visible()
 

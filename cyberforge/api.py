@@ -124,7 +124,7 @@ class Import(BaseModel):
 
 class Advisory(BaseModel):
     id: str = Field(min_length=1,max_length=100)
-    component: Literal["os","firmware"]
+    component: Literal["os","firmware","software"]
     product: str = Field(min_length=1,max_length=100)
     affected_version: str = Field(min_length=1,max_length=100)
     fixed_version: str = Field(default="",max_length=100)
@@ -245,19 +245,26 @@ class IncidentDecision(BaseModel):
 class DesignAsset(BaseModel):
     asset_id: str = Field(max_length=64)
     type: str = Field(max_length=32)
-    hostname: str = Field(min_length=1,max_length=200)
-    zone: str = Field(min_length=1,max_length=200)
+    hostname: str = Field(min_length=1,max_length=255)
+    zone: str = Field(min_length=1,max_length=255)
     criticality: int = Field(ge=1,le=5)
     os: str = Field(default="",max_length=1024)
     os_version: str = Field(default="",max_length=1024)
     vendor: str = Field(default="",max_length=1024)
     model: str = Field(default="",max_length=1024)
     firmware_version: str = Field(default="",max_length=1024)
+    environment: str = Field(default="",max_length=32)
+    site: str = Field(default="",max_length=200)
+    owner: str = Field(default="",max_length=200)
+    ip_address: str = Field(default="",max_length=400)
+    vlan: str = Field(default="",max_length=16)
+    software: str = Field(default="",max_length=200)
+    software_version: str = Field(default="",max_length=200)
 
 class DesignRelation(BaseModel):
     source_id: str = Field(max_length=64)
     target_id: str = Field(max_length=64)
-    relation_type: Literal["depends_on","connects_to","hosts"]
+    relation_type: Literal["depends_on","runs_on","attached_to","connects_to","hosts"]
     group: str = Field(default="",max_length=64)
 
 class Position(BaseModel):

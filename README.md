@@ -19,7 +19,7 @@ CyberForge connects infrastructure intelligence with defensive training. Teams c
 | Area | Features |
 | --- | --- |
 | **Home** | Project readiness checklist driven by real project state, summary metrics, top exposure, recent exercises, fictional sample environment |
-| **Infrastructure** | Asset, dependency and software-component import with row-level validation, offline IaC import, visual model editor |
+| **Infrastructure** | Layered inventory (network, compute, platform and data, applications, endpoints) with placement ("runs on"), network attachment, dependencies and redundancy; structured editor, placement tree, data-quality checks, layered topology, CSV import and export, offline IaC import |
 | **Exposure** | Remediation queue showing each candidate's blast radius, known-exploited flag and fix; advisory import; NVD / CISA KEV / EPSS / OSV lookups |
 | **Impact** | Outage simulation drawn on the dependency map with failure paths, redundancy groups and reduced-redundancy warnings, single-point-of-failure assessment, architecture review with common-mode checks, design comparison, regression checks |
 | **Exercises** | One library for incident command, recovery labs, decision missions and quick drills; exercises on your own model; evidence investigation; scenario authoring and SDK |
@@ -68,7 +68,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000), paste the generated token i
 ### Try your first exercise
 
 1. Sign in and create a project. Home shows a five-step path and the next step to take.
-2. To explore first, select **Load sample environment** on Home. It loads a fictional 15-asset order platform, with a redundant web pool and a DNS pair, and fictional advisories (not real CVEs).
+2. To explore first, select **Load sample environment** on Home. It loads a fictional 27-asset order platform: VLANs on a redundant switch pair, hypervisors, a Kubernetes cluster spread over three nodes, a database VM, platform services and applications, with fictional advisories (not real CVEs).
 3. Or, in **Infrastructure**, import [assets.csv](examples/assets.csv) and [relationships.csv](examples/relationships.csv), then add [advisories.json](examples/advisories.json) (fictional training data) in **Exposure**.
 4. In **Exposure**, review the remediation queue and select **Show blast radius** on a candidate to see what depends on that asset.
 5. Select **Rehearse incident** on the same candidate to run an incident on your own model, or choose any exercise in the **Exercises** library.
@@ -177,8 +177,27 @@ Keep `labMode: local` until the dedicated lab namespace, admission controls, net
 ### CSV formats
 
 ```csv
-asset_id,type,hostname,zone,criticality,os,os_version,vendor,model,firmware_version
+asset_id,type,hostname,zone,criticality,environment,site,owner,ip_address,vlan,os,os_version,vendor,model,firmware_version,software,software_version
 ```
+
+Only the first five columns are required. Asset types, grouped by layer:
+
+| Layer | Types |
+| --- | --- |
+| Network | `firewall`, `router`, `switch`, `load_balancer`, `network_segment` (VLAN or subnet) |
+| Compute | `server`, `hypervisor`, `virtual_machine`, `kubernetes_cluster`, `kubernetes_node`, `storage` |
+| Platform and data | `database`, `message_queue`, `cache`, `identity`, `dns` |
+| Applications | `application`, `service` |
+| Endpoints | `pc`, `ot_device` |
+| Other | `other` |
+
+Rules for the optional columns:
+
+- `environment` is one of `production`, `staging`, `test`, `development` or `dr`. Common spellings such as `prod`, `stage`, `uat`, `qa` and `dev` are converted.
+- `ip_address` holds up to eight addresses or address/prefix values, separated by commas. For a `network_segment` it is the subnet, for example `10.0.20.0/24`.
+- `vlan` is 1–4094. A `VLAN` prefix such as `VLAN10` is accepted.
+- `hostname` and `zone` are limited to 255 characters, and `site` and `owner` to 200.
+- `software` and `software_version` record the product an asset runs, such as a database engine. Advisories with `"component": "software"` match them, just as `os` and `firmware` advisories match the OS and model/firmware fields.
 
 ```csv
 source_id,target_id,relation_type,group
@@ -188,7 +207,19 @@ source_id,target_id,relation_type,group
 asset_id,ecosystem,name,version,public
 ```
 
-Dependency direction is dependent → prerequisite. Relationship types: depends_on, connects_to, hosts. Only depends_on edges propagate a simulated outage; connects_to and hosts are context. The group column is optional. depends_on edges from the same dependent that share a group name form a redundancy group: the dependent fails only when every member of the group fails. A group needs at least two members, and group names follow the asset ID format. depends_on edges without a group are mandatory, so files without a group column behave as before. For example, a load balancer with two web servers:
+Direction is always the asset first, then what it needs. Relationship types:
+
+| Type | Meaning | Failure propagates |
+| --- | --- | --- |
+| `runs_on` | Placement: the asset runs on a server, hypervisor, virtual machine, Kubernetes cluster or node, or an asset of type `other` | Yes |
+| `attached_to` | The asset needs this `network_segment` | Yes |
+| `depends_on` | The asset needs this service, data store or device | Yes |
+| `connects_to` | Traffic flow, for security review | No |
+| `hosts` | Legacy context link | No |
+
+An asset runs on one host at a time. To show replicas or failover across several hosts, put the hosts in one redundancy group. Placement loops are rejected.
+
+The group column is optional and applies to `runs_on`, `attached_to` and `depends_on`. Links from the same asset that share a group name form a redundancy group: the asset fails only when every member of the group fails. A group needs at least two members of one relationship type, and group names follow the asset ID format. Links without a group are mandatory, so files without a group column behave as before. For example, a load balancer with two web servers:
 
 ```csv
 source_id,target_id,relation_type,group

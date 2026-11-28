@@ -14,8 +14,8 @@ function latestSnapshot(){return project?.snapshots?.length?project.snapshots[pr
 function button(text,cls,fn){const b=el("button",text,cls);b.type="button";b.addEventListener("click",async()=>{b.disabled=true;try{await fn()}catch(e){message(e.message,true)}finally{b.disabled=false}});return b}
 
 const STEPS=[
-  {title:"Import your assets",detail:"Hostnames, zones and business criticality from your CMDB or a spreadsheet.",done:p=>p.assets.length>0,tab:"inventory",target:"assetImport",cta:"Import assets"},
-  {title:"Map dependencies",detail:"Which assets need which others to keep running.",done:p=>p.relationships.some(r=>r.relation_type==="depends_on"),tab:"inventory",target:"dependencyImport",cta:"Import dependencies"},
+  {title:"Build your inventory",detail:"Add assets in the inventory, or import them from CSV or infrastructure-as-code files.",done:p=>p.assets.length>0,tab:"inventory",target:"invListTitle",cta:"Open inventory"},
+  {title:"Record how things connect",detail:"Where each asset runs, which networks it uses and what it depends on.",done:p=>p.relationships.some(r=>["depends_on","runs_on","attached_to"].includes(r.relation_type)),tab:"inventory",target:"invListTitle",cta:"Open inventory"},
   {title:"Add vulnerability sources",detail:"Advisories or software components to match against the model.",done:p=>(p.advisories||[]).length>0||(p.components||[]).length>0,tab:"exposure",target:"sourcesTitle",cta:"Add sources"},
   {title:"Simulate an outage",detail:"See the blast radius of a critical asset in a saved snapshot.",done:p=>(p.simulations||[]).length>0,tab:"impact",target:"blastRadius",cta:"Open blast radius"},
   {title:"Rehearse an incident",detail:"Run a scored exercise, ideally on your own model.",done:p=>exerciseCount(p)>0,tab:"exercises",target:"libraryTitle",cta:"Browse exercises"},
@@ -146,8 +146,7 @@ async function loadQueue(){
 }
 async function useLatestSnapshot(){
   let snap=latestSnapshot();
-  if(!snap){const r=await api(endpoint("/snapshots"),"POST");await refresh();snap=latestSnapshot();if(snap?.id!==r.id)snap={id:r.id,created:new Date().toISOString()};message("Saved a snapshot of the current model.");}
-  else message("Using the latest snapshot ("+fmtTime(snap.created)+"). Save a new one if the model changed since.");
+  if(!snap||staleSnapshots.has(snap.id)){const r=await api(endpoint("/snapshots"),"POST");await refresh();snap=latestSnapshot();if(snap?.id!==r.id)snap={id:r.id,created:new Date().toISOString()}}
   $("snapshots").value=snap.id;return snap;
 }
 async function showBlast(assetId){
@@ -221,6 +220,7 @@ bind("sampleLoad",async()=>{
   const links=await api(at("/relationships/import"),"POST",{text:sample.relationships_csv,commit:true});
   if(!assets.committed||!links.committed)throw Error("Sample environment failed validation; nothing else was changed");
   await api(at("/advisories"),"PUT",{items:sample.advisories});
+  if(typeof markModelChanged==="function")markModelChanged();
   await api(at("/snapshots"),"POST");
   if(pid!==owner)return;
   await refresh();
@@ -239,8 +239,9 @@ bind("reportBuild",async()=>{
   root.append(el("p","Generated "+fmtTime(rep.generated)+" by CyberForge 1.0.0-rc.1. Figures come from the project model and simulated exercises. They are supporting evidence, not a certification or a measurement of production systems.","hint"));
   const zones=new Set(rep.assets.map(a=>a.zone)),crit=rep.assets.filter(a=>a.criticality>=4).length;
   const m=section(root,"Infrastructure model");
-  const dep=rep.relationships.filter(r=>r.relation_type==="depends_on"),grouped=dep.filter(r=>r.group).length;
-  m.append(el("p",rep.assets.length+" assets in "+zones.size+" zones, "+crit+" with criticality 4–5. "+(dep.length-grouped)+" mandatory dependencies, "+grouped+" redundant dependency links and "+(rep.relationships.length-dep.length)+" context links. "+(rep.components||[]).length+" software components."));
+  const grouped=rep.relationships.filter(r=>r.group).length;
+  const count=k=>rep.relationships.filter(r=>r.relation_type===k).length;
+  m.append(el("p",rep.assets.length+" assets in "+zones.size+" zones, "+crit+" with criticality 4–5. "+count("runs_on")+" placements, "+count("attached_to")+" network attachments and "+count("depends_on")+" dependencies, of which "+grouped+" are in redundancy groups; "+(count("connects_to")+count("hosts"))+" context links with no failure impact. "+(rep.components||[]).length+" software components."));
   const groupKeys=[...new Set(rep.relationships.filter(r=>r.group).map(r=>r.source_id))];
   const groupNames=[...new Set(rep.relationships.filter(r=>r.group).map(r=>r.group))].sort();
   m.append(el("p",groupKeys.length?"Redundancy declared for "+groupKeys.length+" dependent"+(groupKeys.length===1?"":"s")+" (groups: "+groupNames.join(", ")+"). A grouped dependent fails only when every member of its group fails.":"No redundancy groups declared, so every dependency is treated as mandatory and blast radius may be overstated."));
@@ -281,4 +282,5 @@ function consoleTabShown(tab){
   if(tab==="exercises")renderLibrary();
   if((tab==="exposure"||tab==="home")&&project&&project.findings.length&&(!queueCache||queueOwner!==pid))loadQueue().catch(e=>message(e.message,true));
   if(tab==="impact"&&project)drawGraph();
+  if(tab==="inventory"&&typeof invDrawMap==="function")invDrawMap();
 }

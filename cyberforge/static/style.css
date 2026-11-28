@@ -331,3 +331,63 @@ svg .node:focus rect,svg .node.selected rect{stroke:var(--accent);stroke-width:3
   table{font-size:11px}
   .hint{color:#333}
 }
+
+/* Inventory workbench */
+.inv-summary{display:flex;flex-direction:column;gap:8px;margin:0 0 14px}
+.inv-counts,.inv-quality{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.count-chip{background:var(--surface);border:1px solid var(--line);font-size:13px;padding:5px 10px;min-height:0}
+.count-chip strong{font-family:var(--font-display);font-size:16px;font-variant-numeric:tabular-nums}
+.quality-chip{cursor:pointer;font-size:13px;padding:4px 9px;min-height:0}
+.quality-chip[aria-pressed=true]{outline:2px solid var(--warning-line);outline-offset:1px}
+.workbench{display:grid;grid-template-columns:minmax(300px,.85fr) minmax(0,1.35fr);gap:16px;align-items:start}
+.workbench>.panel{margin:0 0 16px}
+.inv-list{max-height:680px;overflow:auto;border-top:1px solid var(--line);margin-top:4px}
+.inv-group h3{margin:12px 0 4px;font-size:13px;color:var(--ink-2)}
+.inv-group ul{list-style:none;margin:0;padding:0}
+.inv-item{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-left:3px solid transparent;border-radius:0;padding:7px 10px;min-height:0}
+.inv-item:hover{background:var(--surface-2)}
+.inv-item.selected{background:var(--accent-soft);border-left-color:var(--accent)}
+.inv-item-top{display:flex;justify-content:space-between;gap:8px}
+.inv-item .name{font-weight:600}
+.inv-item .meta{display:block;font-size:12.5px;color:var(--ink-2);overflow-wrap:anywhere}
+.inv-item .flags{display:block;margin-top:3px}
+.inv-item .flags .badge{font-size:11px}
+.crit-tag{font-size:11px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.crit-tag.high{color:var(--ink);font-weight:700}
+.inv-tree ul ul{padding-left:14px;margin-left:10px;border-left:1px solid var(--line)}
+.tree-note{display:block;font-size:12px;color:var(--ink-2);padding:2px 10px 6px 13px}
+.inv-editor h2:focus{outline:none}
+.inv-editor fieldset{margin:12px 0}
+.inv-context p{margin:0 0 4px}
+.rel-row{padding:6px 0 10px;border-bottom:1px solid var(--line)}
+.rel-row:last-child{border-bottom:0}
+.rel-row h3{margin:6px 0 2px}
+.rel-row .hint{font-size:13px;margin-bottom:6px}
+.chips{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line-strong);border-radius:2px;padding:2px 2px 2px 8px;font-size:13px;background:var(--input)}
+.chip-remove{min-height:0;padding:0 6px;border:0;background:none;font-size:15px;line-height:1.2;color:var(--ink-2)}
+.chip-remove:hover{color:var(--critical);background:none}
+.chip-empty{font-size:13px;color:var(--ink-2)}
+.picker select{max-width:320px}
+.inline-label{display:flex!important;align-items:center;gap:8px;margin:6px 0 0;font-size:13px}
+.group-box{border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;margin:0 0 8px;background:var(--surface-2)}
+.group-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px}
+.group-head input{max-width:180px;min-height:30px;padding:4px 7px}
+.lab-actions{align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.lab-actions span{font-size:13px;color:var(--ink-2)}
+
+/* Layered topology */
+svg .band{fill:var(--surface)}
+svg .band.alt{fill:var(--surface-2)}
+svg .band-label{fill:var(--ink-2);font-size:12px;font-weight:600;font-family:var(--font-ui)}
+svg .edge.rel-runs_on{stroke:var(--ink-2);stroke-width:3;opacity:.55}
+svg .edge.rel-attached_to{stroke-width:1.2}
+svg .edge.rel-connects_to,svg .edge.rel-hosts{stroke-dasharray:5 4;stroke-width:1;opacity:.7}
+svg .edge.grp{stroke-dasharray:0 6;stroke-linecap:round;stroke-width:2.8;opacity:.9}
+svg .edge.hot{stroke:var(--critical);opacity:1}
+svg .edge.faint{opacity:.12}
+.key-runs::before{height:0;border-width:3px 0 0;background:none;border-color:var(--ink-2);vertical-align:3px}
+.key-net::before{height:0;border-width:1.5px 0 0;background:none;border-color:var(--line-strong);vertical-align:3px}
+.key-net::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--line-strong);margin:0 6px 0 -6px;vertical-align:1px}
+@media (max-width:1100px){.workbench{grid-template-columns:1fr}.inv-list{max-height:420px}}
+.inv-quality .badge{white-space:normal}

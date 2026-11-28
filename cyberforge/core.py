@@ -2,14 +2,31 @@
 import csv
 import hashlib
 import io
+import ipaddress
+import json
 import re
+from pathlib import Path
 from email import policy
 from email.parser import BytesParser
 
 MAX_ROWS = 10000
 MAX_TEXT = 2_000_000
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
-TYPES = {"router", "switch", "server", "pc", "firewall", "service", "application", "other"}
+# One asset-type catalog shared with the browser console (served as /static/asset-types.json).
+CATALOG = json.loads((Path(__file__).parent / "static" / "asset-types.json").read_text())
+TYPES = {t["type"] for t in CATALOG["types"]}
+HOSTS = {t["type"] for t in CATALOG["types"] if t.get("host")}
+LAYER = {t["type"]: t["layer"] for t in CATALOG["types"]}
+ENVIRONMENTS = set(CATALOG["environments"])
+ASSET_FIELDS = ("asset_id", "type", "hostname", "zone", "criticality", "os", "os_version", "vendor", "model", "firmware_version",
+                "environment", "site", "owner", "ip_address", "vlan", "software", "software_version")
+TEXT_LIMITS = {"os": 1024, "os_version": 1024, "vendor": 1024, "model": 1024, "firmware_version": 1024,
+               "site": 200, "owner": 200, "software": 200, "software_version": 200}
+# Common spellings from other tools, so existing exports keep importing.
+ENVIRONMENT_ALIASES = {"prod": "production", "prd": "production", "live": "production", "stage": "staging", "stg": "staging",
+                       "preprod": "staging", "pre-production": "staging", "uat": "test", "qa": "test", "tst": "test",
+                       "dev": "development", "develop": "development", "disaster recovery": "dr", "disaster-recovery": "dr"}
+MAX_IPS = 8
 
 def valid_id(value):
     return isinstance(value, str) and bool(ID.fullmatch(value))
@@ -33,27 +50,67 @@ def parse_csv(text, required):
         raise ValueError("Malformed CSV") from e
     return rows, errors
 
+def validate_asset(raw):
+    """Validate and normalize one inventory record; raises ValueError with a user-facing message."""
+    a = {k: raw.get(k, "") for k in ASSET_FIELDS}
+    for k in ASSET_FIELDS:
+        if k != "criticality":
+            a[k] = str(a[k] if a[k] is not None else "").strip()
+    if not valid_id(a["asset_id"]):
+        raise ValueError("Invalid asset_id")
+    a["type"] = a["type"].lower()
+    if a["type"] not in TYPES:
+        raise ValueError("Unknown asset type " + a["type"][:40])
+    if not a["hostname"] or len(a["hostname"]) > 255 or not a["zone"] or len(a["zone"]) > 255:
+        raise ValueError("Name and zone are required (up to 255 characters)")
+    try:
+        a["criticality"] = int(a["criticality"])
+    except (TypeError, ValueError):
+        raise ValueError("Criticality must be 1–5") from None
+    if not 1 <= a["criticality"] <= 5:
+        raise ValueError("Criticality must be 1–5")
+    a["environment"] = ENVIRONMENT_ALIASES.get(a["environment"].lower(), a["environment"].lower())
+    if a["environment"] and a["environment"] not in ENVIRONMENTS:
+        raise ValueError("Environment must be one of " + ", ".join(sorted(ENVIRONMENTS)) + " (or prod, stage, uat, qa, dev)")
+    for k, limit in TEXT_LIMITS.items():
+        if len(a[k]) > limit:
+            raise ValueError(k.replace("_", " ").capitalize() + " is longer than " + str(limit) + " characters")
+    if a["ip_address"]:
+        parts = [x for x in re.split(r"[,;\s]+", a["ip_address"]) if x]
+        try:
+            if a["type"] == "network_segment":
+                a["ip_address"] = ", ".join(str(ipaddress.ip_network(x, strict=False)) for x in parts)
+            else:
+                for x in parts:
+                    ipaddress.ip_interface(x)
+                a["ip_address"] = ", ".join(parts)
+        except ValueError:
+            raise ValueError("IP address must be addresses or address/prefix values (for segments, subnets), separated by commas") from None
+        if len(parts) > MAX_IPS:
+            raise ValueError("Record at most " + str(MAX_IPS) + " IP addresses per asset")
+    vlan = re.sub(r"(?i)^vlan[\s_-]*", "", a["vlan"])
+    if vlan and not (vlan.isdigit() and 1 <= int(vlan) <= 4094):
+        raise ValueError("VLAN ID must be 1–4094")
+    a["vlan"] = str(int(vlan)) if vlan else ""
+    return a
+
 def assets_csv(text):
     rows, errors = parse_csv(text, ["asset_id", "type", "hostname", "zone", "criticality"])
     seen, assets = set(), []
     for i, row in rows:
         try:
-            if not valid_id(row["asset_id"]) or row["asset_id"] in seen:
-                raise ValueError("Invalid or duplicate asset_id")
-            if row["type"].lower() not in TYPES or not row["hostname"] or not row["zone"]:
-                raise ValueError("Invalid type, hostname or zone")
-            c = int(row["criticality"])
-            if not 1 <= c <= 5:
-                raise ValueError("Criticality must be 1–5")
-            seen.add(row["asset_id"])
-            asset = {k: row.get(k, "") for k in ("asset_id","type","hostname","zone","os","os_version","vendor","model","firmware_version")}
-            asset.update(type=row["type"].lower(), criticality=c)
+            if row["asset_id"] in seen:
+                raise ValueError("Duplicate asset_id")
+            asset = validate_asset(row)
+            seen.add(asset["asset_id"])
             assets.append(asset)
         except ValueError as e:
             errors.append({"row": i, "error": str(e)})
     return assets, errors
 
-RELATIONS = {"depends_on", "connects_to", "hosts"}
+RELATIONS = {"depends_on", "runs_on", "attached_to", "connects_to", "hosts"}
+# Relations whose prerequisite's failure takes the dependent down. connects_to and hosts are context only.
+PROPAGATING = {"depends_on", "runs_on", "attached_to"}
 
 def relation(source, target, kind, group=""):
     """Canonical relationship record. The group key is present only for redundant prerequisites."""
@@ -64,26 +121,90 @@ def relation(source, target, kind, group=""):
 
 def group_errors(relations):
     """Cross-row checks for redundancy groups; returns {(source, group): message}."""
-    members = {}
+    members, kinds = {}, {}
     for r in relations:
         if r.get("group"):
             members.setdefault((r["source_id"], r["group"]), set()).add(r["target_id"])
-    return {k: "Redundancy group needs at least two prerequisites" for k, v in members.items() if len(v) < 2}
+            kinds.setdefault((r["source_id"], r["group"]), set()).add(r["relation_type"])
+    out = {k: "Redundancy group needs at least two prerequisites" for k, v in members.items() if len(v) < 2}
+    out.update({k: "A redundancy group must use one relation type" for k, v in kinds.items() if len(v) > 1})
+    return out
+
+def placement_errors(relations, assets):
+    """Type-aware rules; returns [(index, message)] for relations in list order."""
+    types = {i: a.get("type", "") for i, a in assets.items()}
+    out, hosts = [], {}
+    for n, r in enumerate(relations):
+        kind, target = r["relation_type"], r["target_id"]
+        if kind == "runs_on":
+            if types.get(target) not in HOSTS:
+                out.append((n, "Only servers, hypervisors, virtual machines, Kubernetes clusters or nodes, and assets of type other can host workloads"))
+            hosts.setdefault(r["source_id"], []).append((n, r.get("group", "")))
+        elif kind == "attached_to" and types.get(target) != "network_segment":
+            out.append((n, "Network attachments must point to a network segment"))
+    for source, items in hosts.items():
+        if len(items) > 1 and (not items[0][1] or len({g for _, g in items}) > 1):
+            out.extend((n, "An asset runs on one host at a time; put several hosts in one redundancy group (replicas or failover)") for n, _ in items)
+    cyclic = placement_cycle_edges(relations)
+    out.extend((n, "Placement loop: an asset cannot run on itself through other assets") for n, r in enumerate(relations)
+               if r["relation_type"] == "runs_on" and (r["source_id"], r["target_id"]) in cyclic)
+    return out
+
+def placement_cycle_edges(relations):
+    """runs_on edges that lie on a cycle (iterative Tarjan SCC, safe for very deep chains)."""
+    graph = {}
+    for r in relations:
+        if r["relation_type"] == "runs_on":
+            graph.setdefault(r["source_id"], []).append(r["target_id"])
+    index, low, on_stack, stack, comp, counter = {}, {}, set(), [], {}, [0]
+    for root in sorted(graph):
+        if root in index:
+            continue
+        work = [(root, iter(graph.get(root, ())))]
+        index[root] = low[root] = counter[0]; counter[0] += 1; stack.append(root); on_stack.add(root)
+        while work:
+            node, it = work[-1]
+            for nxt in it:
+                if nxt not in index:
+                    index[nxt] = low[nxt] = counter[0]; counter[0] += 1; stack.append(nxt); on_stack.add(nxt)
+                    work.append((nxt, iter(graph.get(nxt, ()))))
+                    break
+                if nxt in on_stack:
+                    low[node] = min(low[node], index[nxt])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[node])
+                if low[node] == index[node]:
+                    while True:
+                        member = stack.pop(); on_stack.discard(member); comp[member] = node
+                        if member == node:
+                            break
+    return {(s, t) for s, targets in graph.items() for t in targets if comp.get(s) is not None and comp.get(s) == comp.get(t) and (s != t)}
 
 def normalize_relations(relations, ids):
-    """Validate a complete relationship list (design saves, IaC merges) and return canonical records."""
+    """Validate a complete relationship list (design saves, IaC merges) and return canonical records.
+
+    ids may be a set of asset IDs or a mapping of asset ID to asset; a mapping also enables the
+    type-aware placement and network rules."""
     out, seen = [], set()
     for r in relations:
         group = (r.get("group") or "").strip()
         key = (r["source_id"], r["target_id"], r["relation_type"])
         if key[0] not in ids or key[1] not in ids or key[0] == key[1] or key[2] not in RELATIONS or key in seen:
             raise ValueError("Invalid or duplicate relationship")
-        if group and (key[2] != "depends_on" or not valid_id(group)):
-            raise ValueError("Redundancy groups apply only to depends_on links and need a valid group name")
+        if group and (key[2] not in PROPAGATING or not valid_id(group)):
+            raise ValueError("Redundancy groups apply only to depends_on, runs_on and attached_to links and need a valid group name")
         seen.add(key)
         out.append(relation(*key, group))
-    if group_errors(out):
-        raise ValueError("Each redundancy group needs at least two prerequisites for the same dependent")
+    bad = group_errors(out)
+    if bad:
+        raise ValueError(next(iter(bad.values())) + " (" + "/".join(next(iter(bad))) + ")")
+    if isinstance(ids, dict):
+        problems = placement_errors(out, ids)
+        if problems:
+            n, message = problems[0]
+            raise ValueError(message + " (" + out[n]["source_id"] + " → " + out[n]["target_id"] + ")")
     return out
 
 def relations_csv(text, assets):
@@ -96,8 +217,8 @@ def relations_csv(text, assets):
         if key[0] not in ids or key[1] not in ids or key[0] == key[1] or key[2] not in RELATIONS or key in seen:
             errors.append({"row": i, "error": "Unknown endpoint, duplicate, self-edge or invalid relation"})
             continue
-        if group and key[2] != "depends_on":
-            errors.append({"row": i, "error": "Redundancy groups apply only to depends_on links"})
+        if group and key[2] not in PROPAGATING:
+            errors.append({"row": i, "error": "Redundancy groups apply only to depends_on, runs_on and attached_to links"})
             continue
         if group and not valid_id(group):
             errors.append({"row": i, "error": "Invalid redundancy group name"})
@@ -108,15 +229,19 @@ def relations_csv(text, assets):
     bad = group_errors(result)
     for r in result:
         if (r["source_id"], r.get("group")) in bad:
-            errors.append({"row": line[id(r)], "error": "Redundancy group '" + r["group"] + "' for " + r["source_id"] + " needs at least two prerequisites"})
+            message = bad[(r["source_id"], r["group"])]
+            errors.append({"row": line[id(r)], "error": "Redundancy group '" + r["group"] + "' for " + r["source_id"] + ": " + message[0].lower() + message[1:]})
+    for n, message in placement_errors(result, {a["asset_id"]: a for a in assets}):
+        errors.append({"row": line[id(result[n])], "error": message})
     errors.sort(key=lambda e: e["row"])
     return result, errors
 
 def dependency_model(relations, ids=None):
-    """Split depends_on links into mandatory prerequisites and any-of redundancy groups per dependent."""
+    """Split failure-carrying links (depends_on, runs_on, attached_to) into mandatory prerequisites
+    and any-of redundancy groups per dependent."""
     mandatory, groups = {}, {}
     for r in relations:
-        if r["relation_type"] != "depends_on":
+        if r["relation_type"] not in PROPAGATING:
             continue
         s, t = r["source_id"], r["target_id"]
         if ids is not None and (s not in ids or t not in ids):
@@ -168,8 +293,8 @@ def propagate(mandatory, groups, failed, dependents=None):
             reduced.append({"asset_id": s, "group": g, "unavailable": down, "available": sorted(t for t in targets if t not in paths)})
     return paths, via, reduced
 
-ASSUMPTIONS = ["depends_on links without a redundancy group are mandatory; a redundancy group fails only when all of its members fail.",
-               "Connectivity/hosts edges do not propagate failure.",
+ASSUMPTIONS = ["Assets fail with what they depend on, the host they run on and the network they attach to; links without a redundancy group are mandatory, and a redundancy group fails only when all of its members fail.",
+               "connects_to and hosts links are context and do not propagate failure.",
                "Redundancy assumes members have enough capacity and fail over instantly.",
                "Logical estimate, not a production availability test."]
 
@@ -188,8 +313,10 @@ def findings(assets, advisories):
     out = []
     for a in assets:
         for v in advisories:
-            product = a["os"] if v["component"] == "os" else a["model"]
-            version = a["os_version"] if v["component"] == "os" else a["firmware_version"]
+            field = {"os": ("os", "os_version"), "firmware": ("model", "firmware_version"), "software": ("software", "software_version")}[v["component"]]
+            product, version = a.get(field[0], ""), a.get(field[1], "")
+            if not product:
+                continue
             if product.casefold() != v["product"].casefold():
                 continue
             if version and version != v["affected_version"]:
