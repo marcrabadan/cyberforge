@@ -258,6 +258,7 @@ class DesignRelation(BaseModel):
     source_id: str = Field(max_length=64)
     target_id: str = Field(max_length=64)
     relation_type: Literal["depends_on","connects_to","hosts"]
+    group: str = Field(default="",max_length=64)
 
 class Position(BaseModel):
     x: int = Field(ge=0,le=10000)
@@ -446,7 +447,7 @@ def analyze(pid:str,body:Evidence):
 @api.get("/projects/{pid}/report")
 def report(pid:str):
     p=get(pid)
-    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":correlation.findings(p),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"intelligence":p.get("intelligence",{}),"components":p.get("components",[]),"package_evidence":p.get("package_evidence",{}),"missions":p.get("missions",[]),"recovery":p.get("recovery",[]),"limitations":"Development alpha; findings and simulations are estimates, not production verification."}
+    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":correlation.findings(p),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"intelligence":p.get("intelligence",{}),"components":p.get("components",[]),"package_evidence":p.get("package_evidence",{}),"missions":p.get("missions",[]),"recovery":p.get("recovery",[]),"limitations":"Release candidate; findings and simulations are estimates, not production verification."}
 
 @api.post("/projects/{pid}/intelligence/cve")
 def cve_lookup(pid:str,body:CVELookup):

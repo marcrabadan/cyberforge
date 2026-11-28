@@ -1,0 +1,48 @@
+{
+ "name": "Fictional order platform",
+ "description": "Fifteen fictional assets behind an online order service, with a redundant web pool and a DNS pair that shares one core switch. Advisories are fictional training data, not real CVEs.",
+ "assets_csv": "asset_id,type,hostname,zone,criticality,os,os_version,vendor,model,firmware_version\nedge-fw,firewall,edge-fw-01,Perimeter,5,,,ExampleNet,EdgeGuard 3000,7.2.1\nweb-lb,service,web-lb-01,DMZ,4,ExampleOS,5.4,,,\nweb-01,server,web-01,DMZ,4,ExampleOS,5.4,,,\nweb-02,server,web-02,DMZ,4,ExampleOS,5.4,,,\norders-api,application,orders-api,Application,5,ExampleOS,6.1,,,\npayments-api,application,payments-api,Application,5,ExampleOS,6.1,,,\nmq-01,service,orders-queue-01,Application,4,ExampleOS,6.1,,,\nsso,service,sso-idp-01,Identity,5,ExampleOS,6.1,,,\ndns-01,service,dns-01,Core,4,ExampleOS,5.4,,,\ndns-02,service,dns-02,Core,4,ExampleOS,5.4,,,\ncore-sw,switch,core-sw-01,Core,5,,,ExampleNet,CoreSwitch 48,3.0.2\norders-db,server,orders-db-01,Data,5,ExampleOS,6.1,,,\nbackup-01,server,backup-01,Data,4,ExampleOS,5.4,,,\nsiem,application,siem-01,Security,3,ExampleOS,6.1,,,\nops-laptop,pc,ops-laptop-07,Office,2,ExampleOS,5.4,,,\n",
+ "relationships_csv": "source_id,target_id,relation_type,group\nedge-fw,core-sw,depends_on,\nweb-lb,edge-fw,depends_on,\nweb-lb,web-01,depends_on,web-pool\nweb-lb,web-02,depends_on,web-pool\nweb-01,orders-api,depends_on,\nweb-02,orders-api,depends_on,\norders-api,mq-01,depends_on,\norders-api,orders-db,depends_on,\norders-api,payments-api,depends_on,\norders-api,sso,depends_on,\nmq-01,core-sw,depends_on,\npayments-api,sso,depends_on,\npayments-api,dns-01,depends_on,dns\npayments-api,dns-02,depends_on,dns\nsso,dns-01,depends_on,dns\nsso,dns-02,depends_on,dns\ndns-01,core-sw,depends_on,\ndns-02,core-sw,depends_on,\norders-db,core-sw,depends_on,\nbackup-01,orders-db,connects_to,\nsiem,edge-fw,connects_to,\nsiem,orders-api,connects_to,\nops-laptop,edge-fw,connects_to,\n",
+ "advisories": [
+  {
+   "id": "DEMO-2026-0101",
+   "component": "os",
+   "product": "ExampleOS",
+   "affected_version": "5.4",
+   "fixed_version": "5.4.9",
+   "severity": 9.1,
+   "known_exploited": true,
+   "source": "Fictional training advisory; not a real CVE"
+  },
+  {
+   "id": "DEMO-2026-0102",
+   "component": "firmware",
+   "product": "EdgeGuard 3000",
+   "affected_version": "7.2.1",
+   "fixed_version": "7.2.4",
+   "severity": 8.6,
+   "known_exploited": false,
+   "source": "Fictional training advisory; not a real CVE"
+  },
+  {
+   "id": "DEMO-2026-0103",
+   "component": "os",
+   "product": "ExampleOS",
+   "affected_version": "6.1",
+   "fixed_version": "6.1.3",
+   "severity": 6.5,
+   "known_exploited": false,
+   "source": "Fictional training advisory; not a real CVE"
+  },
+  {
+   "id": "DEMO-2026-0104",
+   "component": "firmware",
+   "product": "CoreSwitch 48",
+   "affected_version": "3.0.2",
+   "fixed_version": "",
+   "severity": 7.4,
+   "known_exploited": false,
+   "source": "Fictional training advisory; not a real CVE"
+  }
+ ]
+}

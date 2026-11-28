@@ -1,8 +1,11 @@
 """Real Chromium browser against an isolated development API."""
 import os
 import json
+import sys
 from datetime import datetime,timezone
 from playwright.sync_api import sync_playwright,expect
+
+BASE=os.environ.get("CYBERFORGE_URL","http://127.0.0.1:8000")
 
 def main():
     with sync_playwright() as p:
@@ -10,42 +13,73 @@ def main():
         page=browser.new_page()
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
-        page.goto("http://127.0.0.1:8000")
+        page.goto(BASE)
         def click(id): page.locator("#"+id).click()
         def fill(id,value): page.locator("#"+id).fill(value)
         def done(): expect(page.locator("#status")).to_have_text("Done",timeout=15000)
-        fill("token",os.environ["CYBERFORGE_TOKEN"]);click("connect");done()
+        def tab(name): page.locator(f'[data-tab="{name}"]').click()
+        def open_tool(id):
+            if page.locator("#"+id).get_attribute("open") is None: page.locator(f"#{id} > summary").click()
+
+        # Signed-out view, then workspace.
+        expect(page.locator("#app")).to_be_hidden()
+        fill("token",os.environ["CYBERFORGE_TOKEN"]);page.locator("#token").press("Enter");done()
+        expect(page.locator("#app")).to_be_visible();expect(page.locator("#signin")).to_be_hidden()
         fill("projectName","Browser integration");click("create");done()
-        page.locator('[data-tab="intelligence"]').click()
+        expect(page.locator("#homeChecklist")).to_contain_text("Import your assets")
+        expect(page.locator("#sampleBox")).to_be_visible()
+
+        # Infrastructure model.
+        tab("inventory")
         page.locator("#assetsFile").set_input_files({"name":"assets.csv","mimeType":"text/csv","buffer":b"asset_id,type,hostname,zone,criticality\ndb,server,Database,Data,5\napp,service,App,DMZ,5\n"})
-        click("commitAssets");done()
-        click("controlLoad");done();page.locator("#controlKey").select_option("access");page.locator("#controlState").select_option("reviewed");fill("controlEvidence","Browser evidence reference");click("controlSave");done();expect(page.locator("#controlOutput")).to_contain_text("Browser evidence reference")
+        click("previewAssets");done();expect(page.locator("#assetsResult")).to_contain_text("Nothing has been imported yet")
+        click("commitAssets");done();expect(page.locator("#assetsResult")).to_contain_text("Imported 2 assets")
         expect(page.locator("#assetsTable")).to_contain_text("Database")
-        page.locator('[data-tab="twin"]').click()
+        page.locator("#relationsFile").set_input_files({"name":"relationships.csv","mimeType":"text/csv","buffer":b"source_id,target_id,relation_type\napp,db,depends_on\nghost,db,depends_on\n"})
+        click("commitRelations");done();expect(page.locator("#relationsResult")).to_contain_text("Nothing was imported")
         page.locator("#relationsFile").set_input_files({"name":"relationships.csv","mimeType":"text/csv","buffer":b"source_id,target_id,relation_type\napp,db,depends_on\n"})
         click("commitRelations");done()
-        click("designLoad");done();expect(page.locator("#designCanvas svg")).to_be_visible()
+        open_tool("designerTool");click("designLoad");done();expect(page.locator("#designCanvas svg")).to_be_visible()
+        open_tool("iacTool")
+        page.locator("#iacFormat").select_option("compose");page.locator("#iacFile").set_input_files({"name":"compose.yaml","mimeType":"text/yaml","buffer":b"services:\n  sample:\n    image: example\n"});click("iacPreview");done();expect(page.locator("#iacOutput")).to_contain_text("sample");click("iacCommit");done()
+
+        # Governance control evidence.
+        tab("governance")
+        click("controlLoad");done();page.locator("#controlKey").select_option("access");page.locator("#controlState").select_option("reviewed");fill("controlEvidence","Browser evidence reference");click("controlSave");done();expect(page.locator("#controlOutput")).to_contain_text("Browser evidence reference")
+
+        # Impact.
+        tab("impact")
         click("snapshot");done()
+        page.locator("#failedAsset").select_option("db");click("simulate");done()
+        expect(page.locator("#impactResult")).to_contain_text("1 dependent asset")
+        expect(page.locator("#graph .node.failed")).to_have_count(1)
         sid=page.locator("#resilienceSnapshot").input_value()
         click("resilienceRun");done();expect(page.locator("#resilienceOutput")).to_contain_text("Resilience score")
+        open_tool("regressionTool")
         fill("regFailures","db");click("regCreate");done();expect(page.locator("#regOutput")).to_contain_text('"passed": true')
-        page.locator("#iacFormat").select_option("compose");page.locator("#iacFile").set_input_files({"name":"compose.yaml","mimeType":"text/yaml","buffer":b"services:\n  sample:\n    image: example\n"});click("iacPreview");done();expect(page.locator("#iacOutput")).to_contain_text("sample");click("iacCommit");done()
-        page.locator('[data-tab="labs"]').click()
+
+        # Exercises.
+        tab("exercises")
+        expect(page.locator("#libraryList")).to_contain_text("Black Horizon")
+        open_tool("sdkTool")
         spec={"apiVersion":"cyberforge/v1","kind":"IncidentLab","name":"browser-lab","version":"1.0.0","snapshot_id":sid,"target":"db","scenario":{"title":"Browser custom exercise","topic":"Defensive response","initial":"Synthetic alert requires review.","events":["The team receives an evidence update.","The service owner requests verification."],"goal":"Preserve evidence and recover safely.","protect":"Validate recovery prerequisites.","pressure":"Simulated exposure increases."}}
         page.locator("#sdkFile").set_input_files({"name":"lab.json","mimeType":"application/json","buffer":json.dumps(spec).encode()})
         click("sdkPreview");done();page.locator("#sdkReview").check();click("sdkPublish");done();expect(page.locator("#sdkOutput")).to_contain_text('"published": true')
+        page.locator("#libraryOwn").check();expect(page.locator("#libraryList")).to_contain_text("Browser custom exercise");page.locator("#libraryOwn").uncheck()
         page.locator("#recoveryTemplates").select_option("connected-range");click("recoveryStart");done()
         page.locator("#recoveryStage input[placeholder='Checkpoint label']").fill("Baseline")
         page.locator("#recoveryStage").get_by_role("button",name="Save checkpoint").click()
         expect(page.locator("#recoveryStage select")).to_contain_text("Baseline")
         page.locator("#recoveryStage").get_by_role("button",name="Stop lab").click()
         expect(page.locator("#recoveryStage")).to_contain_text("stopped")
-        page.locator("#incidentTemplate").select_option("black-horizon")
-        click("incidentStart");done();expect(page.locator("#incidentView")).to_contain_text("Black Horizon")
+        fill("librarySearch","Black Horizon")
+        page.locator("#libraryList li",has_text="Black Horizon").get_by_role("button",name="Start").click();done()
+        expect(page.locator("#incidentView")).to_contain_text("Black Horizon")
         page.locator("#incidentView").get_by_role("button",name="Contain affected asset").click()
         expect(page.locator("#incidentView")).to_contain_text("Containment reduces simulated exposure")
         click("socSearch");done();expect(page.locator("#socEvents")).to_contain_text("simulation")
         record={"timestamp":datetime.now(timezone.utc).isoformat(),"asset":"database","category":"context","message":"Browser imported authorized test event","outcome":"success"}
+        page.locator("#socRunner details > summary").click()
         page.locator("#socFile").set_input_files({"name":"evidence.jsonl","mimeType":"application/x-ndjson","buffer":json.dumps(record).encode()})
         page.locator("#socConsent").check();click("socImport");done();expect(page.locator("#socEvents")).to_contain_text("imported-unverified")
         page.locator("#socSource").select_option("imported-unverified");click("socSearch");done()
@@ -53,8 +87,43 @@ def main():
         page.locator("#socEvents input").first.check()
         fill("socConclusion","Verified imported training observation");click("socNote");done()
         expect(page.locator("#socNotes")).to_contain_text("Verified imported training observation")
-        click("learningLoad");done();expect(page.locator("#learningOutput")).to_contain_text("Historical personal exercise results")
-        page.locator('[data-tab="overview"]').click();click("adminLoad");done();page.locator("#adminRestricted").check();page.locator("#adminConfirm").check();click("adminSave");done();expect(page.locator("#adminOutput")).to_contain_text('"restricted": true')
+
+        # Readiness and governance.
+        tab("team");click("learningLoad");done();expect(page.locator("#learningOutput")).to_contain_text("Historical personal exercise results")
+        tab("governance");click("adminLoad");done();page.locator("#adminRestricted").check();page.locator("#adminConfirm").check();click("adminSave");done();expect(page.locator("#adminOutput")).to_contain_text('"restricted": true')
+
+        # Sample environment: exposure ranked by impact, blast radius, rehearsal and report.
+        fill("projectName","Sample environment");click("create");done()
+        expect(page.locator("#impactResult")).to_be_empty();expect(page.locator("#graph .node.dim")).to_have_count(0)
+        click("sampleLoad");done()
+        expect(page.locator("#metrics")).to_contain_text("15")
+        expect(page.locator("#homeExposure")).to_contain_text("DEMO-2026-0101")
+        tab("exposure")
+        expect(page.locator("#exposureSummary")).to_contain_text("15 candidates")
+        expect(page.locator("#patchTable")).to_contain_text("Known exploited")
+        page.locator("#patchTable .queue > li",has_text="core-sw-01 (core-sw)").get_by_role("button",name="Show blast radius").click();done()
+        expect(page.locator("#impactResult")).to_contain_text("dependent asset")
+        expect(page.locator("#graph .node.failed")).to_have_count(1)
+        # Redundancy: one web node down is absorbed; both down takes the load balancer with them.
+        page.locator("#failedAsset").select_option("web-01");page.locator("#failedAsset2").select_option("");click("simulate");done()
+        expect(page.locator("#impactResult")).to_contain_text("no other modeled asset goes down")
+        expect(page.locator("#impactResult")).to_contain_text("Running on reduced redundancy")
+        expect(page.locator("#graph .node.reduced")).to_have_count(1)
+        page.locator("#failedAsset2").select_option("web-02");click("simulate");done()
+        expect(page.locator("#impactResult")).to_contain_text("every member of group web-pool is down")
+        click("architectureReview");done();expect(page.locator("#architectureResults")).to_contain_text("redundancy group dns")
+        tab("inventory");expect(page.locator("#relationsTable")).to_contain_text("web-pool")
+        tab("exposure")
+        page.locator("#patchTable .queue > li").first.get_by_role("button",name="Rehearse incident").click();done()
+        expect(page.locator("#incidentView")).to_contain_text("Enterprise incident")
+        tab("exposure");page.locator(".skip").focus();page.keyboard.press("Enter");expect(page.locator("#exposure")).to_be_visible();expect(page.locator("#main")).to_be_focused()
+        tab("governance");click("reportBuild");done()
+        expect(page.locator("#reportView")).to_contain_text("Readiness report: Sample environment")
+        expect(page.locator("#reportView")).to_contain_text("Single points of failure")
+        expect(page.locator("#reportView")).to_contain_text("Redundancy declared for 3 dependents (groups: dns, web-pool)")
+        tab("home");expect(page.locator("#homeActivity")).to_contain_text("Enterprise incident")
+        page.go_back();expect(page.locator("#governance")).to_be_visible()
+
         if errors: raise AssertionError(errors)
         browser.close()
 

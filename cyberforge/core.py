@@ -53,39 +53,136 @@ def assets_csv(text):
             errors.append({"row": i, "error": str(e)})
     return assets, errors
 
+RELATIONS = {"depends_on", "connects_to", "hosts"}
+
+def relation(source, target, kind, group=""):
+    """Canonical relationship record. The group key is present only for redundant prerequisites."""
+    r = {"source_id": source, "target_id": target, "relation_type": kind}
+    if group:
+        r["group"] = group
+    return r
+
+def group_errors(relations):
+    """Cross-row checks for redundancy groups; returns {(source, group): message}."""
+    members = {}
+    for r in relations:
+        if r.get("group"):
+            members.setdefault((r["source_id"], r["group"]), set()).add(r["target_id"])
+    return {k: "Redundancy group needs at least two prerequisites" for k, v in members.items() if len(v) < 2}
+
+def normalize_relations(relations, ids):
+    """Validate a complete relationship list (design saves, IaC merges) and return canonical records."""
+    out, seen = [], set()
+    for r in relations:
+        group = (r.get("group") or "").strip()
+        key = (r["source_id"], r["target_id"], r["relation_type"])
+        if key[0] not in ids or key[1] not in ids or key[0] == key[1] or key[2] not in RELATIONS or key in seen:
+            raise ValueError("Invalid or duplicate relationship")
+        if group and (key[2] != "depends_on" or not valid_id(group)):
+            raise ValueError("Redundancy groups apply only to depends_on links and need a valid group name")
+        seen.add(key)
+        out.append(relation(*key, group))
+    if group_errors(out):
+        raise ValueError("Each redundancy group needs at least two prerequisites for the same dependent")
+    return out
+
 def relations_csv(text, assets):
     rows, errors = parse_csv(text, ["source_id","target_id","relation_type"])
     ids = {a["asset_id"] for a in assets}
-    seen, result = set(), []
+    seen, result, line = set(), [], {}
     for i, row in rows:
         key = tuple(row[k] for k in ("source_id","target_id","relation_type"))
-        if key[0] not in ids or key[1] not in ids or key[0] == key[1] or key[2] not in {"depends_on","connects_to","hosts"} or key in seen:
+        group = row.get("group", "") or ""
+        if key[0] not in ids or key[1] not in ids or key[0] == key[1] or key[2] not in RELATIONS or key in seen:
             errors.append({"row": i, "error": "Unknown endpoint, duplicate, self-edge or invalid relation"})
             continue
+        if group and key[2] != "depends_on":
+            errors.append({"row": i, "error": "Redundancy groups apply only to depends_on links"})
+            continue
+        if group and not valid_id(group):
+            errors.append({"row": i, "error": "Invalid redundancy group name"})
+            continue
         seen.add(key)
-        result.append(dict(zip(("source_id","target_id","relation_type"), key)))
+        result.append(relation(*key, group))
+        line[id(result[-1])] = i
+    bad = group_errors(result)
+    for r in result:
+        if (r["source_id"], r.get("group")) in bad:
+            errors.append({"row": line[id(r)], "error": "Redundancy group '" + r["group"] + "' for " + r["source_id"] + " needs at least two prerequisites"})
+    errors.sort(key=lambda e: e["row"])
     return result, errors
+
+def dependency_model(relations, ids=None):
+    """Split depends_on links into mandatory prerequisites and any-of redundancy groups per dependent."""
+    mandatory, groups = {}, {}
+    for r in relations:
+        if r["relation_type"] != "depends_on":
+            continue
+        s, t = r["source_id"], r["target_id"]
+        if ids is not None and (s not in ids or t not in ids):
+            continue
+        if r.get("group"):
+            groups.setdefault((s, r["group"]), set()).add(t)
+        else:
+            mandatory.setdefault(s, set()).add(t)
+    return mandatory, groups
+
+def dependents_index(mandatory, groups):
+    """Reverse index: prerequisite -> sorted (dependent, group) pairs; group is "" for mandatory links."""
+    dependents = {}
+    for s, targets in mandatory.items():
+        for t in targets:
+            dependents.setdefault(t, set()).add((s, ""))
+    for (s, g), targets in groups.items():
+        for t in targets:
+            dependents.setdefault(t, set()).add((s, g))
+    return {t: sorted(v) for t, v in dependents.items()}
+
+def propagate(mandatory, groups, failed, dependents=None):
+    """Deterministic outage propagation.
+
+    A dependent fails when any mandatory prerequisite fails, or when every member of one of its
+    redundancy groups fails. Returns failure paths, the group that caused each group-triggered
+    failure, and dependents that lost part of a group but keep running (reduced redundancy).
+    This is a least fixpoint: members of a dependency cycle that are each other's only remaining
+    redundancy stay up, because nothing outside the cycle forces them down."""
+    if dependents is None:
+        dependents = dependents_index(mandatory, groups)
+    paths = {a: [a] for a in sorted(set(failed))}
+    via = {}
+    queue = list(paths)
+    for node in queue:
+        for child, g in dependents.get(node, ()):
+            if child in paths:
+                continue
+            if g and not all(m in paths for m in groups[(child, g)]):
+                continue
+            paths[child] = paths[node] + [child]
+            if g:
+                via[child] = {"group": g, "members": sorted(groups[(child, g)])}
+            queue.append(child)
+    reduced = []
+    for (s, g), targets in sorted(groups.items()):
+        down = sorted(t for t in targets if t in paths)
+        if down and s not in paths:
+            reduced.append({"asset_id": s, "group": g, "unavailable": down, "available": sorted(t for t in targets if t not in paths)})
+    return paths, via, reduced
+
+ASSUMPTIONS = ["depends_on links without a redundancy group are mandatory; a redundancy group fails only when all of its members fail.",
+               "Connectivity/hosts edges do not propagate failure.",
+               "Redundancy assumes members have enough capacity and fail over instantly.",
+               "Logical estimate, not a production availability test."]
 
 def impact(assets, relations, failed):
     ids = {a["asset_id"] for a in assets}
     if not failed or not set(failed) <= ids:
         raise ValueError("Select known failed assets")
     # Reverse dependency direction; connectivity is not availability dependency.
-    dependents = {}
-    for r in relations:
-        if r["relation_type"] == "depends_on":
-            dependents.setdefault(r["target_id"], set()).add(r["source_id"])
-    paths = {a: [a] for a in sorted(set(failed))}
-    queue = list(paths)
-    for node in queue:
-        for child in sorted(dependents.get(node, ())):
-            if child not in paths:
-                paths[child] = paths[node] + [child]
-                queue.append(child)
+    paths, via, reduced = propagate(*dependency_model(relations), failed)
     return {"failed": sorted(set(failed)), "affected": sorted(paths), "paths": paths,
             "critical_affected": sorted(a["asset_id"] for a in assets if a["asset_id"] in paths and a["criticality"] >= 4),
-            "assumptions": ["All depends_on edges are mandatory; redundancy not modeled.",
-                            "Connectivity/hosts edges do not propagate failure.", "Logical estimate, not a production availability test."]}
+            "redundancy": {"exhausted": via, "reduced": reduced},
+            "assumptions": ASSUMPTIONS}
 
 def findings(assets, advisories):
     out = []

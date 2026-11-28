@@ -17,9 +17,7 @@ def save(project,body):
     ids={a["asset_id"] for a in assets}
     if len(ids)!=len(assets) or any(not core.valid_id(a["asset_id"]) or a["type"] not in core.TYPES or not a["hostname"].strip() or not a["zone"].strip() for a in assets):
         raise ValueError("Invalid or duplicate assets")
-    keys=[(r["source_id"],r["target_id"],r["relation_type"]) for r in relations]
-    if len(set(keys))!=len(keys) or any(a not in ids or b not in ids or a==b for a,b,_ in keys):
-        raise ValueError("Invalid or duplicate relationship")
+    relations=core.normalize_relations(relations,ids)
     if any(c["asset_id"] not in ids for c in project.get("components",[])): raise ValueError("Remove asset components before deleting their asset")
     if not set(body["layout"])<=ids or not set(body["controls"])<=ids: raise ValueError("Unknown layout or control asset")
     project.update(assets=assets,relationships=relations,layout=body["layout"],controls=body["controls"])
@@ -46,5 +44,41 @@ def validate(project):
     for i in prerequisites[:150]:
         impact=core.impact(list(assets.values()),rels,[i])
         others=[a for a in impact["critical_affected"] if a!=i]
-        if others: add("mandatory-dependency",i,"review","Critical dependent assets: "+", ".join(others[:10]),"Review redundancy and recovery options; mandatory edges are a model assumption.")
-    return {"findings":out[:1000],"truncated":len(out)>1000 or len(prerequisites)>150,"limitations":"Heuristics based on declared inventory and controls; no live checks or compliance certification."}
+        if others: add("mandatory-dependency",i,"review","Critical dependent assets: "+", ".join(others[:10]),"Review redundancy and recovery options. Links without a redundancy group are treated as mandatory.")
+    shared,more=common_mode(assets,rels)
+    for source,group,members,causes in shared:
+        add("shared-prerequisite",source,"high" if assets[source]["criticality"]>=4 else "review","Every member of redundancy group "+group+" ("+", ".join(members)+") fails if "+("any of " if len(causes)>1 else "")+", ".join(causes[:10])+" fails","Redundancy does not cover these failures. Separate the members' prerequisites or accept the shared risk explicitly.")
+    return {"findings":out[:1000],"truncated":len(out)>1000 or len(prerequisites)>150 or more,"limitations":"Heuristics based on declared inventory and controls; no live checks or compliance certification."}
+
+def common_mode(assets,rels,limit=150,budget=500):
+    """Redundancy groups whose members all fail when one other asset fails (common-mode failure).
+
+    Each candidate's failure set is computed once and reused across groups; at most `budget`
+    propagations run, and the result reports truncation if the limit or budget is reached."""
+    ids=set(assets);mandatory,groups=core.dependency_model(rels,ids)
+    index=core.dependents_index(mandatory,groups)
+    prereq={}
+    for r in rels:
+        if r["relation_type"]=="depends_on" and r["source_id"] in ids and r["target_id"] in ids: prereq.setdefault(r["source_id"],set()).add(r["target_id"])
+    upstream_cache,failure_cache={},{}
+    def upstream(a):
+        if a not in upstream_cache:
+            seen,stack=set(),[a]
+            while stack:
+                for t in prereq.get(stack.pop(),()):
+                    if t not in seen: seen.add(t);stack.append(t)
+            upstream_cache[a]=seen
+        return upstream_cache[a]
+    def down(x):
+        if x not in failure_cache: failure_cache[x]=set(core.propagate(mandatory,groups,[x],index)[0])
+        return failure_cache[x]
+    out=[];items=sorted(groups.items());truncated=len(items)>limit
+    for (source,group),members in items[:limit]:
+        candidates=sorted(set.intersection(*(upstream(m) for m in members))-members-{source})
+        causes=[]
+        for x in candidates:
+            if x not in failure_cache and len(failure_cache)>=budget: truncated=True;break
+            if members<=down(x): causes.append(x)
+            if len(causes)>=50: break
+        if causes: out.append((source,group,sorted(members),causes))
+    return out,truncated

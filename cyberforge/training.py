@@ -67,7 +67,7 @@ def patch_plan(project):
     rows=[]
     for item in correlation.findings(project)[:500]:
         affected=core.impact(project["assets"],project["relationships"],[item["asset_id"]])
-        rows.append({**item,"affected_if_offline":affected["affected"],"critical_affected":affected["critical_affected"],
+        rows.append({**item,"affected_if_offline":affected["affected"],"critical_affected":affected["critical_affected"],"reduced_redundancy":sorted({x["asset_id"] for x in affected["redundancy"]["reduced"]}),
                      "decision":"Verify vendor fix and rehearse maintenance" if item.get("fixed_version") else "Verify mitigation and vendor applicability; no confirmed fix",
                      "approval_required":True})
     return sorted(rows,key=lambda x:(-x["score"],-len(x["critical_affected"]),x["asset_id"]))

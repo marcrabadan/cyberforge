@@ -1,6 +1,5 @@
 """Bounded snapshot analysis and explicit alternate dependency models."""
 from . import core,designer
-from collections import defaultdict,deque
 
 def bounded(s):
     a,r=s["assets"],s["relationships"]
@@ -8,33 +7,18 @@ def bounded(s):
     return a,r
 
 def impact(s,failed,alternates=()):
+    """Outage impact honoring redundancy groups declared in the model, plus optional what-if
+    alternatives: extra any-of groups built from prerequisites that are mandatory in the model."""
     assets,rels=bounded(s);ids={a["asset_id"] for a in assets}
     if not failed or not set(failed)<=ids: raise ValueError("Choose known failure assets")
-    deps={i:set() for i in ids}
-    for r in rels:
-        if r["relation_type"]=="depends_on" and r["source_id"] in ids and r["target_id"] in ids: deps[r["source_id"]].add(r["target_id"])
-    grouped={}
-    for g in alternates:
+    mandatory,groups=core.dependency_model(rels,ids)
+    for n,g in enumerate(alternates):
         source=g["dependent"]; targets=set(g["alternatives"])
-        if source not in ids or len(targets)<2 or not targets<=deps[source] or grouped.get(source,set())&targets: raise ValueError("Invalid or overlapping alternate prerequisite group")
-        grouped.setdefault(source,set()).update(targets)
-    affected=set(failed)
-    if not alternates:
-        reverse=defaultdict(set)
-        for source,targets in deps.items():
-            for target in targets: reverse[target].add(source)
-        q=deque(affected)
-        while q:
-            for dependent in reverse[q.popleft()]:
-                if dependent not in affected:
-                    affected.add(dependent);q.append(dependent)
-    while alternates:
-        before=len(affected)
-        for source,d in deps.items():
-            if (d-grouped.get(source,set()))&affected: affected.add(source)
-        for g in alternates:
-            if set(g["alternatives"])<=affected: affected.add(g["dependent"])
-        if len(affected)==before: break
+        if source not in ids or len(targets)<2 or not targets<=mandatory.get(source,set()): raise ValueError("Invalid or overlapping alternate prerequisite group")
+        mandatory[source]-=targets
+        groups[(source,"what-if:"+str(n+1))]=targets
+    paths,_,_=core.propagate(mandatory,groups,failed)
+    affected=set(paths)
     total=sum(a["criticality"] for a in assets)
     lost=sum(a["criticality"] for a in assets if a["asset_id"] in affected)
     return {"affected":sorted(affected),"critical_affected":sorted(a["asset_id"] for a in assets if a["asset_id"] in affected and a["criticality"]>=4),"availability":round(100*(total-lost)/total),"lost_weight":lost}
@@ -64,4 +48,4 @@ def assess(s):
 def compare(baseline,candidate,failed,alternates):
     a=impact(baseline,failed);b=impact(candidate,failed,alternates)
     comparable={x["asset_id"]:x["criticality"] for x in baseline["assets"]}=={x["asset_id"]:x["criticality"] for x in candidate["assets"]}
-    return {"baseline":a,"candidate":b,"comparable":comparable,"availability_delta":b["availability"]-a["availability"] if comparable else None,"baseline_controls":{k:coverage(baseline["assets"],baseline.get("controls",{}),k) for k in designer.CONTROLS},"candidate_controls":{k:coverage(candidate["assets"],candidate.get("controls",{}),k) for k in designer.CONTROLS},"limitations":"What-if model: mandatory dependencies except explicit candidate alternative groups (any one available). No capacity, failover timing, live control enforcement or cost validation."}
+    return {"baseline":a,"candidate":b,"comparable":comparable,"availability_delta":b["availability"]-a["availability"] if comparable else None,"baseline_controls":{k:coverage(baseline["assets"],baseline.get("controls",{}),k) for k in designer.CONTROLS},"candidate_controls":{k:coverage(candidate["assets"],candidate.get("controls",{}),k) for k in designer.CONTROLS},"limitations":"What-if model: redundancy groups declared in each snapshot apply, and explicit alternative groups (any one available) apply to the candidate only. No capacity, failover timing, live control enforcement or cost validation."}

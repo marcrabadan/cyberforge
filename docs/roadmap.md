@@ -6,7 +6,7 @@ Source of planning: CyberForge space, roadmap v1.0. This repository starts from 
 | --- | --- | --- |
 | 0 | Existing repository baseline, data contracts, threat model | Baseline inspected; formal ADR/threat model pending |
 | 1 | CSV assets, components, projects, RBAC, audit | CSV assets and single-operator projects scaffolded; components, RBAC, audit pending |
-| 2 | Graph, immutable snapshots, blast radius | Basic directed dependencies implemented; interactive topology, redundancy pending |
+| 2 | Graph, immutable snapshots, blast radius | Directed dependencies, interactive topology and redundancy groups (any-of prerequisites) implemented; capacity and failover timing are not modeled |
 | 3 | CVE intelligence and prioritization | Imported exact-version advisory candidates; NVD/OSV/KEV/EPSS, vendor version matching pending |
 | 4 | Kubernetes labs, evidence and scoring | Two curated exercises and fixed Job orchestration scaffolded; isolated controller, real lab networking and reconciliation pending |
 | 5 | Reporting, acceptance, pilot | JSON report and unit tests; real end-to-end/benchmarks/pilots pending |
@@ -67,3 +67,6 @@ P16 includes related official article/category/control references for traceabili
 
 ## 1.0.0-rc.1 stabilization
 Versioned migrations, pooling, scheduler audit, regression identity, concurrent range tests, real browser SSO validation, observability and release engineering gates. Feature freeze; outstanding acceptance and remaining capability limitations are documented in docs/release-acceptance.md. Do not tag stable until verified.
+
+## Redundancy groups
+depends_on links can carry an optional redundancy group. Links from the same dependent with the same group are any-of: the dependent fails only when every member fails. One propagation engine serves simulation, patch planning, incidents, drills, single-failure assessment, design comparison and regression checks. Simulations report dependents running on reduced redundancy, and the architecture review flags groups whose members share a prerequisite (common-mode failure). Data without groups behaves as before. Capacity, partial degradation and failover timing remain unmodeled. See docs/product-strategy.md.

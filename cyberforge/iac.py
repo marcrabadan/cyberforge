@@ -108,8 +108,10 @@ def apply(p,preview,revision):
     assets={a["asset_id"]:a for a in p["assets"]}
     for a in preview["assets"]: assets.setdefault(a["asset_id"],a)
     rel=p["relationships"][:]
+    keys={(r["source_id"],r["target_id"],r["relation_type"]) for r in rel}
     for r in preview["relationships"]:
-        if r not in rel: rel.append(r)
+        key=(r["source_id"],r["target_id"],r["relation_type"])
+        if key not in keys: keys.add(key);rel.append(r)
     if len(assets)>1000 or len(rel)>5000: raise ValueError("Design limit")
-    p.update(assets=list(assets.values()),relationships=rel)
+    p.update(assets=list(assets.values()),relationships=core.normalize_relations(rel,set(assets)))
     return designer.revision(p)

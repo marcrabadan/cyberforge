@@ -111,7 +111,10 @@ def decide(run,revision,action):
         run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["pressure"],"category":"alert","asset":target})
         if run["revision"] in (2,4):
             model=run["model"]; controls=model.get("controls",{})
-            candidates=sorted({r["source_id"] for r in model["relationships"] if r["relation_type"]=="depends_on" and r["target_id"] in run["compromised"] and r["source_id"] not in run["compromised"]})
+            # Spread only to dependents actually disrupted: a mandatory link, or a redundancy group with every member compromised.
+            mandatory,groups=core.dependency_model(model["relationships"])
+            down=set(run["compromised"])
+            candidates=sorted(({s for s,targets in mandatory.items() if targets&down}|{s for (s,_),targets in groups.items() if targets<=down})-down)
             for candidate in candidates:
                 if controls.get(candidate,{}).get("segmentation")=="yes":
                     run["timeline"].append({"minute":run["minutes"],"event":"Declared segmentation limits modeled secondary impact.","asset":candidate,"category":"control"});continue

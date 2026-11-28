@@ -18,10 +18,12 @@ CyberForge connects infrastructure intelligence with defensive training. Teams c
 
 | Area | Features |
 | --- | --- |
-| **Overview** | Operations dashboard, project selection and readiness indicators |
-| **Intelligence** | Asset and component inventory, CSV preview and validation, advisory correlation, NVD / CISA KEV / EPSS / OSV lookups, patch-impact planning, offline file and email evidence, behavioral triage |
-| **Infrastructure** | Interactive zone-based topology, dependency mapping, immutable snapshots, deterministic failure propagation and impact paths |
-| **Labs** | Progressive decision missions, recovery exercises, contextual quizzes, persisted decisions, scoring and reports |
+| **Home** | Project readiness checklist driven by real project state, summary metrics, top exposure, recent exercises, fictional sample environment |
+| **Infrastructure** | Asset, dependency and software-component import with row-level validation, offline IaC import, visual model editor |
+| **Exposure** | Remediation queue showing each candidate's blast radius, known-exploited flag and fix; advisory import; NVD / CISA KEV / EPSS / OSV lookups |
+| **Impact** | Outage simulation drawn on the dependency map with failure paths, redundancy groups and reduced-redundancy warnings, single-point-of-failure assessment, architecture review with common-mode checks, design comparison, regression checks |
+| **Exercises** | One library for incident command, recovery labs, decision missions and quick drills; exercises on your own model; evidence investigation; scenario authoring and SDK |
+| **Readiness and Governance** | Competency and learning paths, printable readiness report, control evidence, project access and retention, JSON exports |
 | **Local AI mentor** | Optional Ollama guidance in development host mode; no automatic project-data export or tool execution |
 | **Platform** | FastAPI, SQLite or PostgreSQL, tenant RBAC, audit records, Helm deployment and an independent Kubernetes lab controller |
 
@@ -65,13 +67,14 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000), paste the generated token i
 
 ### Try your first exercise
 
-1. Create a project in the Overview.
-2. In Intelligence, preview and commit [assets.csv](examples/assets.csv).
-3. In Infrastructure, import [relationships.csv](examples/relationships.csv).
-4. Optionally import [advisories.json](examples/advisories.json) (fictional training data) and review the patch impact plan.
-5. Create a snapshot and simulate a failure of the database asset.
-6. In Labs, launch a recovery exercise or progressive decision mission and review the score.
-7. Export the project report as JSON.
+1. Sign in and create a project. Home shows a five-step path and the next step to take.
+2. To explore first, select **Load sample environment** on Home. It loads a fictional 15-asset order platform, with a redundant web pool and a DNS pair, and fictional advisories (not real CVEs).
+3. Or, in **Infrastructure**, import [assets.csv](examples/assets.csv) and [relationships.csv](examples/relationships.csv), then add [advisories.json](examples/advisories.json) (fictional training data) in **Exposure**.
+4. In **Exposure**, review the remediation queue and select **Show blast radius** on a candidate to see what depends on that asset.
+5. Select **Rehearse incident** on the same candidate to run an incident on your own model, or choose any exercise in the **Exercises** library.
+6. In **Governance**, build the readiness report and print or save it as PDF. Download the project report as JSON for archiving.
+
+See [product strategy](docs/product-strategy.md) for the product assessment, positioning and roadmap behind this workflow.
 
 [components.csv](examples/components.csv) illustrates package inventory. External OSV correlation is opt-in and queries only explicitly public package coordinates. Never mark confidential package names as public.
 
@@ -178,14 +181,23 @@ asset_id,type,hostname,zone,criticality,os,os_version,vendor,model,firmware_vers
 ```
 
 ```csv
-source_id,target_id,relation_type
+source_id,target_id,relation_type,group
 ```
 
 ```csv
 asset_id,ecosystem,name,version,public
 ```
 
-Dependency direction is dependent → prerequisite. Relationship types: depends_on, connects_to, hosts. Only mandatory depends_on edges propagate a simulated outage. Re-importing assets updates matching IDs; relationship and component commits replace their respective lists. Criticality is 1–5.
+Dependency direction is dependent → prerequisite. Relationship types: depends_on, connects_to, hosts. Only depends_on edges propagate a simulated outage; connects_to and hosts are context. The group column is optional. depends_on edges from the same dependent that share a group name form a redundancy group: the dependent fails only when every member of the group fails. A group needs at least two members, and group names follow the asset ID format. depends_on edges without a group are mandatory, so files without a group column behave as before. For example, a load balancer with two web servers:
+
+```csv
+source_id,target_id,relation_type,group
+lb,web-01,depends_on,web-pool
+lb,web-02,depends_on,web-pool
+lb,firewall,depends_on,
+```
+
+Redundancy assumes that the remaining members have enough capacity and fail over instantly. The architecture review flags redundancy groups whose members share a prerequisite, such as two DNS servers on the same switch. Re-importing assets updates matching IDs; relationship and component commits replace their respective lists. Criticality is 1–5.
 
 ### SQLite to PostgreSQL migration
 
@@ -235,7 +247,7 @@ The smoke test creates a synthetic project and retains it for inspection. CI inc
 
 See [technical roadmap](docs/roadmap.md) and [production guide](docs/production.md).
 
-Before commercial production: validate real IdP integration and token renewal, browser end-to-end flows, staging load and backup/restore, container scanning and supply-chain provenance, cluster isolation (if enabled), monitoring, retention and independent security review. Vendor-specific firmware/OS applicability, redundancy modeling, full protocol emulation and versioned migrations remain future work.
+Before commercial production: validate real IdP integration and token renewal, browser end-to-end flows, staging load and backup/restore, container scanning and supply-chain provenance, cluster isolation (if enabled), monitoring, retention and independent security review. Vendor-specific firmware/OS applicability, capacity-aware redundancy and failover timing, and full protocol emulation remain future work.
 
 CyberForge is a defensive training and infrastructure analysis platform. It does not claim to be an antivirus, penetration-testing service or certified production security control.
 

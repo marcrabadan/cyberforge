@@ -1,7 +1,7 @@
 "use strict";
 let iacDraft=null,sdkDraft=null,policyOwner="";
 function governanceClear(){iacDraft=null;sdkDraft=null;policyOwner="";for(const id of ["iacOutput","regOutput","controlOutput","sdkOutput","adminOutput"])$(id).replaceChildren();for(const id of ["iacFile","sdkFile","controlEvidence","adminMembers"])$(id).value="";for(const id of ["sdkReview","adminConfirm","adminRestricted","adminWebhook"])$(id).checked=false;$("adminRetention").value="0"}
-function governanceRefresh(p){for(const id of ["regBase","regCandidate"])options(id,p.snapshots,r=>r.created+" · "+r.id.slice(0,8),r=>r.id)}
+function governanceRefresh(p){for(const id of ["regBase","regCandidate"])options(id,p.snapshots,r=>fmtTime(r.created)+" ("+r.id.slice(0,8)+")",r=>r.id)}
 async function boundedFile(id,limit){let f=$(id).files[0];if(!f||f.size>limit)throw Error("Choose a supported file within size limit");return f.text()}
 bind("iacPreview",async()=>{const owner=pid,format=$("iacFormat").value,text=await boundedFile("iacFile",1000000);if(pid!==owner)throw Error("Project changed");const r=await api(endpoint("/iac"),"POST",{format,text});if(pid!==owner)return;iacDraft={owner,format,text,revision:r.revision};show("iacOutput",r)});
 for(const id of ["iacFormat","iacFile"])$(id).addEventListener("change",()=>{iacDraft=null;$("iacOutput").textContent=""});
