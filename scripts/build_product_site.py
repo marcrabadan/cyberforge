@@ -1,0 +1,44 @@
+"""Build the static product site and generate illustrative assets from its demo."""
+from pathlib import Path
+import shutil
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "_site"
+
+def main():
+    shutil.copytree(ROOT / "website", OUT, dirs_exist_ok=True)
+    media = OUT / "media"
+    media.mkdir(exist_ok=True)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        for key, name in [("infra", "01-topology"), ("incident", "02-incident-command"), ("labs", "03-lab-catalog")]:
+            page = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto((OUT / "demo.html").as_uri() + "#" + key)
+            page.evaluate("document.fonts.ready")
+            assert page.locator("#" + key).is_visible(), key
+            if key == "incident":
+                page.evaluate("decide('evidence');decide('contain')")
+            assert not errors, errors
+            page.screenshot(path=str(media / (name + ".png")))
+            page.close()
+        page = browser.new_page(viewport={"width": 1200, "height": 630}, device_scale_factor=1)
+        page.goto((OUT / "social-card.html").as_uri())
+        page.evaluate("document.fonts.ready")
+        page.screenshot(path=str(media / "social-card.png"))
+        page.close()
+        for width in (1440, 390):
+            page = browser.new_page(viewport={"width": width, "height": 900})
+            page.goto((OUT / "index.html").as_uri())
+            assert "CyberForge" in page.title()
+            assert page.locator('a[href="demo.html"]').count() >= 1
+            page.evaluate("Promise.all(Array.from(document.images, i => {i.loading = 'eager'; return i.decode()}))")
+            assert page.evaluate("Array.from(document.images).every(i => i.complete && i.naturalWidth > 0)")
+            page.close()
+        browser.close()
+    print("Static site and illustrative assets built in", OUT)
+
+if __name__ == "__main__":
+    main()
