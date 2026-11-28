@@ -34,6 +34,7 @@ def main():
             page.goto((OUT / "index.html").as_uri())
             assert "CyberForge" in page.title()
             assert page.locator('a[href="demo.html"]').count() >= 1
+            page.evaluate("Promise.all(Array.from(document.images, i => {i.loading = 'eager'; return i.decode()}))")
             assert page.evaluate("Array.from(document.images).every(i => i.complete && i.naturalWidth > 0)")
             page.close()
         browser.close()
