@@ -1,0 +1,129 @@
+{
+ "name": "Example 10: multi-region SaaS",
+ "description": "A software-as-a-service platform on AWS in two regions. Six services run on Amazon EKS in both regions behind CloudFront; each region has ElastiCache and MSK, but the accounts database on RDS has one primary in eu-west-1 and a replica in eu-central-1. Route 53, CloudFront, Okta and Secrets Manager are shared by both regions. Products, versions and CVEs are real and were checked against NVD, CISA KEV and Microsoft on 2026-11-28; the company, hostnames and addresses are fictional.",
+ "assets_csv": "asset_id,type,hostname,zone,criticality,environment,site,owner,ip_address,vlan,os,os_version,vendor,model,firmware_version,software,software_version,attr.authentication,attr.auto_updates,attr.base_os,attr.config_backup,attr.container_image,attr.data_classification,attr.deployment,attr.endpoint_protection,attr.framework,attr.image_digest,attr.internet_facing,attr.language,attr.language_version,attr.last_patched,attr.listening_ports,attr.mgmt_access,attr.mgmt_protocols\ndns-global,dns,Global DNS (Route 53),Global,5,production,,Platform team,,,,,,,,Amazon Route 53,,mfa,,,,,,saas,,,,,,,,,,\nedge-cdn,application,CDN and WAF (CloudFront),Global,5,production,,Platform team,,,,,,,,Amazon CloudFront with AWS WAF,,mfa,,,,,,saas,,,,true,,,,443/tcp,,\nidp,identity,Identity provider (Okta),Global,5,production,,Security team,,,,,,,,Okta Workforce Identity,,mfa,,,,,restricted,saas,,,,,,,,,,\nsecrets,service,Secrets Manager,Global,5,production,,Security team,,,,,,,,AWS Secrets Manager,,mtls,,,,,restricted,saas,,,,,,,,,,\nregistry,application,Container registry (ECR),Global,4,production,,Platform team,,,,,,,,Amazon ECR,,sso,,,,,,saas,,,,,,,,,,\nci,application,CI/CD (GitHub Actions),Global,3,production,,Platform team,,,,,,,,GitHub Actions,,sso,,,,,,saas,,,,,,,,,,\nsiem,application,SIEM (Splunk Cloud),Global,3,production,,Security team,,,,,,,,Splunk Cloud Platform,,sso,,,,,,saas,,,,,,,,,,\nnet-eu1-public,network_segment,eu-west-1 public subnets,eu-west-1,4,production,eu-west-1,Platform team,10.100.0.0/24,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-eu1-private,network_segment,eu-west-1 private subnets,eu-west-1,5,production,eu-west-1,Platform team,10.100.16.0/20,,,,,,,,,,,,,,,,,,,,,,,,,\neu1-lb,load_balancer,eu-west-1 load balancer,eu-west-1,5,production,eu-west-1,Platform team,,,,,AWS,Application Load Balancer,,,,,,,true,,,,,,,true,,,,443/tcp,internal,https\neu1-k8s,kubernetes_cluster,eu-west-1 cluster,eu-west-1,5,production,eu-west-1,Platform team,,,,,,,,Amazon EKS,1.31,sso,,,,,,,,,,,,,{{days_ago:60}},,,\neu1-node-1,kubernetes_node,eu-west-1-node-1,eu-west-1,4,production,eu-west-1,Platform team,10.100.16.11,,Amazon Linux,2023,,,,,,,true,,,,,,true,,,,,,{{days_ago:9}},,,\neu1-node-2,kubernetes_node,eu-west-1-node-2,eu-west-1,4,production,eu-west-1,Platform team,10.100.16.12,,Amazon Linux,2023,,,,,,,true,,,,,,true,,,,,,{{days_ago:9}},,,\neu1-node-3,kubernetes_node,eu-west-1-node-3,eu-west-1,4,production,eu-west-1,Platform team,10.100.16.13,,Amazon Linux,2023,,,,,,,true,,,,,,true,,,,,,{{days_ago:9}},,,\neu1-db,database,Accounts DB primary (eu-west-1),eu-west-1,5,production,eu-west-1,Platform team,,,,,,,,Amazon RDS for PostgreSQL,15.4,mtls,,,,,restricted,saas,,,,,,,,,,\neu1-cache,cache,eu-west-1 cache,eu-west-1,4,production,eu-west-1,Platform team,,,,,,,,Amazon ElastiCache (Redis OSS),7.1,local,,,,,,saas,,,,,,,,,,\neu1-mq,message_queue,eu-west-1 event bus,eu-west-1,4,production,eu-west-1,Platform team,,,,,,,,Amazon MSK (Apache Kafka),3.6.0,mtls,,,,,,saas,,,,,,,,,,\nnet-eu2-public,network_segment,eu-central-1 public subnets,eu-central-1,4,dr,eu-central-1,Platform team,10.200.0.0/24,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-eu2-private,network_segment,eu-central-1 private subnets,eu-central-1,5,dr,eu-central-1,Platform team,10.200.16.0/20,,,,,,,,,,,,,,,,,,,,,,,,,\neu2-lb,load_balancer,eu-central-1 load balancer,eu-central-1,5,dr,eu-central-1,Platform team,,,,,AWS,Application Load Balancer,,,,,,,true,,,,,,,true,,,,443/tcp,internal,https\neu2-k8s,kubernetes_cluster,eu-central-1 cluster,eu-central-1,5,dr,eu-central-1,Platform team,,,,,,,,Amazon EKS,1.31,sso,,,,,,,,,,,,,{{days_ago:60}},,,\neu2-node-1,kubernetes_node,eu-central-1-node-1,eu-central-1,4,dr,eu-central-1,Platform team,10.200.16.11,,Amazon Linux,2023,,,,,,,true,,,,,,true,,,,,,{{days_ago:9}},,,\neu2-node-2,kubernetes_node,eu-central-1-node-2,eu-central-1,4,dr,eu-central-1,Platform team,10.200.16.12,,Amazon Linux,2023,,,,,,,true,,,,,,true,,,,,,{{days_ago:9}},,,\neu2-node-3,kubernetes_node,eu-central-1-node-3,eu-central-1,4,dr,eu-central-1,Platform team,10.200.16.13,,Amazon Linux,2023,,,,,,,true,,,,,,true,,,,,,{{days_ago:9}},,,\neu2-db,database,Accounts DB replica (eu-central-1),eu-central-1,5,dr,eu-central-1,Platform team,,,,,,,,Amazon RDS for PostgreSQL,15.4,mtls,,,,,restricted,saas,,,,,,,,,,\neu2-cache,cache,eu-central-1 cache,eu-central-1,4,dr,eu-central-1,Platform team,,,,,,,,Amazon ElastiCache (Redis OSS),7.1,local,,,,,,saas,,,,,,,,,,\neu2-mq,message_queue,eu-central-1 event bus,eu-central-1,4,dr,eu-central-1,Platform team,,,,,,,,Amazon MSK (Apache Kafka),3.6.0,mtls,,,,,,saas,,,,,,,,,,\nweb-app,application,Web app,Services,5,production,,Platform team,,,,,,,,,,sso,,debian 12,,123456789012.dkr.ecr.eu-west-1.amazonaws.com/saas/web:5.12.0,confidential,kubernetes,,Next.js 14.1,sha256:7e2a9c4f1b8d3e6a0c5f9b2d7e1a4c8f3b6d0e9a2c5f8b1d4e7a0c3f6b9d2e5a,,typescript,5.3,,3000/tcp,,\napi-gateway,service,API gateway,Services,5,production,,Platform team,,,,,,,,,,mtls,,alpine 3.19,,123456789012.dkr.ecr.eu-west-1.amazonaws.com/saas/gateway:3.4.2,,kubernetes,,,sha256:1f4b7e0a3d6c9f2b5e8a1d4c7f0b3e6a9d2c5f8b1e4a7d0c3f6b9e2a5d8c1f4b,,go,1.21,,8443/tcp,,\naccounts,service,Accounts,Services,5,production,,Platform team,,,,,,,,,,mtls,,debian 12,,123456789012.dkr.ecr.eu-west-1.amazonaws.com/saas/accounts:8.0.3,restricted,kubernetes,,Spring Boot 3.1,sha256:c3f6a9d2b5e8c1f4a7d0b3e6c9f2a5d8b1e4c7f0a3d6b9e2c5f8a1d4b7e0c3f6,,java,21,,,,\nbilling,service,Billing,Services,5,production,,Platform team,,,,,,,,,,mtls,,debian 12,,123456789012.dkr.ecr.eu-west-1.amazonaws.com/saas/billing:7.1.0,restricted,kubernetes,,ASP.NET Core 8,,,dotnet,8.0,,,,\nsearch,service,Search,Services,3,production,,Platform team,,,,,,,,,,mtls,,debian 12,,123456789012.dkr.ecr.eu-west-1.amazonaws.com/saas/search:latest,,kubernetes,,FastAPI 0.104,,,python,3.11,,,,\nnotifications,service,Notifications,Services,3,production,,Platform team,,,,,,,,,,mtls,,alpine 3.19,,123456789012.dkr.ecr.eu-west-1.amazonaws.com/saas/notifications:2.8.1,,kubernetes,,Express 4,sha256:5a8d1f4b7e0c3a6d9f2b5e8c1a4d7f0b3e6c9a2d5f8b1e4c7a0d3f6b9e2c5a8d,,javascript,20.11,,,,\n",
+ "relationships_csv": "source_id,target_id,relation_type,group\neu1-lb,net-eu1-public,attached_to,\neu1-node-1,net-eu1-private,attached_to,\neu1-node-2,net-eu1-private,attached_to,\neu1-node-3,net-eu1-private,attached_to,\neu1-k8s,eu1-node-1,runs_on,nodes\neu1-k8s,eu1-node-2,runs_on,nodes\neu1-k8s,eu1-node-3,runs_on,nodes\neu1-db,net-eu1-private,attached_to,\neu1-cache,net-eu1-private,attached_to,\neu1-mq,net-eu1-private,attached_to,\neu1-k8s,registry,connects_to,\neu2-lb,net-eu2-public,attached_to,\neu2-node-1,net-eu2-private,attached_to,\neu2-node-2,net-eu2-private,attached_to,\neu2-node-3,net-eu2-private,attached_to,\neu2-k8s,eu2-node-1,runs_on,nodes\neu2-k8s,eu2-node-2,runs_on,nodes\neu2-k8s,eu2-node-3,runs_on,nodes\neu2-db,net-eu2-private,attached_to,\neu2-cache,net-eu2-private,attached_to,\neu2-mq,net-eu2-private,attached_to,\neu2-k8s,registry,connects_to,\nweb-app,eu1-k8s,runs_on,regions\nweb-app,eu2-k8s,runs_on,regions\napi-gateway,eu1-k8s,runs_on,regions\napi-gateway,eu2-k8s,runs_on,regions\naccounts,eu1-k8s,runs_on,regions\naccounts,eu2-k8s,runs_on,regions\nbilling,eu1-k8s,runs_on,regions\nbilling,eu2-k8s,runs_on,regions\nsearch,eu1-k8s,runs_on,regions\nsearch,eu2-k8s,runs_on,regions\nnotifications,eu1-k8s,runs_on,regions\nnotifications,eu2-k8s,runs_on,regions\nedge-cdn,eu1-lb,depends_on,origins\nedge-cdn,eu2-lb,depends_on,origins\nweb-app,edge-cdn,depends_on,\nweb-app,dns-global,depends_on,\nweb-app,api-gateway,depends_on,\napi-gateway,idp,depends_on,\napi-gateway,secrets,depends_on,\napi-gateway,accounts,depends_on,\naccounts,eu1-db,depends_on,\naccounts,eu1-cache,depends_on,cache\naccounts,eu2-cache,depends_on,cache\nbilling,eu1-db,depends_on,\nbilling,eu1-mq,depends_on,bus\nbilling,eu2-mq,depends_on,bus\nnotifications,eu1-mq,depends_on,bus\nnotifications,eu2-mq,depends_on,bus\nsearch,eu2-db,depends_on,\neu2-db,eu1-db,connects_to,\nci,registry,connects_to,\nsiem,idp,connects_to,\n",
+ "components_csv": "asset_id,ecosystem,name,version,public\neu1-k8s,Go,k8s.io/ingress-nginx,v1.11.4,true\neu2-k8s,Go,k8s.io/ingress-nginx,v1.11.4,true\nweb-app,npm,next,14.1.0,true\nweb-app,npm,react,18.2.0,true\nweb-app,npm,@cloudly/auth-client,3.2.0,false\napi-gateway,Go,golang.org/x/net,v0.15.0,true\napi-gateway,Go,google.golang.org/grpc,v1.58.2,true\naccounts,Maven,org.springframework.boot:spring-boot,3.1.4,true\naccounts,Maven,com.fasterxml.jackson.core:jackson-databind,2.15.2,true\naccounts,Maven,org.yaml:snakeyaml,1.33,true\nbilling,NuGet,Newtonsoft.Json,13.0.3,true\nbilling,NuGet,System.Text.Json,8.0.0,true\nbilling,NuGet,Cloudly.BillingCore,4.2.0,false\nsearch,PyPI,fastapi,0.104.1,true\nsearch,PyPI,pydantic,2.4.2,true\nsearch,PyPI,python-multipart,0.0.6,true\nsearch,PyPI,elasticsearch,8.10.1,true\nnotifications,npm,express,4.18.2,true\nnotifications,npm,ws,8.13.0,true\nnotifications,npm,@cloudly/auth-client,3.2.0,false\n",
+ "advisories": [
+  {
+   "id": "CVE-2025-1974",
+   "component": "software",
+   "product": "k8s.io/ingress-nginx",
+   "affected_version": "v1.11.4",
+   "fixed_version": "v1.11.5",
+   "severity": 9.8,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). IngressNightmare: code execution from the pod network"
+  },
+  {
+   "id": "CVE-2025-29927",
+   "component": "software",
+   "product": "next",
+   "affected_version": "14.1.0",
+   "fixed_version": "14.2.25",
+   "severity": 9.1,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). Middleware authorization bypass"
+  },
+  {
+   "id": "CVE-2023-44487",
+   "component": "software",
+   "product": "golang.org/x/net",
+   "affected_version": "v0.15.0",
+   "fixed_version": "v0.17.0",
+   "severity": 7.5,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). HTTP/2 Rapid Reset"
+  },
+  {
+   "id": "CVE-2023-44487",
+   "component": "software",
+   "product": "google.golang.org/grpc",
+   "affected_version": "v1.58.2",
+   "fixed_version": "v1.58.3",
+   "severity": 7.5,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). HTTP/2 Rapid Reset"
+  },
+  {
+   "id": "CVE-2023-39325",
+   "component": "software",
+   "product": "golang.org/x/net",
+   "affected_version": "v0.15.0",
+   "fixed_version": "v0.17.0",
+   "severity": 7.5,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2022-1471",
+   "component": "software",
+   "product": "org.yaml:snakeyaml",
+   "affected_version": "1.33",
+   "fixed_version": "2.0",
+   "severity": 9.8,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). Unsafe deserialization through Constructor"
+  },
+  {
+   "id": "CVE-2024-30105",
+   "component": "software",
+   "product": "System.Text.Json",
+   "affected_version": "8.0.0",
+   "fixed_version": "8.0.4",
+   "severity": 7.5,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2024-24762",
+   "component": "software",
+   "product": "python-multipart",
+   "affected_version": "0.0.6",
+   "fixed_version": "0.0.7",
+   "severity": 7.5,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2024-37890",
+   "component": "software",
+   "product": "ws",
+   "affected_version": "8.13.0",
+   "fixed_version": "8.17.1",
+   "severity": 7.5,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2024-0985",
+   "component": "software",
+   "product": "Amazon RDS for PostgreSQL",
+   "affected_version": "15.4",
+   "fixed_version": "15.6",
+   "severity": 8.0,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). PostgreSQL flaw; RDS applies the fix with a minor version upgrade"
+  },
+  {
+   "id": "CLOUDLY-SA-2026-011",
+   "component": "software",
+   "product": "@cloudly/auth-client",
+   "affected_version": "3.2.0",
+   "fixed_version": "3.2.4",
+   "severity": 8.6,
+   "known_exploited": false,
+   "source": "Internal security advisory of the fictional company. Token audience is not checked."
+  },
+  {
+   "id": "CLOUDLY-SA-2026-014",
+   "component": "software",
+   "product": "Cloudly.BillingCore",
+   "affected_version": "4.2.0",
+   "fixed_version": "4.2.1",
+   "severity": 6.5,
+   "known_exploited": false,
+   "source": "Internal security advisory of the fictional company. Rounding error allows negative invoices."
+  }
+ ]
+}

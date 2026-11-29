@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning, webhooks, ai_providers
+from . import sbom, core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning, webhooks, ai_providers
 from .httpguard import HTTPGuard
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -131,6 +131,8 @@ class Advisory(BaseModel):
     severity: float = Field(ge=0,le=10)
     known_exploited: bool = False
     source: str = Field(min_length=1,max_length=500)
+    fixed_patch: str = Field(default="",max_length=64)
+    fixed_build: str = Field(default="",max_length=64,pattern=r"^([0-9]+(\.[0-9]+){1,5})?$")
 
 class Advisories(BaseModel):
     items: list[Advisory] = Field(max_length=1000)
@@ -260,6 +262,7 @@ class DesignAsset(BaseModel):
     vlan: str = Field(default="",max_length=16)
     software: str = Field(default="",max_length=200)
     software_version: str = Field(default="",max_length=200)
+    attributes: dict = Field(default_factory=dict,max_length=40)
 
 class DesignRelation(BaseModel):
     source_id: str = Field(max_length=64)
@@ -283,6 +286,7 @@ class Design(BaseModel):
     relationships: list[DesignRelation] = Field(max_length=5000)
     layout: dict[str,Position] = Field(default_factory=dict,max_length=1000)
     controls: dict[str,Controls] = Field(default_factory=dict,max_length=1000)
+    cascade_components: bool = False  # also remove software components of assets deleted in this save
 
 class Answer(BaseModel):
     choice: int = Field(ge=0,le=2)
@@ -325,13 +329,16 @@ def project(pid: str):
 @api.post("/projects/{pid}/assets/import")
 def import_assets(pid:str, body:Import):
     def action(p):
-        rows, errors=core.assets_csv(body.text)
+        info={}
+        rows, errors=core.assets_csv(body.text,info)
+        assets={a["asset_id"]:a for a in p["assets"]}
+        updates=sum(1 for a in rows if a["asset_id"] in assets)
         if body.commit and not errors:
-            assets={a["asset_id"]:a for a in p["assets"]}
-            assets.update({a["asset_id"]:a for a in rows})
+            # Existing assets are updated column by column, so older or partial files never erase other data.
+            assets.update({a["asset_id"]:core.merge_asset(assets[a["asset_id"]],a,info) if a["asset_id"] in assets else a for a in rows})
             if len(assets)>10000: raise ValueError("Project asset limit")
             p["assets"]=list(assets.values())
-        return {"rows":len(rows),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
+        return {"rows":len(rows),"updates":updates,"ignored_columns":info.get("ignored",[]),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
     return mutate(pid,action)
 
 @api.post("/projects/{pid}/relationships/import")
@@ -345,7 +352,8 @@ def import_relations(pid:str, body:Import):
 @api.put("/projects/{pid}/advisories")
 def advisories(pid:str, body:Advisories):
     def action(p):
-        if len({a.id for a in body.items}) != len(body.items): raise ValueError("Duplicate advisory ID")
+        # One CVE often affects several products or versions, so an ID may repeat with a different product or version.
+        if len({(a.id,a.component,a.product.casefold(),a.affected_version) for a in body.items}) != len(body.items): raise ValueError("Duplicate advisory: same ID, product and version")
         p["advisories"]=[x.model_dump() for x in body.items]
         return core.findings(p["assets"],p["advisories"])
     return mutate(pid,action)
@@ -491,6 +499,49 @@ def import_components(pid:str,body:Import):
         return {"rows":len(rows),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
     return mutate(pid,action)
 
+class SoftwareImport(BaseModel):
+    format: Literal["sbom","installed"]
+    text: str = Field(max_length=3_900_000)
+    public: bool = False
+    private_prefixes: list[str] = Field(default_factory=list,max_length=50)  # names starting with these are never sent to OSV
+    commit: bool = False
+    apply_metadata: bool = False
+
+def metadata_hints(metadata,asset):
+    """SBOM hints for attributes the asset does not have yet; hints that fail validation are reported, not applied."""
+    current=asset.get("attributes") or {}
+    hints,rejected={},[]
+    for k,v in metadata.items():
+        if not v or current.get(k): continue
+        try: hints.update(core.validate_attributes({k:v}))
+        except ValueError as e: rejected.append(str(e))
+    if hints.get("container_image") and not current.get("deployment"): hints["deployment"]="container"
+    return hints,rejected
+
+@api.post("/projects/{pid}/assets/{aid}/software")
+def import_software(pid:str,aid:str,body:SoftwareImport):
+    """Replace one asset's software inventory from an SBOM (CycloneDX or SPDX JSON) or an installed-software CSV."""
+    private=[x[:100] for x in body.private_prefixes]
+    try: parsed=sbom.parse(body.text,body.public,private) if body.format=="sbom" else sbom.installed(body.text,body.public,private)
+    except ValueError as e: raise HTTPException(422,str(e))
+    def action(p):
+        asset=next((a for a in p["assets"] if a["asset_id"]==aid),None)
+        if asset is None: raise ValueError("Unknown asset")
+        errors=parsed.get("errors",[])
+        hints,rejected=metadata_hints(parsed["metadata"],asset)
+        committed=body.commit and not errors
+        replaced=sum(1 for c in p.get("components",[]) if c["asset_id"]==aid)
+        if committed:
+            others=[c for c in p.get("components",[]) if c["asset_id"]!=aid]
+            if len(others)+len(parsed["components"])>correlation.MAX_COMPONENTS: raise ValueError("Component limit "+str(correlation.MAX_COMPONENTS))
+            p["components"]=others+[{"asset_id":aid,**c} for c in parsed["components"]]
+            if body.apply_metadata and hints:
+                asset["attributes"]=core.validate_attributes({**(asset.get("attributes") or {}),**hints})
+        return {"format":parsed["format"],"rows":len(parsed["components"]),"replaced":replaced,"by_ecosystem":parsed["by_ecosystem"],"skipped":parsed["skipped"],"skipped_reasons":parsed["skipped_reasons"],
+                "public":parsed["public"],"private_kept":parsed["private_kept"],"metadata":hints,"rejected_metadata":rejected,
+                "applied_metadata":committed and body.apply_metadata and bool(hints),"errors":errors,"committed":committed,"preview":parsed["components"][:20]}
+    return mutate(pid,action)
+
 @api.post("/projects/{pid}/intelligence/correlate")
 def correlate(pid:str,body:Correlate):
     if not body.consent_public_lookup: raise HTTPException(422,"Explicit public lookup consent required")
@@ -503,7 +554,7 @@ def correlate(pid:str,body:Correlate):
         # Keep only currently inventoried package coordinates.
         keys={correlation.key(c) for c in p.get("components",[]) if c["public"]}
         p["package_evidence"]={k:v for k,v in cache.items() if k in keys}
-        return {"queried":results["queried"],"remaining":results["remaining"],"errors":results["errors"],"findings":correlation.findings(p)}
+        return {"queried":results["queried"],"remaining":results["remaining"],"details_pending":results.get("details_pending",0),"truncated":results.get("truncated",0),"errors":results["errors"],"findings":correlation.findings(p)}
     return mutate(pid,action)
 
 @api.get("/projects/{pid}/audit")

@@ -168,6 +168,11 @@ details.inner>summary{font-size:15px;padding:10px 14px}
 .checklist .step-title{font-weight:600}
 .checklist .step-detail{display:block;font-size:13px;color:var(--ink-2)}
 .sample{border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.sample h3{margin:0 0 4px}
+.sample .fields select{min-width:min(100%,320px)}
+.sample-detail p{margin:6px 0}
+.sample-practice{margin:4px 0 10px;padding-left:20px;font-size:14px}
+.sample-practice li{margin:4px 0}
 
 /* Results and tables */
 .result:empty{display:none}
@@ -391,3 +396,15 @@ svg .edge.faint{opacity:.12}
 .key-net::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--line-strong);margin:0 6px 0 -6px;vertical-align:1px}
 @media (max-width:1100px){.workbench{grid-template-columns:1fr}.inv-list{max-height:420px}}
 .inv-quality .badge{white-space:normal}
+
+/* Security attributes and software */
+.attr-fields>label{min-width:180px}
+.bgp-table{font-size:13px}
+.bgp-table td{padding:4px 6px}
+.bgp-table input[type=text]{width:130px;min-height:30px;padding:4px 6px}
+.bgp-table input[type=number]{width:96px;min-height:30px;padding:4px 6px}
+.bgp-table select{min-height:30px;padding:3px 6px}
+.vuln-list{list-style:none;margin:6px 0 10px;padding:0;font-size:13.5px}
+.vuln-list li{padding:6px 0;border-bottom:1px solid var(--line)}
+.vuln-list .badge{margin-left:4px}
+#invSoftwareSection h3{margin-top:14px}

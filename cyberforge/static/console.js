@@ -49,7 +49,7 @@ function renderChecklist(p){
   });
   if(current>=0){const s=STEPS[current];next.append(el("p","Next step"),el("strong",s.title),el("p",s.detail),button(s.cta,"primary",async()=>go(s.tab,s.target)))}
   else next.append(el("p","Every step is done. Export a readiness report as evidence of what you modeled, simulated and rehearsed."),button("Build readiness report","primary",async()=>go("governance","readinessReport")));
-  $("sampleBox").hidden=p.assets.length>0;
+  $("sampleLoad").hidden=p.assets.length>0;
 }
 function renderActivity(p){
   const root=$("homeActivity");root.replaceChildren();
@@ -209,22 +209,62 @@ async function startExercise(x){
 }
 for(const id of ["librarySearch","libraryType","librarySector","libraryOwn"])$(id).addEventListener(id==="librarySearch"?"input":"change",renderLibrary);
 
-/* ---------- Sample environment ---------- */
-bind("sampleLoad",async()=>{
-  if(!pid||!project)throw Error("Create a project first");
-  if(project.assets.length)throw Error("Sample data loads only into an empty project");
-  const res=await fetch("/static/samples/environment.json",{cache:"no-store"});
-  if(!res.ok)throw Error("Sample environment unavailable");
-  const sample=await res.json(),owner=pid,at=path=>"/projects/"+encodeURIComponent(owner)+path;
-  const assets=await api(at("/assets/import"),"POST",{text:sample.assets_csv,commit:true});
+/* ---------- Example environments ---------- */
+let sampleCatalog=null;
+async function sampleExamples(){
+  if(!sampleCatalog){
+    const res=await fetch("/static/samples/catalog.json",{cache:"no-store"});
+    if(!res.ok)throw Error("Example environments are unavailable");
+    sampleCatalog=await res.json();
+  }
+  return sampleCatalog;
+}
+function sampleSelected(){return sampleCatalog?.examples.find(x=>x.id===$("sampleChoice").value)}
+function sampleDescribe(){
+  const x=sampleSelected(),root=$("sampleDetail");root.replaceChildren();if(!x)return;
+  const p=el("p");p.append(el("strong",x.level+". "),document.createTextNode(x.summary+" "+x.assets+" assets, "+x.relationships+" relationships, "+x.components+" software components and "+x.advisories+" advisories."));
+  const ul=el("ul",null,"sample-practice");for(const step of x.practice)ul.append(el("li",step));
+  root.append(p,el("p","Try this after loading:","hint"),ul);
+}
+async function sampleSetup(){
+  try{
+    const c=await sampleExamples();
+    options("sampleChoice",c.examples,x=>x.number+". "+x.title+" ("+x.level.toLowerCase()+")",x=>x.id);
+    $("sampleChoice").value=c.default;sampleDescribe();
+  }catch(e){$("sampleDetail").replaceChildren(el("p",e.message,"hint"));for(const b of ["sampleLoad","sampleNew"])$(b).disabled=true}
+}
+$("sampleChoice").addEventListener("change",sampleDescribe);
+$("sampleLink").addEventListener("click",e=>{e.preventDefault();go("home","sampleBox")});
+async function sampleImport(x,owner){
+  const res=await fetch("/static/samples/"+encodeURIComponent(x.file),{cache:"no-store"});
+  if(!res.ok)throw Error("Example environment unavailable");
+  const sample=await res.json(),at=path=>"/projects/"+encodeURIComponent(owner)+path;
+  // Patch dates are relative so overdue-patch findings stay the same whenever an example is loaded.
+  const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
+  const assets=await api(at("/assets/import"),"POST",{text:sample.assets_csv.replace(/\{\{days_ago:(\d+)\}\}/g,(_,n)=>day(Number(n))),commit:true});
   const links=await api(at("/relationships/import"),"POST",{text:sample.relationships_csv,commit:true});
-  if(!assets.committed||!links.committed)throw Error("Sample environment failed validation; nothing else was changed");
+  if(!assets.committed||!links.committed)throw Error("The example failed validation; nothing else was changed");
+  if(sample.components_csv)await api(at("/components/import"),"POST",{text:sample.components_csv,commit:true});
   await api(at("/advisories"),"PUT",{items:sample.advisories});
   if(typeof markModelChanged==="function")markModelChanged();
   await api(at("/snapshots"),"POST");
-  if(pid!==owner)return;
-  await refresh();
+  if(pid===owner)await refresh();
+}
+bind("sampleLoad",async()=>{
+  if(!pid||!project)throw Error("Create a project first, or load the example into a new project");
+  if(project.assets.length)throw Error("Examples load only into an empty project; load it into a new project instead");
+  const x=sampleSelected();if(!x)throw Error("Choose an example");
+  await sampleImport(x,pid);
 });
+bind("sampleNew",async()=>{
+  const x=sampleSelected();if(!x)throw Error("Choose an example");
+  const r=await api("/projects","POST",{name:"Example "+x.number+": "+x.title});
+  if(!r?.id)throw Error("The project could not be created");
+  await loadProjects();
+  if($("projects").value!==r.id){$("projects").value=r.id;pid=r.id;resetProjectView();await refresh()}
+  await sampleImport(x,r.id);
+});
+sampleSetup();
 
 /* ---------- Readiness report ---------- */
 function section(root,title){const s=el("section");s.append(el("h3",title));root.append(s);return s}
@@ -271,7 +311,7 @@ function consoleRefresh(p){
   if(!p)incidentRunsCache=[];
   queueCache=null;queueLimit=50;
   renderMetrics(p);renderChecklist(p);renderActivity(p);renderHomeExposure();renderQueue();
-  if(!p)$("sampleBox").hidden=true;
+  if(!p)$("sampleLoad").hidden=true;
   $("reportView").replaceChildren();$("reportPrint").disabled=true;
   const tab=visibleTab();
   if(p&&(tab==="home"||tab==="exposure")&&p.findings.length)loadQueue().catch(e=>message(e.message,true));

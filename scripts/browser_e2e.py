@@ -6,6 +6,7 @@ from datetime import datetime,timezone
 from playwright.sync_api import sync_playwright,expect
 
 BASE=os.environ.get("CYBERFORGE_URL","http://127.0.0.1:8000")
+EXAMPLES=__import__("pathlib").Path(__file__).resolve().parent.parent/"examples"
 
 def main():
     with sync_playwright() as p:
@@ -111,13 +112,14 @@ def main():
         # Sample environment: exposure ranked by impact, blast radius, rehearsal and report.
         fill("projectName","Sample environment");click("create");done()
         expect(page.locator("#impactResult")).to_be_empty();expect(page.locator("#graph .node.dim")).to_have_count(0)
+        page.locator("#sampleChoice").select_option("order-platform");expect(page.locator("#sampleDetail")).to_contain_text("28 assets")
         click("sampleLoad");done()
-        expect(page.locator("#metrics")).to_contain_text("27")
-        expect(page.locator("#homeExposure")).to_contain_text("DEMO-2026-0101")
+        expect(page.locator("#metrics")).to_contain_text("28")
+        expect(page.locator("#homeExposure")).to_contain_text("CVE-2024-3400")
         tab("exposure")
-        expect(page.locator("#exposureSummary")).to_contain_text("12 candidates")
+        expect(page.locator("#exposureSummary")).to_contain_text("17 candidates")
         expect(page.locator("#patchTable")).to_contain_text("Known exploited")
-        page.locator("#patchTable .queue > li",has_text="esx-02 (esx-02)").get_by_role("button",name="Show blast radius").click();done()
+        page.locator("#patchTable .queue > li",has_text="esx-02 (esx-02)").first.get_by_role("button",name="Show blast radius").click();done()
         expect(page.locator("#impactResult")).to_contain_text("dependent asset")
         expect(page.locator("#graph .node.failed")).to_have_count(1)
         # Redundancy: one Kubernetes node down is absorbed by the cluster; losing both DNS servers is not.
@@ -131,6 +133,30 @@ def main():
         tab("inventory");expect(page.locator("#relationsTable")).to_contain_text("nodes")
         expect(page.locator("#inventorySummary")).to_contain_text("Compute")
         page.locator("#invView").select_option("placement");expect(page.locator("#invList .inv-tree")).to_contain_text("orders-db");page.locator("#invView").select_option("layer")
+        # Security attributes, BGP and software inventories drive detection and prevention.
+        page.locator("#invList .inv-item",has_text="edge-rtr-01").click()
+        expect(page.locator("#invBgpPeers tbody tr")).to_have_count(2)
+        expect(page.locator("#invChecks")).to_contain_text("no inbound prefix filter")
+        page.locator("#invList .inv-item",has_text="orders-api").first.click()
+        expect(page.locator("#invSwSummary")).to_contain_text("4 software components")
+        expect(page.locator("#invChecks")).to_contain_text("moving tag")
+        page.locator("#invList .inv-item",has_text="storefront").first.click()
+        expect(page.locator("#invVulns")).to_contain_text("CVE-2021-23337")
+        page.locator("#invSwFile").set_input_files(str(EXAMPLES/"sbom"/"storefront.cdx.json"));click("invSwPreview");done()
+        expect(page.locator("#invSwResult")).to_contain_text("7 components ready")
+        expect(page.locator("#invSwResult")).to_contain_text("0 of 7 will be sent to OSV")
+        # A file chosen for one asset is cleared when another asset opens.
+        page.locator("#invList .inv-item",has_text="orders-api").first.click();assert page.locator("#invSwFile").input_value()==""
+        page.locator("#invList .inv-item",has_text="storefront").first.click()
+        page.locator("#invSwFile").set_input_files(str(EXAMPLES/"sbom"/"storefront.cdx.json"))
+        prompts=[];page.once("dialog",lambda d:(prompts.append(d.message),d.accept()))
+        click("invSwCommit");done();expect(page.locator("#invSwSummary")).to_contain_text("7 software components")
+        assert prompts and prompts[0].startswith("Replace the 4 software components"),prompts
+        expect(page.locator("#invSwResult")).to_contain_text("4 components before")
+        page.locator("#invList .inv-item",has_text="ops-laptop-07").click()
+        expect(page.locator("#invChecks")).to_contain_text("Disk encryption is off")
+        page.locator("#invAttr-disk_encryption").select_option("true");click("invSave");done()
+        expect(page.locator("#invChecks")).not_to_contain_text("Disk encryption is off")
         tab("exposure")
         page.locator("#patchTable .queue > li").first.get_by_role("button",name="Rehearse incident").click();done()
         expect(page.locator("#incidentView")).to_contain_text("Enterprise incident")
@@ -141,6 +167,14 @@ def main():
         expect(page.locator("#reportView")).to_contain_text("Redundancy declared for 9 dependents (groups: core, dns, nodes, uplink)")
         tab("home");expect(page.locator("#homeActivity")).to_contain_text("Enterprise incident")
         page.go_back();expect(page.locator("#governance")).to_be_visible()
+        # Example environments load into a new project from Home.
+        tab("home");expect(page.locator("#sampleChoice option")).to_have_count(10)
+        page.locator("#sampleChoice").select_option("three-tier");expect(page.locator("#sampleDetail")).to_contain_text("fail core-sw")
+        click("sampleNew");done()
+        expect(page.locator("#projects option:checked")).to_have_text("Example 3: Three-tier web shop")
+        expect(page.locator("#sampleLoad")).to_be_hidden()
+        tab("impact");page.locator("#failedAsset").select_option("web-01");page.locator("#failedAsset2").select_option("");click("simulate");done()
+        expect(page.locator("#impactResult")).to_contain_text("Running on reduced redundancy")
 
         if errors: raise AssertionError(errors)
         browser.close()

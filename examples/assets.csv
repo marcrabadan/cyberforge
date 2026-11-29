@@ -1,5 +1,5 @@
 asset_id,type,hostname,zone,criticality,os,os_version,vendor,model,firmware_version
-fw,firewall,edge-fw,DMZ,5,,,,Demo Firewall,1.0
-app,server,orders-api,Application,5,DemoOS,1.0,,,
-db,server,orders-db,Data,5,DemoOS,2.0,,,
-ws,pc,analyst-laptop,Office,3,DemoOS,1.0,,,
+fw,firewall,edge-fw,DMZ,5,,,Fortinet,FortiGate 100F,7.2.4
+app,server,orders-api,Application,5,Ubuntu,22.04,Dell,PowerEdge R650,
+db,server,orders-db,Data,5,Windows Server,2019,Dell,PowerEdge R650,
+ws,pc,analyst-laptop,Office,3,Windows 11,24H2,Lenovo,ThinkPad T14 Gen 4,

@@ -1,0 +1,193 @@
+{
+ "default": "order-platform",
+ "examples": [
+  {
+   "id": "single-server",
+   "number": 1,
+   "file": "example-01-single-server.json",
+   "title": "Single web server",
+   "level": "Beginner",
+   "summary": "A WordPress site and its MySQL database on one rented Ubuntu server.",
+   "teaches": "Where software runs, a single point of failure, internet exposure",
+   "assets": 5,
+   "relationships": 5,
+   "components": 3,
+   "advisories": 2,
+   "practice": [
+    "Impact: fail web-01. The website and its database go down with it, because one server is one point of failure.",
+    "Exposure: the website ranks first. Its WP File Manager plugin 6.8 has a known exploited upload flaw (CVE-2020-25213), and the site is internet-facing.",
+    "Infrastructure: open web-01. Ubuntu 20.04 left standard support in May 2025; the server was last patched about three years ago, has no automatic updates, and listens on MySQL (3306/tcp) from the internet."
+   ]
+  },
+  {
+   "id": "small-office",
+   "number": 2,
+   "file": "example-02-small-office.json",
+   "title": "Small office",
+   "level": "Beginner",
+   "summary": "A MikroTik router, a UniFi switch and Wi-Fi, a QNAP NAS, four Windows PCs and Microsoft 365.",
+   "teaches": "Network attachment, endpoint hardening, Windows builds and patch levels, installed software",
+   "assets": 12,
+   "relationships": 16,
+   "components": 8,
+   "advisories": 6,
+   "practice": [
+    "Exposure: the office router ranks first. RouterOS 6.42 has a known exploited Winbox flaw (CVE-2018-14847), and its management is reachable from the internet over Winbox and HTTP.",
+    "Impact: fail office-sw. The router, every PC, the NAS, the printer and Wi-Fi go down, because one switch carries the whole office.",
+    "Infrastructure: the reception PC runs Windows 10 22H2, out of support since October 2025, without encryption or endpoint protection. The accounts PC is stuck on a February 2024 build of Windows 11 23H2, so CVE-2025-62215 applies; the laptops on current 24H2 builds are not affected."
+   ]
+  },
+  {
+   "id": "three-tier",
+   "number": 3,
+   "file": "example-03-three-tier.json",
+   "title": "Three-tier web shop",
+   "level": "Intermediate",
+   "summary": "A FortiGate, NetScaler pair and web, API and PostgreSQL pairs behind one firewall and one switch.",
+   "teaches": "Redundancy groups, shared prerequisites, vulnerable libraries inside an application",
+   "assets": 18,
+   "relationships": 27,
+   "components": 7,
+   "advisories": 8,
+   "practice": [
+    "Impact: fail web-01. The shop keeps running on reduced redundancy. Then fail web-01 and web-02 together.",
+    "Impact: fail core-sw. Every tier goes down at once, despite all the pairs.",
+    "Architecture review: core-sw and edge-fw are shared prerequisites that the server pairs cannot cover.",
+    "Exposure: the internet-facing FortiGate has two known exploited SSL VPN flaws, and the API ships Log4Shell and Spring4Shell. The internal shop-commons library matches an internal advisory without any lookup leaving the instance."
+   ]
+  },
+  {
+   "id": "docker-hosts",
+   "number": 4,
+   "file": "example-04-docker-hosts.json",
+   "title": "Containers on Docker hosts",
+   "level": "Intermediate",
+   "summary": "Two Ubuntu Docker hosts running nginx, web, API, worker, Redis, PostgreSQL, RabbitMQ and Jenkins.",
+   "teaches": "Container images and digests, software components per container, opt-in OSV checks",
+   "assets": 12,
+   "relationships": 24,
+   "components": 19,
+   "advisories": 7,
+   "practice": [
+    "Impact: fail docker-01. The API keeps running on docker-02, but the reverse proxy runs only on docker-01, so the web frontend goes down with it.",
+    "Exposure: Jenkins 2.441 is reachable from the internet with a known exploited file-read flaw (CVE-2024-23897), and both hosts run runc 1.1.10 (CVE-2024-21626, container escape).",
+    "Infrastructure: open Web frontend. Its image uses the moving tag latest. RabbitMQ and nginx have no software list; Redis has no authentication.",
+    "Infrastructure: import examples/sbom/orders-api.spdx.json onto the Orders API to replace its software list from an SBOM, then run the opt-in OSV check."
+   ]
+  },
+  {
+   "id": "virtualized-dc",
+   "number": 5,
+   "file": "example-05-virtualized-dc.json",
+   "title": "Virtualized server room",
+   "level": "Intermediate",
+   "summary": "Three ESXi hosts on one NetApp SAN, Active Directory, ERP, files, vCenter and Veeam.",
+   "teaches": "Hypervisor clusters, shared storage as a common cause, configuration drift, backup as a target",
+   "assets": 27,
+   "relationships": 68,
+   "components": 1,
+   "advisories": 7,
+   "practice": [
+    "Impact: fail hv-01. The virtual machines move to the other hosts and run on reduced redundancy. Then fail san-01: every virtual machine and service goes down.",
+    "Architecture review: san-01 is a shared prerequisite of both domain controllers, so the directory pair does not protect against it.",
+    "Exposure: dc-02 is on a February 2024 build of Windows Server 2019, so CVE-2024-38063 and CVE-2025-62215 apply; dc-01 on the current build is not affected. hv-03 still runs ESXi 7.0, which is out of support and has a known exploited flaw with no fix.",
+    "Exposure: Veeam 12.1.2.172 has a known exploited remote code execution flaw (CVE-2024-40711) used by ransomware groups. Backups are what you restore from after ransomware, so patch it first."
+   ]
+  },
+  {
+   "id": "order-platform",
+   "number": 6,
+   "file": "environment.json",
+   "title": "Online order platform",
+   "level": "Advanced",
+   "summary": "Palo Alto and Cisco at the edge, Arista core, ESXi, Kubernetes, PostgreSQL, Redis, RabbitMQ and Keycloak.",
+   "teaches": "Edge BGP, virtualization, Kubernetes, SBOMs and the patch queue in one model",
+   "assets": 28,
+   "relationships": 57,
+   "components": 15,
+   "advisories": 14,
+   "practice": [
+    "Impact: fail k8s-node-1. Workloads keep running on the remaining nodes. Then fail dns-01 and dns-02 together to exhaust the dns group.",
+    "Infrastructure: open edge-rtr-01. Of its two BGP peers, Transit B has no filter, authentication, prefix limit or RPKI validation.",
+    "Exposure: the internet-facing Palo Alto firewall has a known exploited GlobalProtect flaw (CVE-2024-3400) and its management is reachable from the internet. The patch queue ranks every candidate by modeled impact; rehearse an incident on the first one.",
+    "Infrastructure: import examples/sbom/storefront.cdx.json onto storefront to replace its software list from an SBOM."
+   ]
+  },
+  {
+   "id": "multi-site",
+   "number": 7,
+   "file": "example-07-multi-site.json",
+   "title": "Headquarters and two branches",
+   "level": "Advanced",
+   "summary": "An HQ with FortiGates and Windows servers, a branch with dual WAN, and a branch on MPLS only.",
+   "teaches": "Multiple sites, WAN failover, branch device hygiene",
+   "assets": 30,
+   "relationships": 44,
+   "components": 4,
+   "advisories": 9,
+   "practice": [
+    "Impact: fail net-mpls (the carrier network). North keeps selling over its internet VPN; South stops, because its router has no second path.",
+    "Impact: fail srv-hq-01. Active Directory keeps running on the North branch server, so the order system stays up.",
+    "Infrastructure: open south-rtr. IOS XE 17.9.3 with the HTTP server on is the version exploited through CVE-2023-20198; it is also managed over telnet with local accounts and no configuration backup. The switch behind it still has Smart Install exposed (CVE-2018-0171).",
+    "Exposure: north-srv-01 is on a February 2024 build of Windows Server 2022, so CVE-2024-38063 applies; the HQ servers on the current build are not affected. The internal Confluence 8.3.2 has a known exploited flaw."
+   ]
+  },
+  {
+   "id": "isp-edge",
+   "number": 8,
+   "file": "example-08-isp-edge.json",
+   "title": "Internet provider edge",
+   "level": "Advanced",
+   "summary": "Juniper border routers with transit and IXP BGP, Cisco route reflectors, core, access, Unbound and RPKI.",
+   "teaches": "BGP session security, route reflectors, provider-scale dependencies",
+   "assets": 27,
+   "relationships": 40,
+   "components": 3,
+   "advisories": 6,
+   "practice": [
+    "Infrastructure: open border-01 and border-02 and compare their BGP peers. The content network peer has no inbound filter; Transit B has no session authentication or RPKI validation.",
+    "Impact: fail net-transit-a. border-01 still reaches the internet through the IXP. Then fail border-01 and border-02 together: customers lose the internet while the backbone stays up.",
+    "Impact: fail rr-01 and rr-02 together. The route reflectors are a second shared dependency of internet reachability.",
+    "Exposure: agg-biz-01 runs IOS XE 17.9.3 with the HTTP server on, which is how CVE-2023-20198 was exploited, plus telnet, local accounts and no configuration backup. The ISE server that authenticates every router has a known exploited flaw (CVE-2025-20281)."
+   ]
+  },
+  {
+   "id": "ot-plant",
+   "number": 9,
+   "file": "example-09-ot-plant.json",
+   "title": "Manufacturing plant (OT)",
+   "level": "Expert",
+   "summary": "Enterprise, DMZ, operations, control and safety zones down to Siemens PLCs, a Triconex SIS and production lines.",
+   "teaches": "Purdue zones, PLCs and safety systems, legacy endpoints, remote access risk",
+   "assets": 30,
+   "relationships": 44,
+   "components": 5,
+   "advisories": 10,
+   "practice": [
+    "Impact: fail plc-1. Packaging line 1 stops. Fail scada-01: SCADA continues on scada-02 and the HMIs stay up.",
+    "Impact: fail ot-sw-01 and ot-sw-02 together. The operations and control networks go down with every HMI, PLC and line.",
+    "Exposure: the internet-facing Ivanti gateway has two known exploited flaws that are chained in real attacks, and it leads to the jump server and on to the engineering workstation that programs the PLCs.",
+    "Infrastructure: the HMIs run Windows 7 without the EternalBlue fix (KB4012212); PLC line 1 runs firmware V2.8.3 with a memory protection bypass and serves its web interface over HTTP."
+   ]
+  },
+  {
+   "id": "multi-region",
+   "number": 10,
+   "file": "example-10-multi-region.json",
+   "title": "Multi-region SaaS",
+   "level": "Expert",
+   "summary": "EKS in eu-west-1 and eu-central-1, RDS with one primary, and Okta, CloudFront and Route 53 shared by both.",
+   "teaches": "Active-active regions, single-primary data, third-party dependencies",
+   "assets": 33,
+   "relationships": 54,
+   "components": 20,
+   "advisories": 12,
+   "practice": [
+    "Impact: fail net-eu1-private, which works as a region outage. Compute continues in eu-central-1, but the accounts database primary is in eu-west-1, so accounts, billing, the API gateway and the web app go down.",
+    "Impact: fail idp. Okta is a single point of failure for both regions.",
+    "Architecture review: Okta, Secrets Manager, Route 53, CloudFront and the eu-west-1 database are mandatory dependencies of the web app. Fail net-eu2-private and only search goes down, because it reads from the eu-central-1 replica.",
+    "Exposure: both clusters run ingress-nginx v1.11.4 (CVE-2025-1974, IngressNightmare), the web app ships Next.js 14.1.0 (CVE-2025-29927), and the private @cloudly/auth-client matches an internal advisory in two services."
+   ]
+  }
+ ]
+}

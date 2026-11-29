@@ -80,10 +80,15 @@ class CascadeTest(unittest.TestCase):
         self.assertEqual(core.impact(assets,rels,["net"])["paths"]["app"],["net","vm","db","app"])
 
     def test_sample_environment(self):
+        import re
+        from datetime import date,timedelta
         sample=json.loads((Path(core.__file__).parent/"static"/"samples"/"environment.json").read_text())
-        assets,errors=core.assets_csv(sample["assets_csv"]);self.assertEqual(errors,[])
+        text=re.sub(r"\{\{days_ago:(\d+)\}\}",lambda m:(date.today()-timedelta(days=int(m.group(1)))).isoformat(),sample["assets_csv"])
+        assets,errors=core.assets_csv(text);self.assertEqual(errors,[])
         rels,errors=core.relations_csv(sample["relationships_csv"],assets);self.assertEqual(errors,[])
-        self.assertEqual(len(core.findings(assets,sample["advisories"])),12)
+        from cyberforge import correlation
+        components,errors=correlation.parse_components(sample["components_csv"],assets);self.assertEqual(errors,[])
+        self.assertEqual(len(correlation.findings({"assets":assets,"advisories":sample["advisories"],"components":components})),17)
         esx2=core.impact(assets,rels,["esx-02"])
         self.assertTrue({"vm-db-01","orders-db","orders-api","storefront"}<=set(esx2["affected"]))
         self.assertIn("k8s-prod",{x["asset_id"] for x in esx2["redundancy"]["reduced"]})

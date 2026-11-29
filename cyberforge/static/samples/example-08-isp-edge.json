@@ -1,0 +1,69 @@
+{
+ "name": "Example 8: internet provider edge",
+ "description": "A regional internet provider: two Juniper MX204 border routers with transit and internet exchange BGP sessions, Cisco IOS XRv route reflectors, a Juniper PTX core pair, aggregation routers for home and business customers, Unbound resolvers, Routinator RPKI validators, Zabbix, Cisco ISE for TACACS+, and out-of-band management. Circuits and internet reachability are modeled as network segments. Products, versions and CVEs are real and were checked against NVD, CISA KEV and Microsoft on 2026-11-28; the company, hostnames and addresses are fictional.",
+ "assets_csv": "asset_id,type,hostname,zone,criticality,environment,site,owner,ip_address,vlan,os,os_version,vendor,model,firmware_version,software,software_version,attr.aaa,attr.authentication,attr.auto_updates,attr.bgp_asn,attr.bgp_peers,attr.config_backup,attr.deployment,attr.endpoint_protection,attr.internet_facing,attr.language,attr.language_version,attr.last_patched,attr.listening_ports,attr.mgmt_access,attr.mgmt_protocols,attr.os_build,attr.routing_protocols,attr.snmp_version\nnet-transit-a,network_segment,Transit A 100G circuit,Edge,5,production,pop-1,Transit A,192.0.2.0/31,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-transit-b,network_segment,Transit B 100G circuit,Edge,5,production,pop-1,Transit B,192.0.2.2/31,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-ixp,network_segment,IXP peering LAN,Edge,4,production,pop-1,Internet exchange,198.51.100.0/24,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-upstream,network_segment,Internet reachability,Edge,5,production,pop-1,NOC,,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-core,network_segment,Backbone,Core,5,production,pop-1,NOC,10.0.0.0/16,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-mgmt,network_segment,Out-of-band management,Management,4,production,pop-1,NOC,172.16.0.0/24,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-ftth,network_segment,FTTH customers,Access,5,production,pop-1,NOC,100.64.0.0/16,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-biz,network_segment,Business customers,Access,5,production,pop-1,NOC,203.0.113.0/24,,,,,,,,,,,,,,,,,,,,,,,,,,\nbr-01,router,border-01,Edge,5,production,pop-1,NOC,192.0.2.1,,,,Juniper Networks,MX204,21.4R3-S4,,,tacacs,,,64500,\"[{\"\"neighbor\"\": \"\"192.0.2.0\"\", \"\"remote_asn\"\": 64496, \"\"description\"\": \"\"Transit A\"\", \"\"auth\"\": \"\"tcp-ao\"\", \"\"max_prefix\"\": 1200000, \"\"rpki_rov\"\": true, \"\"inbound_filter\"\": true}, {\"\"neighbor\"\": \"\"198.51.100.250\"\", \"\"remote_asn\"\": 64498, \"\"description\"\": \"\"IXP route server\"\", \"\"auth\"\": \"\"md5\"\", \"\"max_prefix\"\": 200000, \"\"rpki_rov\"\": true, \"\"inbound_filter\"\": true}, {\"\"neighbor\"\": \"\"198.51.100.77\"\", \"\"remote_asn\"\": 64499, \"\"description\"\": \"\"Content network (IXP bilateral)\"\", \"\"auth\"\": \"\"none\"\", \"\"max_prefix\"\": null, \"\"rpki_rov\"\": true, \"\"inbound_filter\"\": false}]\",true,,,true,,,{{days_ago:1000}},,out_of_band,\"ssh, netconf\",,\"bgp, isis\",v3\nbr-02,router,border-02,Edge,5,production,pop-1,NOC,192.0.2.3,,,,Juniper Networks,MX204,21.4R3-S4,,,tacacs,,,64500,\"[{\"\"neighbor\"\": \"\"192.0.2.2\"\", \"\"remote_asn\"\": 64497, \"\"description\"\": \"\"Transit B\"\", \"\"auth\"\": \"\"none\"\", \"\"max_prefix\"\": 1200000, \"\"rpki_rov\"\": false, \"\"inbound_filter\"\": true}, {\"\"neighbor\"\": \"\"198.51.100.251\"\", \"\"remote_asn\"\": 64498, \"\"description\"\": \"\"IXP route server\"\", \"\"auth\"\": \"\"md5\"\", \"\"max_prefix\"\": 200000, \"\"rpki_rov\"\": true, \"\"inbound_filter\"\": true}]\",true,,,true,,,{{days_ago:1000}},,out_of_band,\"ssh, netconf\",,\"bgp, isis\",v3\nrr-01,router,rr-01,Core,5,production,pop-1,NOC,10.0.0.1,,,,Cisco,IOS XRv 9000,7.9.2,,,tacacs,,,64500,,true,,,,,,{{days_ago:200}},,out_of_band,\"ssh, netconf\",,\"bgp, isis\",v3\nrr-02,router,rr-02,Core,5,production,pop-1,NOC,10.0.0.2,,,,Cisco,IOS XRv 9000,7.9.2,,,tacacs,,,64500,,true,,,,,,{{days_ago:200}},,out_of_band,\"ssh, netconf\",,\"bgp, isis\",v3\ncore-01,router,core-01,Core,5,production,pop-1,NOC,10.0.0.11,,,,Juniper Networks,PTX10001-36MR,23.2R2-EVO,,,tacacs,,,,,true,,,,,,{{days_ago:150}},,out_of_band,\"ssh, netconf\",,\"isis, mpls\",v3\ncore-02,router,core-02,Core,5,production,pop-1,NOC,10.0.0.12,,,,Juniper Networks,PTX10001-36MR,23.2R2-EVO,,,tacacs,,,,,true,,,,,,{{days_ago:150}},,out_of_band,\"ssh, netconf\",,\"isis, mpls\",v3\nagg-ftth,router,bng-ftth-01,Access,5,production,pop-1,NOC,10.0.2.1,,,,Juniper Networks,MX480,22.4R3,,,tacacs,,,,,true,,,,,,{{days_ago:300}},,out_of_band,\"ssh, netconf\",,isis,v3\nagg-biz,router,agg-biz-01,Access,5,production,pop-1,NOC,10.0.2.2,,,,Cisco,ASR 1002-HX,17.9.3,,,local,,,,,false,,,,,,{{days_ago:1150}},,internal,\"telnet, ssh, http\",,\"isis, bgp\",v2c\ndns-01,server,resolver-01,Services,5,production,pop-1,NOC,10.0.3.53,,Debian,12,Dell,PowerEdge R650,,,,,,true,,,,,true,,,,{{days_ago:28}},\"53/udp, 53/tcp\",,,6.1.0-27-amd64,,\ndns-02,server,resolver-02,Services,5,production,pop-1,NOC,10.0.3.54,,Debian,12,Dell,PowerEdge R650,,,,,,true,,,,,true,,,,{{days_ago:28}},\"53/udp, 53/tcp\",,,6.1.0-27-amd64,,\nrpki-01,server,rpki-01,Services,4,production,pop-1,NOC,10.0.3.81,,Debian,12,Dell,PowerEdge R650,,,,,,true,,,,,true,,,,{{days_ago:28}},\"3323/tcp, 8323/tcp\",,,6.1.0-27-amd64,,\nrpki-02,server,rpki-02,Services,4,production,pop-1,NOC,10.0.3.82,,Debian,12,Dell,PowerEdge R650,,,,,,true,,,,,true,,,,{{days_ago:28}},\"3323/tcp, 8323/tcp\",,,6.1.0-27-amd64,,\nnms-01,server,nms-01,Management,3,production,pop-1,NOC,172.16.0.20,,Debian,12,Dell,PowerEdge R650,,,,,,true,,,,,true,,,,{{days_ago:28}},\"443/tcp, 162/udp\",,,6.1.0-27-amd64,,\naaa-01,server,ise-01,Management,4,production,pop-1,NOC,172.16.0.30,,Debian,12,Dell,PowerEdge R650,,,,,,true,,,,,true,,,,{{days_ago:28}},\"49/tcp, 443/tcp\",,,6.1.0-27-amd64,,\nresolver,dns,\"Recursive DNS (Unbound, anycast)\",Services,5,production,pop-1,NOC,,,,,,,,Unbound,1.19.0,,,,,,,,,,,,,\"53/udp, 53/tcp\",,,,,\nrpki,service,RPKI validator (Routinator),Services,4,production,pop-1,NOC,,,,,,,,Routinator,0.12.1,,,,,,,bare_metal,,,rust,1.71,,\"3323/tcp, 8323/tcp\",,,,,\nnms,application,Network monitoring (Zabbix),Management,3,production,pop-1,NOC,,,,,,,,Zabbix,6.0.23,,sso,,,,,,,,,,,,,,,,\ntacacs,identity,TACACS+ (Cisco ISE),Management,4,production,pop-1,NOC,,,,,,,,Cisco Identity Services Engine,3.3 Patch 4,,mfa,,,,,,,,,,,,,,,,\noob,other,Console server,Management,4,production,pop-1,NOC,172.16.0.2,,,,Opengear,CM8148,,,,,,,,,,,,,,,,,,,,,\n",
+ "relationships_csv": "source_id,target_id,relation_type,group\nbr-01,net-transit-a,attached_to,upstream\nbr-01,net-ixp,attached_to,upstream\nbr-02,net-transit-b,attached_to,upstream\nbr-02,net-ixp,attached_to,upstream\nbr-01,net-core,attached_to,\nbr-02,net-core,attached_to,\nrr-01,net-core,attached_to,\nrr-02,net-core,attached_to,\nagg-ftth,net-core,attached_to,\nagg-biz,net-core,attached_to,\ndns-01,net-core,attached_to,\ndns-02,net-core,attached_to,\nrpki-01,net-core,attached_to,\nrpki-02,net-core,attached_to,\nnet-core,core-01,depends_on,core\nnet-core,core-02,depends_on,core\nnet-upstream,br-01,depends_on,border\nnet-upstream,br-02,depends_on,border\nnet-upstream,rr-01,depends_on,reflectors\nnet-upstream,rr-02,depends_on,reflectors\nnet-ftth,agg-ftth,depends_on,\nnet-ftth,net-upstream,depends_on,\nnet-ftth,resolver,depends_on,\nnet-biz,agg-biz,depends_on,\nnet-biz,net-upstream,depends_on,\nnet-biz,resolver,depends_on,\nresolver,dns-01,runs_on,anycast\nresolver,dns-02,runs_on,anycast\nresolver,net-upstream,depends_on,\nrpki,rpki-01,runs_on,pair\nrpki,rpki-02,runs_on,pair\nnms,nms-01,runs_on,\ntacacs,aaa-01,runs_on,\nnms-01,net-mgmt,attached_to,\naaa-01,net-mgmt,attached_to,\noob,net-mgmt,attached_to,\nbr-01,rpki,connects_to,\nbr-01,tacacs,connects_to,\nbr-02,rpki,connects_to,\nbr-02,tacacs,connects_to,\n",
+ "components_csv": "asset_id,ecosystem,name,version,public\nrpki,crates.io,routinator,0.12.1,true\nrpki,crates.io,bcder,0.7.2,true\nrpki,crates.io,rpki,0.16.1,true\n",
+ "advisories": [
+  {
+   "id": "CVE-2023-4481",
+   "component": "firmware",
+   "product": "MX204",
+   "affected_version": "21.4R3-S4",
+   "fixed_version": "21.4R3-S5",
+   "severity": 7.5,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). A malformed BGP UPDATE attribute can reset sessions"
+  },
+  {
+   "id": "CVE-2023-20198",
+   "component": "firmware",
+   "product": "ASR 1002-HX",
+   "affected_version": "17.9.3",
+   "fixed_version": "17.9.4a",
+   "severity": 10.0,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Web UI privilege escalation; exploited when the HTTP server is enabled"
+  },
+  {
+   "id": "CVE-2023-50387",
+   "component": "software",
+   "product": "Unbound",
+   "affected_version": "1.19.0",
+   "fixed_version": "1.19.1",
+   "severity": 7.5,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). KeyTrap DNSSEC validation denial of service"
+  },
+  {
+   "id": "CVE-2023-39915",
+   "component": "software",
+   "product": "Routinator",
+   "affected_version": "0.12.1",
+   "fixed_version": "0.12.2",
+   "severity": 7.5,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). Crash on malformed RPKI objects; routers keep the last validated data"
+  },
+  {
+   "id": "CVE-2023-39916",
+   "component": "software",
+   "product": "Routinator",
+   "affected_version": "0.12.1",
+   "fixed_version": "0.12.2",
+   "severity": 6.5,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2025-20281",
+   "component": "software",
+   "product": "Cisco Identity Services Engine",
+   "affected_version": "3.3 Patch 4",
+   "fixed_version": "3.3 Patch 7",
+   "severity": 10.0,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Unauthenticated remote code execution as root"
+  }
+ ]
+}

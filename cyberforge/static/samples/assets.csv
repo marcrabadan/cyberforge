@@ -1,8 +1,8 @@
 asset_id,type,hostname,zone,criticality,environment,site,owner,ip_address,vlan,os,os_version,vendor,model,firmware_version,software,software_version
-fw-01,firewall,edge-fw-01,Perimeter,5,production,dc-1,Network team,198.51.100.1,,,,ExampleNet,EdgeGuard 3000,7.2.1,,
+fw-01,firewall,edge-fw-01,Perimeter,5,production,dc-1,Network team,198.51.100.1,,,,Fortinet,FortiGate 100F,7.4.8,,
 net-app,network_segment,Application VLAN 20,Application,5,production,dc-1,Network team,10.0.20.0/24,20,,,,,,,
-esx-01,hypervisor,esx-01,Infrastructure,5,production,dc-1,Platform team,10.0.0.11,,ExampleHV,8.0,ExampleCompute,XC-2400,2.1,,
-vm-app-01,virtual_machine,vm-app-01,Application,4,production,dc-1,Platform team,10.0.20.10,,ExampleOS,6.1,,,,,
-vm-db-01,virtual_machine,vm-db-01,Data,5,production,dc-1,Platform team,10.0.20.11,,ExampleOS,6.1,,,,,
-orders-db,database,orders-db,Data,5,production,dc-1,Orders team,,,,,,,,ExampleDB,16.2
-orders-api,service,orders-api,Application,5,production,dc-1,Orders team,,,,,,,,ExampleRuntime,21
+esx-01,hypervisor,esx-01,Infrastructure,5,production,dc-1,Platform team,10.0.0.11,,VMware ESXi,8.0 Update 3,Dell,PowerEdge R750,,,
+vm-app-01,virtual_machine,vm-app-01,Application,4,production,dc-1,Platform team,10.0.20.10,,Ubuntu,22.04,,,,,
+vm-db-01,virtual_machine,vm-db-01,Data,5,production,dc-1,Platform team,10.0.20.11,,Ubuntu,22.04,,,,,
+orders-db,database,orders-db,Data,5,production,dc-1,Orders team,,,,,,,,PostgreSQL,16.4
+orders-api,service,orders-api,Application,5,production,dc-1,Orders team,,,,,,,,Python,3.12

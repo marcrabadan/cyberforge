@@ -1,0 +1,83 @@
+{
+ "name": "Example 5: virtualized server room",
+ "description": "A company server room: two Aruba core switches, three VMware ESXi hosts sharing one NetApp SAN, Windows Server virtual machines for Active Directory, files, Business Central and SQL Server, vCenter, and a physical Veeam backup server. Virtual machines run on the cluster as a redundancy group. Products, versions and CVEs are real and were checked against NVD, CISA KEV and Microsoft on 2026-11-28; the company, hostnames and addresses are fictional.",
+ "assets_csv": "asset_id,type,hostname,zone,criticality,environment,site,owner,ip_address,vlan,os,os_version,vendor,model,firmware_version,software,software_version,attr.aaa,attr.authentication,attr.auto_updates,attr.config_backup,attr.data_classification,attr.disk_encryption,attr.endpoint_protection,attr.internet_facing,attr.language,attr.last_patched,attr.mgmt_access,attr.mgmt_protocols,attr.os_build,attr.snmp_version\nfw-01,firewall,fw-01,Perimeter,5,production,hq,IT team,10.50.0.1,,,,Fortinet,FortiGate 80F,7.4.8,,,radius,,,true,,,,true,,{{days_ago:30}},internal,\"https, ssh\",,v3\nsw-01,switch,core-sw-01,Core,5,production,hq,IT team,10.50.99.2,,,,HPE Aruba Networking,CX 6300M,10.13,,,radius,,,true,,,,,,,out_of_band,\"ssh, https\",,v3\nsw-02,switch,core-sw-02,Core,5,production,hq,IT team,10.50.99.3,,,,HPE Aruba Networking,CX 6300M,10.13,,,radius,,,true,,,,,,,out_of_band,\"ssh, https\",,v3\nnet-servers,network_segment,Server VLAN 10,Servers,5,production,hq,IT team,10.50.10.0/24,10,,,,,,,,,,,,,,,,,,,,,\nnet-users,network_segment,User VLAN 20,Office,4,production,hq,IT team,10.50.20.0/24,20,,,,,,,,,,,,,,,,,,,,,\nnet-storage,network_segment,Storage VLAN 30,Storage,5,production,hq,IT team,10.50.30.0/24,30,,,,,,,,,,,,,,,,,,,,,\nnet-mgmt,network_segment,Management VLAN 99,Management,4,production,hq,IT team,10.50.99.0/24,99,,,,,,,,,,,,,,,,,,,,,\nsan-01,storage,san-01,Storage,5,production,hq,IT team,10.50.30.10,,,,NetApp,AFF A250,9.14.1,,,,,,true,,,,,,{{days_ago:210}},internal,\"https, ssh\",,v2c\nhv-01,hypervisor,hv-01,Servers,5,production,hq,IT team,10.50.10.21,,VMware ESXi,8.0 Update 3,Dell,PowerEdge R750,,,,,,false,,,,true,,,{{days_ago:800}},,,24022510,\nhv-02,hypervisor,hv-02,Servers,5,production,hq,IT team,10.50.10.22,,VMware ESXi,8.0 Update 3,Dell,PowerEdge R750,,,,,,false,,,,true,,,{{days_ago:800}},,,24022510,\nhv-03,hypervisor,hv-03,Servers,5,production,hq,IT team,10.50.10.23,,VMware ESXi,7.0 Update 3q,Dell,PowerEdge R740,,,,,,false,,,,true,,,{{days_ago:900}},,,23794027,\nvm-dc-01,virtual_machine,dc-01,Servers,5,production,hq,IT team,10.50.10.31,,Windows Server,2019,,,,,,,,true,,,,true,,,{{days_ago:15}},,,10.0.17763.9487,\nvm-dc-02,virtual_machine,dc-02,Servers,5,production,hq,IT team,10.50.10.32,,Windows Server,2019,,,,,,,,true,,,,true,,,{{days_ago:1000}},,,10.0.17763.5458,\nvm-files,virtual_machine,files-01,Servers,4,production,hq,IT team,10.50.10.40,,Windows Server,2022,,,,,,,,true,,,,true,,,{{days_ago:15}},,,10.0.20348.5870,\nvm-erp,virtual_machine,erp-app-01,Servers,5,production,hq,IT team,10.50.10.50,,Windows Server,2022,,,,,,,,true,,,,true,,,{{days_ago:15}},,,10.0.20348.5870,\nvm-erpdb,virtual_machine,erp-db-01,Servers,5,production,hq,IT team,10.50.10.51,,Windows Server,2022,,,,,,,,true,,,,true,,,{{days_ago:15}},,,10.0.20348.5870,\nvm-mgr,virtual_machine,vcsa-01,Management,3,production,hq,IT team,10.50.99.60,,VMware Photon OS,4.0,,,,,,,,false,,,,false,,,{{days_ago:700}},,,,\nbackup-01,server,backup-01,Storage,4,production,hq,IT team,10.50.30.20,,Windows Server,2019,Dell,PowerEdge R550,,,,,,false,,,,false,,,{{days_ago:900}},,,10.0.17763.5820,\ndirectory,identity,Active Directory,Servers,5,production,hq,IT team,,,,,,,,Active Directory Domain Services,2019,,mfa,,,restricted,,,,,,,,,\ninternal-dns,dns,Internal DNS,Servers,5,production,hq,IT team,,,,,,,,Windows Server DNS,2019,,,,,,,,,,,,,,\nfile-shares,application,File shares,Servers,4,production,hq,IT team,,,,,,,,Windows File Server (SMB),2022,,sso,,,confidential,,,,,,,,,\nerp,application,ERP (Business Central),Servers,5,production,hq,Finance,,,,,,,,Microsoft Dynamics 365 Business Central,24.0,,sso,,,restricted,,,,other,,,,,\nerp-db,database,ERP database (SQL Server),Servers,5,production,hq,Finance,,,,,,,,Microsoft SQL Server,2022,,sso,,,restricted,,,,,,,,,\nvirt-manager,application,vCenter Server,Management,3,production,hq,IT team,,,,,,,,VMware vCenter Server,8.0 Update 1c,,sso,,,,,,,,,,,,\nbackup,application,Backup (Veeam),Storage,5,production,hq,IT team,,,,,,,,Veeam Backup & Replication,12.1.2.172,,local,,,,,,,,,,,,\npc-finance,pc,Finance PC,Office,3,production,hq,IT team,10.50.20.101,,Windows 11,24H2,Lenovo,ThinkCentre M70q Gen 4,,,,,,true,,,true,true,,,{{days_ago:12}},,,10.0.26100.9974,\npc-it,pc,IT admin PC,Office,4,production,hq,IT team,10.50.20.102,,Windows 11,24H2,Lenovo,ThinkCentre M70q Gen 4,,,,,,true,,,true,true,,,{{days_ago:12}},,,10.0.26100.9974,\n",
+ "relationships_csv": "source_id,target_id,relation_type,group\nnet-servers,sw-01,depends_on,core\nnet-servers,sw-02,depends_on,core\nnet-users,sw-01,depends_on,core\nnet-users,sw-02,depends_on,core\nnet-storage,sw-01,depends_on,core\nnet-storage,sw-02,depends_on,core\nnet-mgmt,sw-01,depends_on,core\nnet-mgmt,sw-02,depends_on,core\nfw-01,net-servers,attached_to,\nsan-01,net-storage,attached_to,\nhv-01,net-servers,attached_to,\nhv-01,net-storage,attached_to,\nhv-01,san-01,depends_on,\nhv-02,net-servers,attached_to,\nhv-02,net-storage,attached_to,\nhv-02,san-01,depends_on,\nhv-03,net-servers,attached_to,\nhv-03,net-storage,attached_to,\nhv-03,san-01,depends_on,\nvm-dc-01,hv-01,runs_on,cluster\nvm-dc-01,hv-02,runs_on,cluster\nvm-dc-01,hv-03,runs_on,cluster\nvm-dc-01,net-servers,attached_to,\nvm-dc-02,hv-01,runs_on,cluster\nvm-dc-02,hv-02,runs_on,cluster\nvm-dc-02,hv-03,runs_on,cluster\nvm-dc-02,net-servers,attached_to,\nvm-files,hv-01,runs_on,cluster\nvm-files,hv-02,runs_on,cluster\nvm-files,hv-03,runs_on,cluster\nvm-files,net-servers,attached_to,\nvm-erp,hv-01,runs_on,cluster\nvm-erp,hv-02,runs_on,cluster\nvm-erp,hv-03,runs_on,cluster\nvm-erp,net-servers,attached_to,\nvm-erpdb,hv-01,runs_on,cluster\nvm-erpdb,hv-02,runs_on,cluster\nvm-erpdb,hv-03,runs_on,cluster\nvm-erpdb,net-servers,attached_to,\nvm-mgr,hv-01,runs_on,cluster\nvm-mgr,hv-02,runs_on,cluster\nvm-mgr,hv-03,runs_on,cluster\nvm-mgr,net-mgmt,attached_to,\ndirectory,vm-dc-01,runs_on,dcs\ndirectory,vm-dc-02,runs_on,dcs\ninternal-dns,vm-dc-01,runs_on,dcs\ninternal-dns,vm-dc-02,runs_on,dcs\nfile-shares,vm-files,runs_on,\nerp,vm-erp,runs_on,\nerp-db,vm-erpdb,runs_on,\nvirt-manager,vm-mgr,runs_on,\nbackup,backup-01,runs_on,\nbackup-01,net-storage,attached_to,\nerp,erp-db,depends_on,\nerp,directory,depends_on,\nerp,internal-dns,depends_on,\nfile-shares,directory,depends_on,\npc-finance,net-users,attached_to,\npc-finance,erp,connects_to,\npc-finance,file-shares,connects_to,\npc-it,net-users,attached_to,\npc-it,erp,connects_to,\npc-it,file-shares,connects_to,\nbackup,san-01,connects_to,\nbackup,erp-db,connects_to,\nvirt-manager,hv-01,connects_to,\nvirt-manager,hv-02,connects_to,\nvirt-manager,hv-03,connects_to,\n",
+ "components_csv": "asset_id,ecosystem,name,version,public\npc-finance,Application,Microsoft 365 Apps,2410,false\n",
+ "advisories": [
+  {
+   "id": "CVE-2025-22224",
+   "component": "os",
+   "product": "VMware ESXi",
+   "affected_version": "8.0 Update 3",
+   "fixed_version": "8.0 Update 3d",
+   "severity": 8.2,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). VMCI escape from a virtual machine to the host"
+  },
+  {
+   "id": "CVE-2025-22224",
+   "component": "os",
+   "product": "VMware ESXi",
+   "affected_version": "7.0 Update 3q",
+   "fixed_version": "7.0 Update 3s",
+   "severity": 8.2,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). VMCI escape from a virtual machine to the host"
+  },
+  {
+   "id": "CVE-2024-37085",
+   "component": "os",
+   "product": "VMware ESXi",
+   "affected_version": "7.0 Update 3q",
+   "fixed_version": "",
+   "severity": 7.2,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Active Directory group bypass; no fix for 7.0, apply the vendor workaround"
+  },
+  {
+   "id": "CVE-2023-34048",
+   "component": "software",
+   "product": "VMware vCenter Server",
+   "affected_version": "8.0 Update 1c",
+   "fixed_version": "8.0 Update 1d",
+   "severity": 9.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2024-40711",
+   "component": "software",
+   "product": "Veeam Backup & Replication",
+   "affected_version": "12.1.2.172",
+   "fixed_version": "12.2.0.334",
+   "severity": 9.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Used by ransomware groups"
+  },
+  {
+   "id": "CVE-2024-38063",
+   "component": "os",
+   "product": "Windows Server",
+   "affected_version": "2019",
+   "fixed_version": "",
+   "severity": 9.8,
+   "known_exploited": false,
+   "source": "Microsoft Security Update Guide; NVD (checked 2026-11-28)",
+   "fixed_patch": "KB5043050",
+   "fixed_build": "10.0.17763.6293"
+  },
+  {
+   "id": "CVE-2025-62215",
+   "component": "os",
+   "product": "Windows Server",
+   "affected_version": "2019",
+   "fixed_version": "",
+   "severity": 7.0,
+   "known_exploited": true,
+   "source": "Microsoft Security Update Guide; NVD; CISA KEV (checked 2026-11-28)",
+   "fixed_patch": "KB5068791",
+   "fixed_build": "10.0.17763.8027"
+  }
+ ]
+}

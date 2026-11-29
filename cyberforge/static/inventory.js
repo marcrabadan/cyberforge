@@ -3,7 +3,7 @@
    adapts to the asset type, and the layered topology. Saves go through the revision-checked design
    API, and a save is refused when the asset changed since it was opened, so concurrent edits are not
    silently overwritten. */
-let assetCatalog=null,invSelected="",invIsNew=false,invQuality="",invRel=null,invIdTouched=false,invReopen=false,invBaseline="",invIdx=null,invSearchTimer=0;
+let assetCatalog=null,invSelected="",invIsNew=false,invQuality="",invRel=null,invIdTouched=false,invReopen=false,invBaseline="",invIdx=null,invSearchTimer=0,invOpenedForm="",invSwFor=null;
 const INV_EDITED=["runs_on","attached_to","depends_on","connects_to"];
 const INV_CONTROLS=[["mfa","MFA"],["backup","Backup"],["monitoring","Monitoring"],["segmentation","Segmentation"]];
 const INV_ENV={production:"Production",staging:"Staging",test:"Test",development:"Development",dr:"Disaster recovery"};
@@ -17,7 +17,10 @@ function invLayers(){return assetCatalog?.layers||[{id:"other",label:"Assets"}]}
 function invBuildIndex(p){
   const byId=new Map(p.assets.map(a=>[a.asset_id,a])),out=new Map(),inc=new Map();
   for(const r of p.relationships){if(!out.has(r.source_id))out.set(r.source_id,[]);out.get(r.source_id).push(r);if(!inc.has(r.target_id))inc.set(r.target_id,[]);inc.get(r.target_id).push(r)}
-  invIdx={project:p,byId,out,inc};
+  const findings=new Map(),components=new Map();
+  for(const f of p.findings||[]){if(!findings.has(f.asset_id))findings.set(f.asset_id,[]);findings.get(f.asset_id).push(f)}
+  for(const c of p.components||[]){if(!components.has(c.asset_id))components.set(c.asset_id,[]);components.get(c.asset_id).push(c)}
+  invIdx={project:p,byId,out,inc,findings,components};
 }
 function idx(){if(!invIdx||invIdx.project!==project)invBuildIndex(project);return invIdx}
 function invAsset(id){return project?idx().byId.get(id):undefined}
@@ -48,12 +51,13 @@ function invQualityCheck(p){
   const networked=a=>(i.out.get(a.asset_id)||[]).some(r=>r.relation_type==="attached_to"||(r.relation_type==="depends_on"&&layer(i.byId.get(r.target_id)||{type:""})==="network"));
   const versionable=a=>(invType(a.type).fields||[]).some(f=>f==="software_version"||f==="os_version"||f==="firmware_version");
   return {
-    unplaced:hasHosts?p.assets.filter(a=>["platform","application"].includes(layer(a))&&!placed(a)):[],
+    unplaced:hasHosts?p.assets.filter(a=>["platform","application"].includes(layer(a))&&!placed(a)&&!["saas","serverless"].includes((a.attributes||{}).deployment)):[],
     network:hasSegments?p.assets.filter(a=>["compute","endpoint"].includes(layer(a))&&a.type!=="kubernetes_cluster"&&!networked(a)):[],
-    version:p.assets.filter(a=>versionable(a)&&!invHasVersion(a)),
+    version:p.assets.filter(a=>versionable(a)&&!invHasVersion(a)&&!["saas","serverless"].includes((a.attributes||{}).deployment)),
+    sbom:p.assets.filter(a=>["platform","application"].includes(layer(a))&&["container","kubernetes","virtual_machine","bare_metal"].includes((a.attributes||{}).deployment)&&!(i.components.get(a.asset_id)||[]).length),
   };
 }
-const INV_QUALITY={unplaced:["without a host","Record where it runs so host failures reach it."],network:["without a network","Attach it to a segment so network failures reach it."],version:["without product and version","Exposure cannot match advisories to it."]};
+const INV_QUALITY={unplaced:["without a host","Record where it runs so host failures reach it."],network:["without a network","Attach it to a segment so network failures reach it."],version:["without product and version","Exposure cannot match advisories to it."],sbom:["without an SBOM","Import its software list so dependency vulnerabilities can be checked."]};
 
 function invSummary(p){
   const root=$("inventorySummary");root.replaceChildren();if(!p)return;
@@ -62,7 +66,7 @@ function invSummary(p){
     const b=el("button",null,"count-chip");b.type="button";b.append(el("strong",n),document.createTextNode(" "+layer.label));
     b.addEventListener("click",()=>{$("invLayer").value=layer.id;invQuality="";invList()});counts.append(b)}
   const n=k=>p.relationships.filter(r=>r.relation_type===k).length;
-  counts.append(el("span",n("runs_on")+" placements, "+n("attached_to")+" network attachments, "+n("depends_on")+" dependencies","summary-line"));
+  counts.append(el("span",n("runs_on")+" placements, "+n("attached_to")+" network attachments, "+n("depends_on")+" dependencies, "+(p.components||[]).length+" software components, "+(p.findings||[]).length+" vulnerability candidates","summary-line"));
   root.append(counts);
   const q=invQualityCheck(p),gaps=el("div",null,"inv-quality");
   for(const [key,[label,why]] of Object.entries(INV_QUALITY)){if(!q[key].length)continue;
@@ -86,7 +90,10 @@ function invItem(a,gaps){
   if(a.asset_id===invSelected)b.setAttribute("aria-current","true");
   const top=el("span",null,"inv-item-top");top.append(el("span",a.hostname,"name"),el("span","C"+a.criticality,"crit-tag"+(a.criticality>=4?" high":"")));
   const detail=a.type==="network_segment"?[a.vlan?"VLAN "+a.vlan:"",a.ip_address].filter(Boolean).join(" "):(a.software?(a.software+" "+(a.software_version||"")).trim():a.os?(a.os+" "+(a.os_version||"")).trim():"");
-  b.append(top,el("span",[invShort(a.type),a.zone,detail,invPlacementText(a.asset_id)].filter(Boolean).join(", "),"meta"));
+  const at=a.attributes||{},image=at.container_image?at.container_image.split("/").pop():"",lang=at.language?(invAttrSpec("language").options?.[at.language]||at.language)+(at.language_version?" "+at.language_version:""):"";
+  b.append(top,el("span",[invShort(a.type),a.zone,detail,lang,image?"image "+image:"",invPlacementText(a.asset_id)].filter(Boolean).join(", "),"meta"));
+  const vulns=idx().findings.get(a.asset_id)||[];
+  if(vulns.length){const kev=vulns.filter(f=>f.known_exploited||invKev().has(f.advisory_id)).length;const v=el("span",null,"flags");v.append(badge(vulns.length+" vulnerability candidate"+(vulns.length===1?"":"s")+(kev?", "+kev+" known exploited":""),kev?"bad":"warn"));b.append(v)}
   const flags=Object.keys(INV_QUALITY).filter(k=>gaps[k].has(a.asset_id));
   if(flags.length){const f=el("span",null,"flags");for(const k of flags)f.append(badge(INV_QUALITY[k][0].replace("without ","no "),"warn"));b.append(f)}
   b.addEventListener("click",()=>invOpen(a.asset_id));
@@ -215,8 +222,11 @@ function invOpen(id){
   for(const [field,fid] of Object.entries(INV_FIELD_IDS))$(fid).value=a[field]||"";
   const ctl=project.controls?.[id]||{};for(const [key] of INV_CONTROLS)$("invCtl-"+key).value=ctl[key]||"unknown";
   for(const b of ["invDelete","invSimulate","invRehearse"])$(b).disabled=false;
-  invShowFields(a);invFillDatalists();invContext(id);invRenderRelations();invList();invDrawMap();
+  invShowFields(a);invRenderAttrs(a.attributes||{},a);invSoftware(id);invFillDatalists();invContext(id);invRenderRelations();invList();invDrawMap();
+  invOpenedForm=invFormState();
 }
+function invFormState(){try{return JSON.stringify(invCollect())}catch(e){return "invalid:"+e.message}}
+function invDirty(){return !invIsNew&&!!invSelected&&invFormState()!==invOpenedForm}
 function invStartNew(){
   if(!project)throw Error("Select or create a project first");
   if(!assetCatalog)throw Error("Asset types could not be loaded; reload the page");
@@ -228,10 +238,10 @@ function invStartNew(){
   const layer=$("invLayer").value,firstOfLayer=assetCatalog.types.find(t=>t.layer===layer);$("invType").value=firstOfLayer?.type||"server";
   for(const [key] of INV_CONTROLS)$("invCtl-"+key).value="unknown";
   for(const b of ["invDelete","invSimulate","invRehearse"])$(b).disabled=true;
-  invShowFields(null);invFillDatalists();$("invContext").replaceChildren();invRenderRelations();invList();
+  invShowFields(null);invRenderAttrs({},null);invSoftware(null);invFillDatalists();$("invContext").replaceChildren();invRenderRelations();invList();
   $("invName").focus();
 }
-$("invType").addEventListener("change",()=>invShowFields(invIsNew?null:invAsset(invSelected)));
+$("invType").addEventListener("change",()=>{const a=invIsNew?null:invAsset(invSelected),values={...(a?.attributes||{}),...invReadAttrs()};invShowFields(a);invRenderAttrs(values,a)});
 $("invId").addEventListener("input",()=>{invIdTouched=true});
 $("invName").addEventListener("input",()=>{if(invIsNew&&!invIdTouched)$("invId").value=$("invName").value.toLowerCase().replace(/[^a-z0-9_.-]+/g,"-").replace(/^[^a-z0-9]+|-+$/g,"").slice(0,64)});
 function invClose(){invSelected="";invIsNew=false;invRel=null;invBaseline="";$("invForm").hidden=true;$("invEditorHint").hidden=false;$("invEditorTitle").textContent="Select an asset"}
@@ -262,6 +272,8 @@ function invCollect(){
   for(const t of R.talks)links.push(invLink(a.asset_id,t,"connects_to",""));
   const keys=new Set();for(const l of links){const k=l.target_id+"|"+l.relation_type;if(keys.has(k))throw Error(invName(l.target_id)+" appears twice as "+l.relation_type.replace("_"," "));keys.add(k)}
   const controls=Object.fromEntries(INV_CONTROLS.map(([k])=>[k,$("invCtl-"+k).value]));
+  // Attributes shown in the form come from it; others keep their stored values.
+  a.attributes={...Object.fromEntries(Object.entries(existing.attributes||{}).filter(([k])=>!invRendered.has(k))),...invReadAttrs()};
   return {asset:a,links,controls};
 }
 function invDropOrphanGroups(rels){
@@ -298,10 +310,10 @@ bind("invSave",async()=>{
 bind("invCancel",async()=>{if(invIsNew)invClose();else invOpen(invSelected)});
 bind("invDelete",async()=>{
   const id=invSelected;if(!id)return;
-  const incoming=invIn(id).length,outgoing=invOut(id).length;
-  if(!window.confirm("Delete "+invName(id)+"? Its "+incoming+" incoming and "+outgoing+" outgoing relationships are removed too."))return;
+  const incoming=invIn(id).length,outgoing=invOut(id).length,software=(idx().components.get(id)||[]).length;
+  if(!window.confirm("Delete "+invName(id)+"? Its "+incoming+" incoming and "+outgoing+" outgoing relationships"+(software?" and its "+software+" software components":"")+" are removed too."))return;
   const saved=await invSaveDesign(d=>{
-    invGuard(d,id);
+    invGuard(d,id);d.cascade_components=true;
     d.assets=d.assets.filter(a=>a.asset_id!==id);d.relationships=d.relationships.filter(r=>r.source_id!==id&&r.target_id!==id);delete d.controls[id];delete d.layout[id];
   }).catch(e=>invOnConflict(e,id));
   if(!saved)return;
@@ -313,6 +325,142 @@ bind("invAddGroup",async()=>{if(!invRel)return;let n=invRel.groups.length+1;whil
 $("invSearch").addEventListener("input",()=>{clearTimeout(invSearchTimer);invSearchTimer=setTimeout(invList,150)});
 for(const id of ["invLayer","invView"])$(id).addEventListener("change",invList);
 
+/* ---------- Security attributes ---------- */
+let invRendered=new Set(),invPeers=[];
+function invAttrSpec(key){return assetCatalog?.attributes?.[key]||{label:key,kind:"text"}}
+function invKev(){return new Set((project?.advisories||[]).filter(v=>v.known_exploited).map(v=>v.id))}
+function invRenderAttrs(values,asset){
+  const root=$("invAttrFields");root.replaceChildren();invRendered=new Set();
+  const keys=[...new Set([...(invType($("invType").value).attributes||[]),...Object.keys(values||{})])].filter(k=>assetCatalog?.attributes?.[k]);
+  for(const key of keys){
+    const spec=invAttrSpec(key),value=(values||{})[key];
+    if(spec.kind==="bgp_peers")continue;
+    invRendered.add(key);
+    const label=el("label",spec.label+" ");let input;
+    if(spec.kind==="enum"||spec.kind==="bool"){
+      input=el("select");const none=el("option","Not set");none.value="";input.append(none);
+      for(const [v,t] of spec.kind==="bool"?[["true","Yes"],["false","No"]]:Object.entries(spec.options)){const o=el("option",t);o.value=v;input.append(o)}
+      input.value=value===undefined||value===null?"":String(value);
+    }else{
+      input=el("input");input.type=spec.kind==="int"?"number":spec.kind==="date"?"date":"text";
+      input.value=Array.isArray(value)?value.join(", "):value??"";if(spec.help)input.placeholder=spec.help;
+      if(spec.kind==="int"){input.min=spec.min??0;input.max=spec.max??""}
+    }
+    input.id="invAttr-"+key;input.dataset.kind=spec.kind;label.append(input);root.append(label);
+  }
+  const bgp=keys.includes("bgp_peers")||(invType($("invType").value).attributes||[]).includes("bgp_peers");
+  $("invBgp").hidden=!bgp;if(bgp)invRendered.add("bgp_peers");
+  invPeers=(values?.bgp_peers||[]).map(p=>({...p}));invRenderPeers();
+  $("invAttrs").hidden=!keys.length&&!bgp;
+}
+function invReadAttrs(){
+  const out={};
+  for(const key of invRendered){
+    if(key==="bgp_peers"){out.bgp_peers=invPeers.filter(p=>p.neighbor||p.remote_asn).map(p=>({...p,remote_asn:p.remote_asn===""?"":Number(p.remote_asn),max_prefix:p.max_prefix===""||p.max_prefix==null?null:Number(p.max_prefix)}));continue}
+    const input=$("invAttr-"+key);if(!input)continue;const v=input.value.trim();if(!v)continue;
+    out[key]=input.dataset.kind==="bool"?v==="true":input.dataset.kind==="int"?Number(v):v;
+  }
+  return out;
+}
+function invRenderPeers(){
+  const root=$("invBgpPeers");root.replaceChildren();
+  if(!invPeers.length){root.append(el("p","No BGP peers recorded.","summary-line"));return}
+  const t=el("table",null,"bgp-table"),h=t.createTHead().insertRow();
+  for(const c of ["Neighbor IP","Remote AS","Session auth","Max prefixes","RPKI ROV","Inbound filter","Description",""]){const th=el("th",c);th.scope="col";h.append(th)}
+  const body=t.createTBody();
+  invPeers.forEach((p,i)=>{
+    const tr=body.insertRow(),cell=node=>{tr.insertCell().append(node);return node};
+    const text=(k,type,label)=>{const x=el("input");x.type=type;x.value=p[k]??"";x.setAttribute("aria-label",label+" for peer "+(i+1));x.addEventListener("input",()=>{p[k]=x.value.trim()});return cell(x)};
+    const flag=(k,label)=>{const x=el("input");x.type="checkbox";x.checked=!!p[k];x.setAttribute("aria-label",label+" for peer "+(i+1));x.addEventListener("change",()=>{p[k]=x.checked});return cell(x)};
+    text("neighbor","text","Neighbor IP");text("remote_asn","number","Remote AS");
+    const auth=el("select");auth.setAttribute("aria-label","Session authentication for peer "+(i+1));for(const [v,t] of [["none","None"],["md5","TCP MD5"],["tcp-ao","TCP-AO"]]){const o=el("option",t);o.value=v;auth.append(o)}auth.value=p.auth||"none";auth.addEventListener("change",()=>{p.auth=auth.value});cell(auth);
+    text("max_prefix","number","Maximum prefixes");flag("rpki_rov","RPKI origin validation");flag("inbound_filter","Inbound prefix filter");text("description","text","Description");
+    const rm=el("button","Remove","link");rm.type="button";rm.setAttribute("aria-label","Remove peer "+(i+1));rm.addEventListener("click",()=>{invPeers.splice(i,1);invRenderPeers()});cell(rm);
+  });
+  const wrap=el("div",null,"table-scroll");wrap.tabIndex=0;wrap.setAttribute("role","region");wrap.setAttribute("aria-label","BGP peers");wrap.append(t);root.append(wrap);
+}
+$("invBgpAdd").addEventListener("click",()=>{invPeers.push({neighbor:"",remote_asn:"",auth:"none",max_prefix:"",rpki_rov:false,inbound_filter:false,description:""});invRenderPeers()});
+
+/* ---------- Software and vulnerabilities ---------- */
+const INV_PREVENTION=new Set(["management-exposed","cleartext-management","aaa-local","no-config-backup","auth-none","snmp-legacy","bgp-no-filter","bgp-no-auth","bgp-no-max-prefix","bgp-no-rov","image-unpinned","no-sbom","patch-overdue","disk-unencrypted","auto-updates-off","no-endpoint-protection","exposed-vulnerable","unplaced-workload","shared-prerequisite"]);
+async function invSoftware(id){
+  $("invSwNew").hidden=!!id;$("invSwBody").hidden=!id;for(const x of ["invSwResult","invVulns","invChecks"])$(x).replaceChildren();
+  if(invSwFor!==id){
+    // A file, privacy choice or result chosen for one asset must never be applied to another.
+    invSwFor=id;$("invSwFile").value="";$("invSwPublic").checked=false;$("invSwPrivate").value="";$("invSwApply").checked=true;$("invOsvConsent").checked=false;
+  }
+  if(!id)return;
+  const comps=idx().components.get(id)||[],counts={};for(const c of comps)counts[c.ecosystem]=(counts[c.ecosystem]||0)+1;
+  $("invSwSummary").textContent=comps.length?comps.length+" software component"+(comps.length===1?"":"s")+" ("+Object.entries(counts).map(([e,n])=>e+" "+n).join(", ")+"), "+comps.filter(c=>c.public).length+" marked public.":"No software recorded for this asset.";
+  table("invSwTable",comps,["ecosystem","name","version","public"]);
+  const vulns=(idx().findings.get(id)||[]).slice().sort((x,y)=>y.score-x.score),kev=invKev(),root=$("invVulns");
+  if(vulns.length){
+    root.append(el("h3","Vulnerability candidates ("+vulns.length+")"));
+    const ul=el("ul",null,"vuln-list");
+    for(const f of vulns.slice(0,30)){const li=el("li");li.append(el("strong",f.advisory_id+" "),document.createTextNode((f.product||"")+" "+(f.version||"")+(f.ecosystem?" ("+f.ecosystem+")":"")+", score "+f.score+(f.summary?". "+f.summary:"")+" "));
+      if(f.known_exploited||kev.has(f.advisory_id))li.append(badge("Known exploited","bad"));li.append(f.fixed_version?badge("Fixed in "+f.fixed_version,"ok"):badge(f.source==="OSV"?"Check OSV record for fixes":"No fixed version recorded"));
+      if(f.status==="unknown_version")li.append(badge("Version not recorded"));if(f.status==="stale_candidate")li.append(badge("OSV result older than 24 hours"));if(f.truncated)li.append(badge("More results on OSV"));ul.append(li)}
+    root.append(ul);if(vulns.length>30)root.append(el("p","Showing 30 of "+vulns.length+". All candidates are in Exposure.","hint"));
+  }else root.append(el("p","No vulnerability candidates. That depends on recorded versions and on the advisories and OSV checks available.","hint"));
+  const owner=pid;
+  try{
+    const review=await api(endpoint("/architecture-review"));if(pid!==owner||invSelected!==id)return;
+    const mine=review.findings.filter(f=>f.asset_id===id&&INV_PREVENTION.has(f.rule)).sort((x,y)=>(x.severity==="high"?0:1)-(y.severity==="high"?0:1));
+    const box=$("invChecks");box.replaceChildren();
+    if(mine.length){box.append(el("h3","Prevention checks ("+mine.length+")"));const ul=el("ul",null,"vuln-list");for(const f of mine){const li=el("li");li.append(badge(f.severity==="high"?"High":"Review",f.severity==="high"?"bad":"warn"),document.createTextNode(" "+f.evidence+". "+f.recommendation));ul.append(li)}box.append(ul)}
+    else box.append(el("p","No prevention findings for this asset from the recorded configuration.","hint"));
+  }catch(e){$("invChecks").replaceChildren(el("p","Prevention checks unavailable: "+e.message,"hint"))}
+}
+const INV_SW_PAYLOAD=4100000; // request bodies above 4 MiB are refused by the server
+async function invSoftwareText(f,fmt){
+  if(f.size>50000000)throw Error("The file is larger than 50 MB");
+  let text=await f.text();
+  // Pretty-printed SBOMs shrink a lot without indentation; the content is unchanged.
+  if(fmt==="sbom"){try{text=JSON.stringify(JSON.parse(text))}catch(_){throw Error("The SBOM is not valid JSON")}}
+  return text;
+}
+async function invSoftwareImport(commit){
+  const id=invSelected;if(!id||invIsNew)throw Error("Save the asset first");
+  const f=$("invSwFile").files[0];if(!f)throw Error("Choose a file first");
+  const owner=pid,base="/projects/"+encodeURIComponent(owner),fmt=$("invSwFormat").value,apply=fmt==="sbom"&&$("invSwApply").checked;
+  if(commit&&apply&&invDirty())throw Error("Save or cancel your edits to "+invName(id)+" first: filling in image details reloads this asset. To import only the software list, clear the fill-in option.");
+  const current=(idx().components.get(id)||[]).length;
+  if(commit&&current&&!window.confirm("Replace the "+current+" software components recorded for "+invName(id)+" with the contents of "+f.name+"?"))return;
+  const body={format:fmt,text:await invSoftwareText(f,fmt),public:$("invSwPublic").checked,private_prefixes:$("invSwPrivate").value.split(",").map(x=>x.trim()).filter(Boolean).slice(0,50),apply_metadata:apply,commit};
+  const size=new TextEncoder().encode(JSON.stringify(body)).length;
+  if(size>INV_SW_PAYLOAD||body.text.length>3900000)throw Error("This file is "+(size/1e6).toFixed(1)+" MB to send; the limit is 4 MB. Generate a smaller SBOM, for example with syft's cyclonedx-json output for the image only, or split it.");
+  const r=await api(base+"/assets/"+encodeURIComponent(id)+"/software","POST",body);
+  if(pid!==owner||invSelected!==id)return;
+  if(r.committed){
+    if(r.applied_metadata)invReopen=true;
+    await refresh();if(pid!==owner||invSelected!==id)return;
+    if(!r.applied_metadata)await invSoftware(id);
+    if(pid!==owner||invSelected!==id)return;
+    $("invSwFile").value="";
+  }
+  const root=$("invSwResult");root.replaceChildren();
+  const counts=Object.entries(r.by_ecosystem).map(([e,n])=>e+" "+n).join(", ");
+  root.append(notice(r.committed?"Replaced the software list"+(r.replaced?" ("+r.replaced+" components before)":"")+" with "+r.rows+" components from the "+r.format+" file"+(r.applied_metadata?", and filled in "+Object.keys(r.metadata).map(k=>invAttrSpec(k).label.toLowerCase()).join(", ")+".":"."):r.errors.length?r.errors.length+" rows have errors. Nothing was imported.":r.format+" file: "+r.rows+" components ready"+(counts?" ("+counts+")":"")+". Nothing has been imported yet.",r.committed?"ok":r.errors.length?"bad":""));
+  root.append(el("p",r.public+" of "+r.rows+" will be sent to OSV when someone runs a check"+(r.private_kept?"; "+r.private_kept+" kept private by your prefixes or because they are the application itself":"")+".","hint"));
+  if(r.skipped)root.append(el("p",r.skipped+" entries were skipped: "+Object.entries(r.skipped_reasons).map(([why,n])=>n+" with "+why).join("; ")+".","hint"));
+  if(!r.committed&&Object.keys(r.metadata).length)root.append(el("p","From the SBOM: "+Object.entries(r.metadata).map(([k,v])=>invAttrSpec(k).label+" "+v).join(", ")+".","hint"));
+  if(r.rejected_metadata?.length)root.append(el("p","Not filled in because the SBOM value is not valid: "+r.rejected_metadata.join("; ")+".","hint"));
+  if(r.errors.length)root.append(simpleTable(r.errors.slice(0,50),["row","error"],["Row","Problem"]));
+}
+bind("invSwPreview",()=>invSoftwareImport(false));
+bind("invSwCommit",()=>invSoftwareImport(true));
+bind("invOsvCheck",async()=>{
+  if(!$("invOsvConsent").checked)throw Error("Confirm that package coordinates marked public may be sent to OSV");
+  const owner=pid,r=await api("/projects/"+encodeURIComponent(owner)+"/intelligence/correlate","POST",{consent_public_lookup:true});
+  $("invOsvConsent").checked=false;if(pid!==owner)return;
+  // The check changes no asset, so the open editor and any unsaved edits stay as they are.
+  const id=invSelected;await refresh();if(pid!==owner||invSelected!==id||!id||invIsNew)return;
+  await invSoftware(id);if(pid!==owner||invSelected!==id)return;
+  const more=[r.remaining?r.remaining+" packages remain":"",r.details_pending?"details (CVE IDs and summaries) for "+r.details_pending+" records are not fetched yet":""].filter(Boolean);
+  const root=$("invSwResult");root.replaceChildren(notice("Checked "+r.queried+" public packages with OSV"+(r.errors.length?"; "+r.errors.length+" lookups failed":"")+"."+(more.length?" Run the check again: "+more.join(" and ")+".":" Vulnerability candidates above include the results."),r.errors.length||more.length?"warn":"ok"));
+  if(r.truncated)root.append(el("p",r.truncated+" packages have more OSV records than CyberForge stores (100 each); check OSV for the full list.","hint"));
+});
+
 /* ---------- Topology and export ---------- */
 function invDrawMap(){if(project&&!$("inventory").hidden)CyberGraph.render($("inventoryMap"),project,"All zones",$("topoSearch").value,a=>invOpen(a.asset_id),null,{group:$("topoGroup").value,focus:invSelected})}
 $("topoGroup").addEventListener("change",invDrawMap);$("topoSearch").addEventListener("input",invDrawMap);
@@ -322,7 +470,13 @@ function invCsv(rows,cols){
 }
 function invDownload(text,name){const url=URL.createObjectURL(new Blob([text],{type:"text/csv"})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 const INV_COLUMNS=["asset_id","type","hostname","zone","criticality","environment","site","owner","ip_address","vlan","os","os_version","vendor","model","firmware_version","software","software_version"];
-bind("exportAssets",async()=>{if(!project)throw Error("Select a project");invDownload(invCsv(project.assets,INV_COLUMNS),"cyberforge-assets.csv")});
+bind("exportAssets",async()=>{
+  if(!project)throw Error("Select a project");
+  const keys=[...new Set(project.assets.flatMap(a=>Object.keys(a.attributes||{})))].sort();
+  const flat=v=>Array.isArray(v)?(v.length&&typeof v[0]==="object"?JSON.stringify(v):v.join(", ")):typeof v==="boolean"?String(v):v;
+  const rows=project.assets.map(a=>({...a,...Object.fromEntries(keys.map(k=>["attr."+k,flat((a.attributes||{})[k])]))}));
+  invDownload(invCsv(rows,[...INV_COLUMNS,...keys.map(k=>"attr."+k)]),"cyberforge-assets.csv");
+});
 bind("exportRelations",async()=>{if(!project)throw Error("Select a project");invDownload(invCsv(project.relationships,["source_id","target_id","relation_type","group"]),"cyberforge-relationships.csv")});
 
 /* ---------- Hooks ---------- */

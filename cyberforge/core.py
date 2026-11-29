@@ -5,6 +5,7 @@ import io
 import ipaddress
 import json
 import re
+from datetime import date, timedelta
 from pathlib import Path
 from email import policy
 from email.parser import BytesParser
@@ -17,6 +18,9 @@ CATALOG = json.loads((Path(__file__).parent / "static" / "asset-types.json").rea
 TYPES = {t["type"] for t in CATALOG["types"]}
 HOSTS = {t["type"] for t in CATALOG["types"] if t.get("host")}
 LAYER = {t["type"]: t["layer"] for t in CATALOG["types"]}
+ATTRIBUTES = CATALOG["attributes"]
+BGP_AUTH = {"none", "md5", "tcp-ao"}
+TRUE, FALSE = {"true", "yes", "1", "y"}, {"false", "no", "0", "n"}
 ENVIRONMENTS = set(CATALOG["environments"])
 ASSET_FIELDS = ("asset_id", "type", "hostname", "zone", "criticality", "os", "os_version", "vendor", "model", "firmware_version",
                 "environment", "site", "owner", "ip_address", "vlan", "software", "software_version")
@@ -31,7 +35,11 @@ MAX_IPS = 8
 def valid_id(value):
     return isinstance(value, str) and bool(ID.fullmatch(value))
 
-def parse_csv(text, required):
+LONG_FIELD = 65_536  # attribute columns hold lists such as installed patches or BGP peers
+
+def parse_csv(text, required, long_columns=()):
+    """Rows as (line number, stripped dict). Fields are limited to 1,024 characters, or LONG_FIELD for columns
+    whose name starts with one of `long_columns`."""
     if len(text.encode("utf-8")) > MAX_TEXT:
         raise ValueError("CSV too large")
     reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff"), newline=""), strict=True)
@@ -42,7 +50,7 @@ def parse_csv(text, required):
         for i, row in enumerate(reader, 2):
             if i > MAX_ROWS + 1:
                 raise ValueError("CSV row limit exceeded")
-            if None in row or any(v is None or len(v) > 1024 for v in row.values()):
+            if None in row or any(v is None or len(v) > (LONG_FIELD if k.lower().startswith(long_columns) else 1024) for k, v in row.items()):
                 errors.append({"row": i, "error": "Invalid field count or length"})
                 continue
             rows.append((i, {k: v.strip() for k,v in row.items()}))
@@ -92,21 +100,160 @@ def validate_asset(raw):
     if vlan and not (vlan.isdigit() and 1 <= int(vlan) <= 4094):
         raise ValueError("VLAN ID must be 1–4094")
     a["vlan"] = str(int(vlan)) if vlan else ""
+    a["attributes"] = validate_attributes(raw.get("attributes"))
     return a
 
-def assets_csv(text):
-    rows, errors = parse_csv(text, ["asset_id", "type", "hostname", "zone", "criticality"])
+def _flag(value, label):
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if text in TRUE:
+        return True
+    if text in FALSE:
+        return False
+    raise ValueError(label + " must be true or false")
+
+def _number(value, label, low, high):
+    try:
+        n = int(str(value).strip())
+    except ValueError:
+        raise ValueError(label + " must be a whole number") from None
+    if not low <= n <= high:
+        raise ValueError(label + " must be between " + str(low) + " and " + str(high))
+    return n
+
+def _bgp_peers(value):
+    peers = json.loads(value) if isinstance(value, str) else value
+    if not isinstance(peers, list) or len(peers) > 64:
+        raise ValueError("BGP peers must be a list of at most 64 peers")
+    out = []
+    for p in peers:
+        if not isinstance(p, dict):
+            raise ValueError("Each BGP peer must be an object")
+        try:
+            neighbor = str(ipaddress.ip_address(str(p.get("neighbor", "")).strip()))
+        except ValueError:
+            raise ValueError("BGP peer neighbor must be an IP address") from None
+        auth = str(p.get("auth") or "none").lower()
+        if auth not in BGP_AUTH:
+            raise ValueError("BGP session authentication must be none, md5 or tcp-ao")
+        description = str(p.get("description") or "").strip()
+        if len(description) > 100:
+            raise ValueError("BGP peer description is longer than 100 characters")
+        max_prefix = p.get("max_prefix")
+        out.append({"neighbor": neighbor, "remote_asn": _number(p.get("remote_asn"), "Remote AS number", 1, 4294967295),
+                    "description": description, "auth": auth,
+                    "max_prefix": _number(max_prefix, "Maximum prefixes", 1, 10_000_000) if max_prefix not in (None, "") else None,
+                    "rpki_rov": _flag(p.get("rpki_rov", False), "RPKI origin validation"),
+                    "inbound_filter": _flag(p.get("inbound_filter", False), "Inbound prefix filter")})
+    return out
+
+def validate_attributes(raw):
+    """Validate security and operations attributes against the shared catalog; empty values are dropped."""
+    if raw in (None, ""):
+        return {}
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            raise ValueError("Attributes must be a JSON object") from None
+    if not isinstance(raw, dict):
+        raise ValueError("Attributes must be an object")
+    out = {}
+    for key, value in raw.items():
+        spec = ATTRIBUTES.get(key)
+        if spec is None:
+            raise ValueError("Unknown attribute " + str(key)[:40])
+        if value is None or value == "" or value == []:
+            continue
+        label, kind = spec["label"], spec["kind"]
+        if kind not in ("list", "bgp_peers") and isinstance(value, (dict, list)):
+            raise ValueError(label + " must be a single value")
+        if kind == "list" and (isinstance(value, dict) or isinstance(value, list) and any(isinstance(x, (dict, list)) for x in value)):
+            raise ValueError(label + " must be a list of values")
+        if kind == "text":
+            value = str(value).strip()
+            if len(value) > spec.get("max", 200) or ("pattern" in spec and not re.fullmatch(spec["pattern"], value)):
+                raise ValueError(label + " is not valid" + (" (" + spec["help"] + ")" if spec.get("help") else ""))
+        elif kind == "enum":
+            value = str(value).strip().lower()
+            if value not in spec["options"]:
+                raise ValueError(label + " must be one of " + ", ".join(spec["options"]))
+        elif kind == "bool":
+            value = _flag(value, label)
+        elif kind == "int":
+            value = _number(value, label, spec.get("min", 0), spec.get("max", 2**31))
+        elif kind == "date":
+            try:
+                value = date.fromisoformat(str(value).strip()[:10])
+            except ValueError:
+                raise ValueError(label + " must be a date (YYYY-MM-DD)") from None
+            if value > date.today() + timedelta(days=1):
+                raise ValueError(label + " cannot be in the future")
+            value = value.isoformat()
+        elif kind == "list":
+            items = value if isinstance(value, list) else re.split(r"[,;\n]+", str(value))
+            items = list(dict.fromkeys(str(x).strip().lower() if spec.get("lower") else str(x).strip() for x in items if str(x).strip()))
+            if len(items) > spec.get("max_items", 50) or any(len(x) > spec.get("item_max", 64) for x in items) or ("item_pattern" in spec and not all(re.fullmatch(spec["item_pattern"], x) for x in items)):
+                raise ValueError(label + " is not valid" + (" (" + spec["help"] + ")" if spec.get("help") else ""))
+            value = items
+        elif kind == "bgp_peers":
+            value = _bgp_peers(value)
+        if value != [] and value != "":
+            out[key] = value
+    return out
+
+LOOKS_LIKE_ATTRIBUTE = re.compile(r"(?i)attr(?:ibutes?)?[_:\-. ]|attributes\.")
+
+def asset_columns(text):
+    """Classify an assets CSV header: asset fields, attr.<name> columns, the attributes JSON column, and ignored ones."""
+    header = next(csv.reader(io.StringIO(text.lstrip("\ufeff"), newline="")), [])
+    info = {"fields": set(), "attributes": {}, "all_attributes": False, "ignored": [], "errors": []}
+    for column in header:
+        name = column.strip()
+        if name in ASSET_FIELDS:
+            info["fields"].add(name)
+        elif name == "attributes":
+            info["all_attributes"] = True
+        elif name.lower().startswith("attr."):
+            key = name[5:].strip().lower()
+            if key in ATTRIBUTES:
+                info["attributes"][column] = key
+            else:
+                info["errors"].append({"row": 1, "error": "Column " + name[:60] + ": unknown attribute " + key[:40]})
+        elif LOOKS_LIKE_ATTRIBUTE.match(name):
+            info["errors"].append({"row": 1, "error": "Column " + name[:60] + ": name attribute columns attr.<attribute>, for example attr.base_os"})
+        elif name:
+            info["ignored"].append(name[:60])
+    return info
+
+def assets_csv(text, info=None):
+    """Validated assets from CSV. `info`, when given, receives the column classification from asset_columns."""
+    rows, errors = parse_csv(text, ["asset_id", "type", "hostname", "zone", "criticality"], long_columns=("attr.", "attributes"))
+    columns = asset_columns(text)
+    if info is not None:
+        info.update(columns)
+    errors = columns["errors"] + errors
     seen, assets = set(), []
     for i, row in rows:
         try:
             if row["asset_id"] in seen:
                 raise ValueError("Duplicate asset_id")
-            asset = validate_asset(row)
+            extra = {key: row[column] for column, key in columns["attributes"].items() if row.get(column)}
+            asset = validate_asset({**row, "attributes": {**validate_attributes(row.get("attributes")), **extra}} if extra else row)
             seen.add(asset["asset_id"])
             assets.append(asset)
         except ValueError as e:
             errors.append({"row": i, "error": str(e)})
     return assets, errors
+
+def merge_asset(old, new, info):
+    """Update an existing asset from an import row: columns missing from the file keep their stored values,
+    and attributes keep their values unless the file has their attr.<name> column or an attributes column."""
+    merged = {**old, **{k: new[k] for k in ASSET_FIELDS if k in info["fields"]}}
+    kept = {} if info["all_attributes"] else {k: v for k, v in (old.get("attributes") or {}).items() if k not in set(info["attributes"].values())}
+    merged["attributes"] = {**kept, **(new.get("attributes") or {})}
+    return validate_asset(merged)
 
 RELATIONS = {"depends_on", "runs_on", "attached_to", "connects_to", "hosts"}
 # Relations whose prerequisite's failure takes the dependent down. connects_to and hosts are context only.
@@ -309,10 +456,28 @@ def impact(assets, relations, failed):
             "redundancy": {"exhausted": via, "reduced": reduced},
             "assumptions": ASSUMPTIONS}
 
+def build_number(text):
+    """Dotted numeric build such as 10.0.17763.6293 as a tuple, or None."""
+    parts = str(text or "").strip().split(".")
+    return tuple(int(p) for p in parts) if parts and all(p.isdigit() for p in parts) else None
+
+def patched(asset, advisory):
+    """True when the asset records the advisory's fixing patch (for example a Windows KB) as installed, or reports an
+    OS build at or above the advisory's fixed build. Builds are compared only when both are dotted numbers of the
+    same release (same leading parts), because cumulative updates replace each other and only the build shows the level."""
+    attrs = asset.get("attributes") or {}
+    fix = (advisory.get("fixed_patch") or "").casefold()
+    if fix and fix in {p.casefold() for p in attrs.get("installed_patches", [])}:
+        return True
+    have, need = build_number(attrs.get("os_build")), build_number(advisory.get("fixed_build"))
+    return bool(have and need and len(have) == len(need) and have[:-1] == need[:-1] and have >= need)
+
 def findings(assets, advisories):
     out = []
     for a in assets:
         for v in advisories:
+            if patched(a, v):
+                continue
             field = {"os": ("os", "os_version"), "firmware": ("model", "firmware_version"), "software": ("software", "software_version")}[v["component"]]
             product, version = a.get(field[0], ""), a.get(field[1], "")
             if not product:

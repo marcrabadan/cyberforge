@@ -18,7 +18,7 @@ CyberForge connects infrastructure intelligence with defensive training. Teams c
 
 | Area | Features |
 | --- | --- |
-| **Home** | Project readiness checklist driven by real project state, summary metrics, top exposure, recent exercises, fictional sample environment |
+| **Home** | Project readiness checklist driven by real project state, summary metrics, top exposure, recent exercises, ten example environments with real products and CVEs |
 | **Infrastructure** | Layered inventory (network, compute, platform and data, applications, endpoints) with placement ("runs on"), network attachment, dependencies and redundancy; structured editor, placement tree, data-quality checks, layered topology, CSV import and export, offline IaC import |
 | **Exposure** | Remediation queue showing each candidate's blast radius, known-exploited flag and fix; advisory import; NVD / CISA KEV / EPSS / OSV lookups |
 | **Impact** | Outage simulation drawn on the dependency map with failure paths, redundancy groups and reduced-redundancy warnings, single-point-of-failure assessment, architecture review with common-mode checks, design comparison, regression checks |
@@ -68,8 +68,8 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000), paste the generated token i
 ### Try your first exercise
 
 1. Sign in and create a project. Home shows a five-step path and the next step to take.
-2. To explore first, select **Load sample environment** on Home. It loads a fictional 27-asset order platform: VLANs on a redundant switch pair, hypervisors, a Kubernetes cluster spread over three nodes, a database VM, platform services and applications, with fictional advisories (not real CVEs).
-3. Or, in **Infrastructure**, import [assets.csv](examples/assets.csv) and [relationships.csv](examples/relationships.csv), then add [advisories.json](examples/advisories.json) (fictional training data) in **Exposure**.
+2. To explore first, choose one of the ten **Example environments** on Home and load it into the current empty project or a new project. They range from a single web server to a multi-region platform, and include a small office, a virtualized server room, a multi-site WAN, an internet provider edge with BGP and a manufacturing plant. Each comes with exercises; see [examples/environments](examples/environments). They use real products, versions and CVEs, checked against NVD, CISA KEV and Microsoft; the companies, hostnames and addresses are fictional.
+3. Or, in **Infrastructure**, import [assets.csv](examples/assets.csv) and [relationships.csv](examples/relationships.csv), then add [advisories.json](examples/advisories.json) (two real CVEs, including a Windows one with a fixed build) in **Exposure**.
 4. In **Exposure**, review the remediation queue and select **Show blast radius** on a candidate to see what depends on that asset.
 5. Select **Rehearse incident** on the same candidate to run an incident on your own model, or choose any exercise in the **Exercises** library.
 6. In **Governance**, build the readiness report and print or save it as PDF. Download the project report as JSON for archiving.
@@ -198,6 +198,52 @@ Rules for the optional columns:
 - `vlan` is 1–4094. A `VLAN` prefix such as `VLAN10` is accepted.
 - `hostname` and `zone` are limited to 255 characters, and `site` and `owner` to 200.
 - `software` and `software_version` record the product an asset runs, such as a database engine. Advisories with `"component": "software"` match them, just as `os` and `firmware` advisories match the OS and model/firmware fields.
+
+Security and operations attributes go in `attr.<name>` columns, or in the asset editor. Which attributes each type uses is defined in [asset-types.json](cyberforge/static/asset-types.json). Lists are comma-separated and yes/no values accept `true`, `false`, `yes` or `no`. Attribute columns may hold up to 64 KiB, enough for 500 installed patches or 64 BGP peers, so an exported file imports again unchanged.
+
+Importing updates existing assets column by column. A column that is not in the file keeps its stored value, so an older or partial export never erases attributes. An `attr.<name>` column that is present but empty clears that one attribute. Columns CyberForge does not know are listed as ignored, and attribute-like columns with the wrong prefix (such as `attr_base_os`) are rejected.
+
+| For | Attributes |
+| --- | --- |
+| Applications and data services | `deployment` (container, kubernetes, virtual_machine, bare_metal, serverless, saas), `container_image`, `image_digest` (`sha256:…`), `base_os`, `language`, `language_version`, `framework`, `internet_facing`, `listening_ports` (`443/tcp, 53/udp`), `authentication`, `data_classification` |
+| Servers, VMs, nodes and PCs | `os_build`, `last_patched` (YYYY-MM-DD), `installed_patches` (for example `KB5050001`), `auto_updates`, `endpoint_protection`, `disk_encryption` (PCs) |
+| Routers, firewalls, switches | `mgmt_access` (out_of_band, internal, internet), `mgmt_protocols`, `snmp_version`, `aaa`, `config_backup`, `routing_protocols`, `bgp_asn`, `bgp_peers` (JSON list of `neighbor`, `remote_asn`, `auth` none/md5/tcp-ao, `max_prefix`, `rpki_rov`, `inbound_filter`, `description`) |
+
+### Software inventories and vulnerability detection
+
+Each asset can carry a software list:
+
+- **SBOMs:** import CycloneDX or SPDX JSON from syft, trivy or `docker sbom` in the asset editor. Package URLs are mapped to OSV ecosystems: PyPI, npm, NuGet, Maven, Go, crates.io, RubyGems and Packagist, plus Debian, Ubuntu and Alpine OS packages, scoped to the distribution release and listed by source package (syft's `upstream` qualifier, trivy's `SrcName`/`SrcVersion` properties or SPDX `sourceInfo`). Entries are skipped, with the reason shown, when they have no package URL, no version or an unrecognised distribution, or a package type CyberForge does not check yet, such as `rpm` or `generic`. The image, digest, base OS and dominant language can fill empty attributes; values that fail validation are reported and left out. Pretty-printed SBOMs are compacted before upload; the request limit is 4 MB.
+- **Privacy:** packages are public only when you say so at import. Even then, the application the SBOM describes and names starting with your private prefixes (such as `@acme/`) stay private and are never sent to OSV.
+- **Installed software:** for servers and PCs, import a CSV with `name,version` and optional `ecosystem` (default `Application`).
+- **Project-wide:** the components CSV under **Import and export** replaces every asset's list at once.
+
+Vulnerability candidates come from three sources:
+
+- **Local advisories (offline):** `os`, `firmware` and `software` advisories match exact product and version. `software` advisories also match installed applications and packages. An advisory with `fixed_patch` (such as a KB number) is not reported for assets whose `installed_patches` include it. An `os` advisory with `fixed_build` (such as `10.0.17763.6293`) is not reported for assets whose `os_build` is that build or later in the same release. Windows cumulative updates replace each other, so the build is the reliable patch level.
+- **OSV (opt-in):** only packages explicitly marked public, and only after you confirm, are sent to OSV as ecosystem, name and version. A check covers up to 500 packages in one batch request, then fetches details for up to 100 new records within 30 seconds. Details include the CVE, taken from `aliases` or, for Debian, Ubuntu and Alpine records, from `upstream`. Anything not reached is reported, and the next check continues. Results are cached for 24 hours; a package with more than 100 records is flagged.
+- **NVD, CISA KEV and EPSS:** lookups for a CVE you type.
+
+### Prevention checks
+
+The architecture review also flags configuration that invites compromise:
+
+- management interfaces reachable from the internet, and management over telnet, HTTP, FTP or TFTP;
+- SNMP v1 or v2c;
+- administrator sign-in with local accounts only, and devices without configuration backups;
+- services with no authentication (high when internet-facing);
+- BGP peers without inbound prefix filters, session authentication, a maximum-prefix limit or RPKI origin validation;
+- container images on a moving tag without a digest;
+- workloads without an SBOM;
+- patches older than 30 days (high after 90);
+- PCs without disk encryption, and servers, hypervisors, VMs, nodes and PCs without automatic updates or endpoint protection;
+- internet-facing assets with known exploited or high-scoring vulnerabilities on a recorded version.
+
+Snapshots record topology, not software, so assessments of a snapshot skip the SBOM check.
+
+Deleting an asset in the inventory editor also deletes its software list, after confirmation.
+
+[examples/sbom](examples/sbom) has CycloneDX, SPDX and installed-software examples.
 
 ```csv
 source_id,target_id,relation_type,group

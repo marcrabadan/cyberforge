@@ -1,0 +1,75 @@
+{
+ "name": "Example 2: small office",
+ "description": "A ten-person accounting office: a MikroTik router from the ISP, a UniFi switch and access point with a guest network, a QNAP NAS, a printer, four Windows PCs with their installed software, and Microsoft 365. It shows network attachment, endpoint hardening and how OS builds decide which Windows advisories apply. Products, versions and CVEs are real and were checked against NVD, CISA KEV and Microsoft on 2026-11-28; the company, hostnames and addresses are fictional.",
+ "assets_csv": "asset_id,type,hostname,zone,criticality,environment,site,owner,ip_address,vlan,os,os_version,vendor,model,firmware_version,software,software_version,attr.aaa,attr.authentication,attr.auto_updates,attr.config_backup,attr.data_classification,attr.deployment,attr.disk_encryption,attr.endpoint_protection,attr.internet_facing,attr.last_patched,attr.mgmt_access,attr.mgmt_protocols,attr.os_build,attr.snmp_version\nisp-rtr,router,office-gw,Perimeter,5,production,office,Office manager,198.51.100.2,,,,MikroTik,hAP ac2,6.42,,,local,,,false,,,,,true,{{days_ago:3100}},internet,\"winbox, http, ssh\",,\noffice-sw,switch,office-sw,Office,4,production,office,Office manager,192.168.1.2,,,,Ubiquiti,USW-24-PoE,6.6.65,,,local,,,true,,,,,,,internal,\"https, ssh\",,v2c\nwifi-ap,other,Wi-Fi access point,Office,3,production,office,Office manager,192.168.1.3,,,,Ubiquiti,U6 Lite,6.6.77,,,,,,,,,,,,,,,,\nnet-office,network_segment,Office LAN,Office,4,production,office,Office manager,192.168.1.0/24,1,,,,,,,,,,,,,,,,,,,,,\nnet-guest,network_segment,Guest Wi-Fi,Guest,2,production,office,Office manager,192.168.50.0/24,50,,,,,,,,,,,,,,,,,,,,,\nnas-01,storage,nas-01,Office,4,production,office,Office manager,192.168.1.10,,,,QNAP,TS-453D,5.1.4.2596,,,,,,true,,,,,,{{days_ago:420}},internal,\"http, https\",,\nprinter,other,Printer,Office,2,production,office,Office manager,192.168.1.20,,,,HP,LaserJet Pro M404dn,,,,,,,,,,,,,,,,,\npc-owner,pc,Owner laptop,Office,3,production,office,Office manager,192.168.1.101,,Windows 11,24H2,Dell,Latitude 5440,,,,,,true,,,,true,true,,{{days_ago:10}},,,10.0.26100.9974,\npc-accounts,pc,Accounts PC,Office,4,production,office,Office manager,192.168.1.102,,Windows 11,23H2,Dell,OptiPlex 7010,,,,,,false,,,,false,true,,{{days_ago:1000}},,,10.0.22631.3155,\npc-reception,pc,Reception PC,Office,2,production,office,Office manager,192.168.1.103,,Windows 10,22H2,HP,ProDesk 400 G7,,,,,,false,,,,false,false,,{{days_ago:1000}},,,10.0.19045.4046,\nlaptop-sales,pc,Sales laptop,Office,3,production,office,Office manager,192.168.1.104,,Windows 11,24H2,Dell,Latitude 5440,,,,,,true,,,,false,true,,{{days_ago:10}},,,10.0.26100.9974,\nemail,application,Email and files (Microsoft 365),Cloud,5,production,office,Office manager,,,,,,,,Microsoft 365,,,local,,,confidential,saas,,,true,,,,,\n",
+ "relationships_csv": "source_id,target_id,relation_type,group\nnet-office,office-sw,depends_on,\nnet-guest,wifi-ap,depends_on,\nisp-rtr,net-office,attached_to,\nwifi-ap,net-office,attached_to,\nnas-01,net-office,attached_to,\nprinter,net-office,attached_to,\npc-owner,net-office,attached_to,\npc-accounts,net-office,attached_to,\npc-reception,net-office,attached_to,\nlaptop-sales,net-office,attached_to,\npc-owner,nas-01,connects_to,\npc-owner,email,connects_to,\npc-accounts,nas-01,connects_to,\npc-accounts,email,connects_to,\nlaptop-sales,nas-01,connects_to,\nlaptop-sales,email,connects_to,\n",
+ "components_csv": "asset_id,ecosystem,name,version,public\npc-accounts,Application,Adobe Acrobat Reader DC,22.003.20282,false\npc-accounts,Application,7-Zip,24.07,false\npc-accounts,Application,Sage 50 Accounts,29.0,false\npc-reception,Application,7-Zip,24.07,false\npc-reception,Application,Google Chrome,121.0.6167.140,false\npc-owner,Application,Microsoft 365 Apps,2410,false\npc-owner,Application,7-Zip,25.01,false\nlaptop-sales,Application,Microsoft 365 Apps,2410,false\n",
+ "advisories": [
+  {
+   "id": "CVE-2018-14847",
+   "component": "firmware",
+   "product": "hAP ac2",
+   "affected_version": "6.42",
+   "fixed_version": "6.42.1",
+   "severity": 9.1,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Winbox file read and write; RouterOS through 6.42"
+  },
+  {
+   "id": "CVE-2025-62215",
+   "component": "os",
+   "product": "Windows 11",
+   "affected_version": "23H2",
+   "fixed_version": "",
+   "severity": 7.0,
+   "known_exploited": true,
+   "source": "Microsoft Security Update Guide; NVD; CISA KEV (checked 2026-11-28)",
+   "fixed_patch": "KB5068865",
+   "fixed_build": "10.0.22631.6199"
+  },
+  {
+   "id": "CVE-2025-62215",
+   "component": "os",
+   "product": "Windows 10",
+   "affected_version": "22H2",
+   "fixed_version": "",
+   "severity": 7.0,
+   "known_exploited": true,
+   "source": "Microsoft Security Update Guide; NVD; CISA KEV (checked 2026-11-28)",
+   "fixed_patch": "KB5068781",
+   "fixed_build": "10.0.19045.6575"
+  },
+  {
+   "id": "CVE-2024-38063",
+   "component": "os",
+   "product": "Windows 10",
+   "affected_version": "22H2",
+   "fixed_version": "",
+   "severity": 9.8,
+   "known_exploited": false,
+   "source": "Microsoft Security Update Guide; NVD (checked 2026-11-28)",
+   "fixed_patch": "KB5041580",
+   "fixed_build": "10.0.19045.4780"
+  },
+  {
+   "id": "CVE-2023-21608",
+   "component": "software",
+   "product": "Adobe Acrobat Reader DC",
+   "affected_version": "22.003.20282",
+   "fixed_version": "22.003.20310",
+   "severity": 7.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2025-0411",
+   "component": "software",
+   "product": "7-Zip",
+   "affected_version": "24.07",
+   "fixed_version": "24.09",
+   "severity": 7.0,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Mark-of-the-Web bypass"
+  }
+ ]
+}

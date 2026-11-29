@@ -90,6 +90,9 @@ The sources list is at the end.
 | Impact simulation | REDESIGN | **Done:** a plain-language verdict, an affected-assets table with failure paths, and the same result drawn on the map. |
 | Redundancy in the main model | ADD | **Done** (follow-up request): `depends_on` links take an optional redundancy group, and a dependent fails only when every member of a group fails. One engine serves simulation, the patch plan, incidents, drills, single-failure scoring, comparison and regression. Simulations list dependents running on reduced redundancy. The architecture review flags groups whose members share a prerequisite (common-mode failure). Data without groups behaves exactly as before. |
 | Deep inventory (systems, network and software perspectives) | ADD | **Done** (follow-up request).
+| Vulnerability-oriented inventory (follow-up request) | ADD | **Done.** A security profile for each asset type, and a software inventory per asset from SBOMs (CycloneDX or SPDX) or installed-software lists.
+  - **Detection:** local advisories match installed software and packages and know about patches. OSV checks use the batch API for language and Debian, Ubuntu or Alpine OS packages, opt-in and public-only.
+  - **Prevention:** checks for management exposure, SNMP, BGP session security, unpinned images, missing SBOMs, overdue patches, endpoint hygiene, and exposed vulnerable assets. |
   - **Model:** 21 asset types in five layers. Placement (`runs_on`) and network attachment (`attached_to`) propagate failures like dependencies. Assets gain environment, site, owner, IP or subnet, VLAN, and software and version.
   - **Rules:** hosts must be able to host, attachments must point to segments, several hosts need a redundancy group, and placement loops are rejected.
   - **Workbench:** a type-aware editor, a "where it runs" tree, data-quality filters, a layered topology and lab actions on every asset.
@@ -109,7 +112,7 @@ The sources list is at the end.
 | Learning paths, competency | KEEP | Supports the management and staff training duties in DORA and NIS2. |
 | Control evidence (6 frameworks) | IMPROVE or narrow | "Illustrative" mappings will not satisfy auditors. Either map CyberForge outputs (simulations, exercises) to specific DORA/NIS2 articles as evidence, or deprioritize. |
 | Readiness report | ADD | **Done:** printable, human-readable evidence of model, exposure, single points of failure, exercises and limitations. This is table stakes in the category. |
-| Guided start and sample environment | ADD | **Done:** a five-step path driven by real project state, plus a fictional 15-asset environment with a redundant web pool and a DNS pair that shares one switch. |
+| Guided start and sample environment | ADD | **Done:** a five-step path driven by real project state, plus ten example environments from a single web server (5 assets) to a multi-region platform (33 assets). They use real products, versions, image digests and CVEs verified against NVD, CISA KEV and the Microsoft Security Update Guide, with fictional companies and addresses; every exercise is checked against the simulator in tests. |
 | After-action improvement tracking | ADD (P1) | Debrief gaps should become owned actions that are re-tested, as in the HSEEP AAR/IP convention. |
 
 ## 6. Positioning
@@ -160,6 +163,8 @@ Validated means supported by repository facts or regulation text. Experimental m
 | P2 | A single exercise run view replacing four runner panels | Inferred: Exercises is still the longest section |
 | P1 | Infer placement from imports: Kubernetes workloads to their cluster, Compose services to a host, VMs from hypervisor exports | Inferred: placement is now the core of realistic cascades, and entering it by hand does not scale |
 | P2 | Import from NetBox (devices, virtual machines, clusters, prefixes and VLANs) and CMDB exports | Inferred: NetBox's model maps directly onto the new layers |
+| P1 | Live collectors (opt-in agents or read-only APIs) for installed software, patches and BGP state, so the inventory stays current without manual imports | Inferred: SBOMs and patch lists go stale quickly |
+| P2 | End-of-life detection for OS and runtimes (for example from endoflife.date), and VEX statements to mark candidates not affected | Inferred: buyers report alert fatigue from version-only matching |
 | P2 | Design comparison UI for redundancy what-ifs instead of JSON | Inferred |
 | P2 | Capacity-aware redundancy (N of M members required) and partial degradation states | Inferred: the current any-of model assumes surviving members carry the full load |
 | P3 | Report branding and PDF export for consultancies, live collaborative facilitation, scenario injects driven by the model's dependency paths | Experimental |
@@ -182,7 +187,7 @@ All changes are in the browser console except one stale server string. No API, d
 - `cyberforge/static/graph.js`: layered zones, outage overlay, accessible node names, fits the container.
 - `cyberforge/static/console.js` (new): the Home readiness checklist and metrics, the remediation queue, the exercise library, the sample loader and the readiness report. It uses only existing endpoints, and every number comes from project data.
 - `cyberforge/static/advanced.js`, `enterprise.js`, `governance.js`: hooks for the library and Home, readable snapshot labels, a themed editor canvas.
-- `cyberforge/static/samples/`: CSV and JSON templates, plus a fictional 15-asset environment whose advisories are labeled "not a real CVE".
+- `cyberforge/static/samples/`: CSV and JSON templates and the ten example environments, generated by `scripts/build_samples.py` from `scripts/samples/`.
 - `cyberforge/api.py`: the report limitation said "Development alpha"; it now says "Release candidate".
 - Redundancy groups (follow-up request):
   - `cyberforge/core.py`: the optional `group` on relationships, CSV validation with row-level errors, and a single propagation engine that reports exhausted and reduced redundancy.

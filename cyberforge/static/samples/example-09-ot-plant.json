@@ -1,0 +1,114 @@
+{
+ "name": "Example 9: manufacturing plant",
+ "description": "A packaging plant laid out by the Purdue model: enterprise network, an IT/OT DMZ with Ivanti remote access, WSUS and a historian mirror, an operations zone with WinCC SCADA and AVEVA Historian on Windows Server 2016, a control network with Windows 7 HMIs and Siemens S7-1500 PLCs, and a separate safety network with a Triconex controller. Production lines depend on their PLC and the safety controller. Products, versions and CVEs are real and were checked against NVD, CISA KEV and Microsoft on 2026-11-28; the company, hostnames and addresses are fictional.",
+ "assets_csv": "asset_id,type,hostname,zone,criticality,environment,site,owner,ip_address,vlan,os,os_version,vendor,model,firmware_version,software,software_version,attr.aaa,attr.authentication,attr.auto_updates,attr.config_backup,attr.data_classification,attr.deployment,attr.disk_encryption,attr.endpoint_protection,attr.internet_facing,attr.last_patched,attr.listening_ports,attr.mgmt_access,attr.mgmt_protocols,attr.os_build,attr.snmp_version\nent-fw,firewall,it-ot-fw-01 (enterprise side),Enterprise,5,production,plant-1,IT security,10.90.0.1,,,,Palo Alto Networks,PA-850,11.1.4,,,radius,,,true,,,,,,{{days_ago:40}},,internal,\"https, ssh\",,v3\not-fw,firewall,it-ot-fw-02 (plant side),OT DMZ,5,production,plant-1,OT engineering,10.91.0.1,,,,Fortinet,FortiGate Rugged 60F,7.0.11,,,local,,,true,,,,,,{{days_ago:1300}},,internal,\"https, ssh\",,v3\nnet-ent,network_segment,Enterprise network (level 4),Enterprise,4,production,plant-1,OT engineering,10.90.0.0/16,100,,,,,,,,,,,,,,,,,,,,,,\nnet-dmz,network_segment,IT/OT DMZ (level 3.5),OT DMZ,5,production,plant-1,OT engineering,10.91.0.0/24,200,,,,,,,,,,,,,,,,,,,,,,\nnet-ops,network_segment,Operations (level 3),Operations,5,production,plant-1,OT engineering,10.92.0.0/24,300,,,,,,,,,,,,,,,,,,,,,,\nnet-control,network_segment,Control network (levels 1-2),Control,5,production,plant-1,OT engineering,10.93.0.0/24,400,,,,,,,,,,,,,,,,,,,,,,\nnet-safety,network_segment,Safety network,Safety,5,production,plant-1,OT engineering,10.94.0.0/24,500,,,,,,,,,,,,,,,,,,,,,,\not-sw-01,switch,ot-sw-01,Operations,5,production,plant-1,OT engineering,10.92.0.2,,,,Siemens,SCALANCE XC216-4C,V4.4,,,local,,,true,,,,,,,,internal,\"http, ssh\",,v2c\not-sw-02,switch,ot-sw-02,Operations,5,production,plant-1,OT engineering,10.92.0.3,,,,Siemens,SCALANCE XC216-4C,V4.4,,,local,,,true,,,,,,,,internal,\"http, ssh\",,v2c\nsafety-sw,switch,safety-sw-01,Safety,5,production,plant-1,OT engineering,10.94.0.2,,,,Siemens,SCALANCE XC208,V4.4,,,local,,,true,,,,,,,,internal,ssh,,none\ndmz-srv,server,dmz-srv-01,OT DMZ,4,production,plant-1,OT engineering,10.91.0.10,,Windows Server,2019,Dell,PowerEdge R450,,,,,,false,,,,,true,,{{days_ago:40}},,,,10.0.17763.9487,\njump-01,server,jump-01,OT DMZ,5,production,plant-1,OT engineering,10.91.0.20,,Windows Server,2019,Dell,PowerEdge R450,,,,,,false,,,,,true,,{{days_ago:40}},3389/tcp,,,10.0.17763.9487,\nics-01,other,Remote access appliance,OT DMZ,5,production,plant-1,IT security,10.91.0.30,,,,Ivanti,ISA6000,22.4R2.1,,,,,,,,,,,,,,,,,\nscada-01,server,scada-01,Operations,5,production,plant-1,OT engineering,10.92.0.11,,Windows Server,2016,Dell,PowerEdge R450,,,,,,false,,,,,true,,{{days_ago:60}},,,,10.0.14393.9688,\nscada-02,server,scada-02,Operations,5,production,plant-1,OT engineering,10.92.0.12,,Windows Server,2016,Dell,PowerEdge R450,,,,,,false,,,,,true,,{{days_ago:1000}},,,,10.0.14393.6709,\nhist-01,server,historian-01,Operations,4,production,plant-1,OT engineering,10.92.0.20,,Windows Server,2016,Dell,PowerEdge R450,,,,,,false,,,,,true,,{{days_ago:1000}},,,,10.0.14393.6709,\neng-ws,pc,Engineering workstation,Operations,5,production,plant-1,OT engineering,10.92.0.50,,Windows 10,22H2,Siemens,SIMATIC Field PG M6,,,,,,false,,,,false,false,,{{days_ago:1000}},,,,10.0.19045.4046,\nhmi-01,pc,Operator HMI line 1,Control,5,production,plant-1,OT engineering,10.93.0.21,,Windows 7,SP1,Siemens,SIMATIC IPC477D,,,,,,false,,,,false,false,,{{days_ago:3400}},,,,6.1.7601.17514,\nhmi-02,pc,Operator HMI line 2,Control,5,production,plant-1,OT engineering,10.93.0.22,,Windows 7,SP1,Siemens,SIMATIC IPC477D,,,,,,false,,,,false,false,,{{days_ago:3400}},,,,6.1.7601.17514,\nplc-1,ot_device,PLC line 1,Control,5,production,plant-1,OT engineering,10.93.0.101,,,,Siemens,S7-1500 CPU 1516-3 PN/DP,V2.8.3,,,,,,,,,,,,{{days_ago:2000}},,internal,\"http, s7comm\",,\nplc-2,ot_device,PLC line 2,Control,5,production,plant-1,OT engineering,10.93.0.102,,,,Siemens,S7-1500 CPU 1516-3 PN/DP,V3.1,,,,,,,,,,,,{{days_ago:300}},,internal,https,,\nsis,ot_device,Safety controller,Safety,5,production,plant-1,OT engineering,10.94.0.10,,,,Schneider Electric,Triconex Tricon MP 3008,10.3,,,,,,,,,,,,{{days_ago:3000}},,internal,,,\nline-1,other,Packaging line 1,Plant floor,5,production,plant-1,Production,,,,,,,,,,,,,,,,,,,,,,,,\nline-2,other,Packaging line 2,Plant floor,5,production,plant-1,Production,,,,,,,,,,,,,,,,,,,,,,,,\nplant-erp,application,Plant ERP (SAP S/4HANA Cloud),Enterprise,4,production,plant-1,IT,,,,,,,,SAP S/4HANA Cloud,,,sso,,,,saas,,,,,,,,,\nscada,application,SCADA (WinCC),Operations,5,production,plant-1,OT engineering,,,,,,,,SIMATIC WinCC,7.5 SP2,,local,,,confidential,,,,,,,,,,\nhistorian,database,Process historian,Operations,4,production,plant-1,OT engineering,,,,,,,,AVEVA Historian,2020 R2,,local,,,,,,,,,,,,,\nhist-mirror,database,Historian mirror,OT DMZ,3,production,plant-1,OT engineering,,,,,,,,AVEVA Historian,2020 R2,,sso,,,,,,,,,,,,,\nremote-access,service,Vendor remote access (Ivanti),OT DMZ,5,production,plant-1,IT security,,,,,,,,Ivanti Connect Secure,22.4R2.1,,local,,,,bare_metal,,,true,,443/tcp,,,,\npatch-relay,application,Patch relay (WSUS),OT DMZ,3,production,plant-1,OT engineering,,,,,,,,Windows Server Update Services,2019,,sso,,,,,,,,,,,,,\n",
+ "relationships_csv": "source_id,target_id,relation_type,group\nent-fw,net-ent,attached_to,\nent-fw,net-dmz,attached_to,\not-fw,net-dmz,attached_to,\not-fw,net-ops,attached_to,\nnet-ops,ot-sw-01,depends_on,ring\nnet-ops,ot-sw-02,depends_on,ring\nnet-control,ot-sw-01,depends_on,ring\nnet-control,ot-sw-02,depends_on,ring\nnet-safety,safety-sw,depends_on,\ndmz-srv,net-dmz,attached_to,\njump-01,net-dmz,attached_to,\nics-01,net-dmz,attached_to,\nscada-01,net-ops,attached_to,\nscada-02,net-ops,attached_to,\nhist-01,net-ops,attached_to,\neng-ws,net-ops,attached_to,\nhmi-01,net-control,attached_to,\nhmi-02,net-control,attached_to,\nplc-1,net-control,attached_to,\nplc-2,net-control,attached_to,\nsis,net-safety,attached_to,\nscada,scada-01,runs_on,pair\nscada,scada-02,runs_on,pair\nhistorian,hist-01,runs_on,\nhist-mirror,dmz-srv,runs_on,\npatch-relay,dmz-srv,runs_on,\nremote-access,ics-01,runs_on,\nhistorian,scada,depends_on,\nhist-mirror,historian,depends_on,\nhist-mirror,ot-fw,depends_on,\nhmi-01,scada,depends_on,\nhmi-02,scada,depends_on,\nline-1,plc-1,depends_on,\nline-1,sis,depends_on,\nline-2,plc-2,depends_on,\nline-2,sis,depends_on,\nline-1,hmi-01,connects_to,\nline-2,hmi-02,connects_to,\neng-ws,plc-1,connects_to,\neng-ws,plc-2,connects_to,\neng-ws,sis,connects_to,\nremote-access,jump-01,connects_to,\njump-01,eng-ws,connects_to,\nplant-erp,hist-mirror,connects_to,\n",
+ "components_csv": "asset_id,ecosystem,name,version,public\nremote-access,Application,Ivanti Connect Secure,22.4R2.1,false\neng-ws,Application,TIA Portal,V17,false\neng-ws,Application,7-Zip,23.01,false\nhmi-01,Application,SIMATIC WinCC Runtime Advanced,V15.1,false\nhmi-02,Application,SIMATIC WinCC Runtime Advanced,V15.1,false\n",
+ "advisories": [
+  {
+   "id": "CVE-2023-46805",
+   "component": "software",
+   "product": "Ivanti Connect Secure",
+   "affected_version": "22.4R2.1",
+   "fixed_version": "22.4R2.3",
+   "severity": 8.2,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Authentication bypass, chained with CVE-2024-21887"
+  },
+  {
+   "id": "CVE-2024-21887",
+   "component": "software",
+   "product": "Ivanti Connect Secure",
+   "affected_version": "22.4R2.1",
+   "fixed_version": "22.4R2.3",
+   "severity": 9.1,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Command injection"
+  },
+  {
+   "id": "CVE-2023-27997",
+   "component": "firmware",
+   "product": "FortiGate Rugged 60F",
+   "affected_version": "7.0.11",
+   "fixed_version": "7.0.12",
+   "severity": 9.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). SSL VPN heap overflow"
+  },
+  {
+   "id": "CVE-2024-21762",
+   "component": "firmware",
+   "product": "FortiGate Rugged 60F",
+   "affected_version": "7.0.11",
+   "fixed_version": "7.0.14",
+   "severity": 9.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). SSL VPN out-of-bounds write"
+  },
+  {
+   "id": "CVE-2020-15782",
+   "component": "firmware",
+   "product": "S7-1500 CPU 1516-3 PN/DP",
+   "affected_version": "V2.8.3",
+   "fixed_version": "V2.9.2",
+   "severity": 9.8,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). Memory protection bypass over the S7 protocol"
+  },
+  {
+   "id": "CVE-2018-7522",
+   "component": "firmware",
+   "product": "Triconex Tricon MP 3008",
+   "affected_version": "10.3",
+   "fixed_version": "",
+   "severity": 6.7,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). Weakness used by the TRITON safety-system malware; keep the key switch in RUN"
+  },
+  {
+   "id": "CVE-2017-0144",
+   "component": "os",
+   "product": "Windows 7",
+   "affected_version": "SP1",
+   "fixed_version": "",
+   "severity": 8.8,
+   "known_exploited": true,
+   "source": "Microsoft Security Update Guide; NVD; CISA KEV (checked 2026-11-28). EternalBlue (SMBv1); Windows 7 is out of support",
+   "fixed_patch": "KB4012212"
+  },
+  {
+   "id": "CVE-2024-38063",
+   "component": "os",
+   "product": "Windows Server",
+   "affected_version": "2016",
+   "fixed_version": "",
+   "severity": 9.8,
+   "known_exploited": false,
+   "source": "Microsoft Security Update Guide; NVD (checked 2026-11-28)",
+   "fixed_patch": "KB5041773",
+   "fixed_build": "10.0.14393.7259"
+  },
+  {
+   "id": "CVE-2024-38063",
+   "component": "os",
+   "product": "Windows 10",
+   "affected_version": "22H2",
+   "fixed_version": "",
+   "severity": 9.8,
+   "known_exploited": false,
+   "source": "Microsoft Security Update Guide; NVD (checked 2026-11-28)",
+   "fixed_patch": "KB5041580",
+   "fixed_build": "10.0.19045.4780"
+  },
+  {
+   "id": "CVE-2025-0411",
+   "component": "software",
+   "product": "7-Zip",
+   "affected_version": "23.01",
+   "fixed_version": "24.09",
+   "severity": 7.0,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Mark-of-the-Web bypass"
+  }
+ ]
+}

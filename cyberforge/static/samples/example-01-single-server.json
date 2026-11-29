@@ -1,0 +1,29 @@
+{
+ "name": "Example 1: single web server",
+ "description": "A bakery's WordPress site and its MySQL database run on one rented Ubuntu 20.04 server; DNS is hosted by Cloudflare. The smallest useful model: placement, one dependency chain and one internet-facing application. Products, versions and CVEs are real and were checked against NVD, CISA KEV and Microsoft on 2026-11-28; the company, hostnames and addresses are fictional.",
+ "assets_csv": "asset_id,type,hostname,zone,criticality,environment,site,owner,ip_address,vlan,os,os_version,vendor,model,firmware_version,software,software_version,attr.authentication,attr.auto_updates,attr.data_classification,attr.deployment,attr.endpoint_protection,attr.framework,attr.internet_facing,attr.language,attr.language_version,attr.last_patched,attr.listening_ports,attr.os_build\nnet-hosting,network_segment,Provider network,Internet,3,production,,Hosting provider,203.0.113.0/24,,,,,,,,,,,,,,,,,,,,\nweb-01,server,web-01,Hosting,5,production,,Web agency,203.0.113.10,,Ubuntu,20.04,Hetzner Cloud,CX22,,,,,false,,,false,,true,,,{{days_ago:1050}},\"22/tcp, 80/tcp, 443/tcp, 3306/tcp\",5.4.0-169-generic\nwebsite,application,Bakery website,Hosting,4,production,,Web agency,,,,,,,,WordPress,6.4.2,local,,public,bare_metal,,WordPress 6.4,true,php,7.4,,443/tcp,\nsite-db,database,Website database,Hosting,4,production,,Web agency,,,,,,,,MySQL,8.0.35,local,,internal,,,,,,,,3306/tcp,\ndns,dns,DNS (Cloudflare),Internet,4,production,,Owner,,,,,,,,Cloudflare DNS,,mfa,,,saas,,,,,,,,\n",
+ "relationships_csv": "source_id,target_id,relation_type,group\nweb-01,net-hosting,attached_to,\nwebsite,web-01,runs_on,\nsite-db,web-01,runs_on,\nwebsite,site-db,depends_on,\nwebsite,dns,depends_on,\n",
+ "components_csv": "asset_id,ecosystem,name,version,public\nwebsite,Application,WP File Manager,6.8,false\nwebsite,Application,Contact Form 7,5.8.3,false\nwebsite,Application,Yoast SEO,21.7,false\n",
+ "advisories": [
+  {
+   "id": "CVE-2020-25213",
+   "component": "software",
+   "product": "WP File Manager",
+   "affected_version": "6.8",
+   "fixed_version": "6.9",
+   "severity": 9.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Unauthenticated upload of PHP code"
+  },
+  {
+   "id": "CVE-2023-6449",
+   "component": "software",
+   "product": "Contact Form 7",
+   "affected_version": "5.8.3",
+   "fixed_version": "5.8.4",
+   "severity": 7.2,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). Arbitrary file upload"
+  }
+ ]
+}

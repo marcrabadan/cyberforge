@@ -1,0 +1,109 @@
+{
+ "name": "Example 7: headquarters and two branches",
+ "description": "A retailer with a headquarters and two branches over a carrier MPLS network. North has a FortiGate with an internet VPN as a second path and a local domain controller; South has one Cisco ISR on MPLS and older, poorly managed Cisco equipment. WAN circuits are modeled as network segments. Products, versions and CVEs are real and were checked against NVD, CISA KEV and Microsoft on 2026-11-28; the company, hostnames and addresses are fictional.",
+ "assets_csv": "asset_id,type,hostname,zone,criticality,environment,site,owner,ip_address,vlan,os,os_version,vendor,model,firmware_version,software,software_version,attr.aaa,attr.authentication,attr.auto_updates,attr.bgp_asn,attr.bgp_peers,attr.config_backup,attr.data_classification,attr.disk_encryption,attr.endpoint_protection,attr.internet_facing,attr.language,attr.language_version,attr.last_patched,attr.mgmt_access,attr.mgmt_protocols,attr.os_build,attr.routing_protocols,attr.snmp_version\nhq-fw-01,firewall,hq-fw-01,Perimeter,5,production,hq,Network team,203.0.113.2,,,,Fortinet,FortiGate 200F,7.4.8,,,tacacs,,,,,true,,,,true,,,{{days_ago:20}},out_of_band,\"ssh, https\",,,v3\nhq-fw-02,firewall,hq-fw-02,Perimeter,5,production,hq,Network team,203.0.113.3,,,,Fortinet,FortiGate 200F,7.4.8,,,tacacs,,,,,true,,,,true,,,{{days_ago:20}},out_of_band,\"ssh, https\",,,v3\nhq-rtr,router,hq-wan-rtr,WAN,5,production,hq,Network team,10.70.255.1,,,,Cisco,ISR 4451-X,17.12.4,,,tacacs,,,65010,\"[{\"\"neighbor\"\": \"\"192.0.2.9\"\", \"\"remote_asn\"\": 64496, \"\"description\"\": \"\"ISP A internet\"\", \"\"auth\"\": \"\"tcp-ao\"\", \"\"max_prefix\"\": 1000, \"\"rpki_rov\"\": true, \"\"inbound_filter\"\": true}]\",true,,,,,,,{{days_ago:30}},out_of_band,ssh,,\"bgp, ospf\",v3\nhq-core-01,switch,hq-core-01,Core,5,production,hq,Network team,10.70.0.2,,,,Cisco,Catalyst 9500-24Y4C,17.12.4,,,tacacs,,,,,true,,,,,,,,out_of_band,ssh,,,v3\nhq-core-02,switch,hq-core-02,Core,5,production,hq,Network team,10.70.0.3,,,,Cisco,Catalyst 9500-24Y4C,17.12.4,,,tacacs,,,,,true,,,,,,,,out_of_band,ssh,,,v3\nnet-hq-servers,network_segment,HQ servers VLAN 10,Servers,5,production,hq,Network team,10.70.10.0/24,10,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-hq-users,network_segment,HQ users VLAN 20,Office,4,production,hq,Network team,10.70.20.0/24,20,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-mpls,network_segment,MPLS WAN,WAN,5,production,,Carrier,10.255.0.0/16,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-inet-hq,network_segment,HQ internet circuit,WAN,4,production,hq,ISP A,203.0.113.0/29,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-inet-north,network_segment,North internet circuit,WAN,3,production,north,ISP B,198.51.100.64/29,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-vpn-north,network_segment,North internet VPN,WAN,4,production,north,Network team,,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-north,network_segment,North LAN,North,4,production,north,Network team,10.71.0.0/24,10,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-south,network_segment,South LAN,South,4,production,south,Network team,10.72.0.0/24,10,,,,,,,,,,,,,,,,,,,,,,,,,\nsrv-hq-01,server,hq-srv-01,Servers,5,production,hq,IT team,10.70.10.11,,Windows Server,2022,HPE,ProLiant DL380 Gen10 Plus,,,,,,true,,,,,,true,,,,{{days_ago:18}},,,10.0.20348.5870,,\nsrv-hq-02,server,hq-srv-02,Servers,5,production,hq,IT team,10.70.10.12,,Windows Server,2022,HPE,ProLiant DL380 Gen10 Plus,,,,,,true,,,,,,true,,,,{{days_ago:18}},,,10.0.20348.5870,,\nbr-n-srv,server,north-srv-01,North,4,production,north,IT team,10.71.0.10,,Windows Server,2022,HPE,ProLiant DL20 Gen10 Plus,,,,,,true,,,,,,true,,,,{{days_ago:1000}},,,10.0.20348.2322,,\ndirectory,identity,Active Directory,Servers,5,production,hq,IT team,,,,,,,,Active Directory Domain Services,2022,,mfa,,,,,restricted,,,,,,,,,,,\ninternal-dns,dns,Internal DNS,Servers,5,production,hq,IT team,,,,,,,,Windows Server DNS,2022,,,,,,,,,,,,,,,,,,\norders,application,Order system (Business Central),Servers,5,production,hq,Sales operations,,,,,,,,Microsoft Dynamics 365 Business Central,25.0,,sso,,,,,restricted,,,,,,,,,,,\nintranet,application,Intranet (Confluence),Servers,3,production,hq,IT team,,,,,,,,Confluence Data Center,8.3.2,,sso,,,,,internal,,,,java,17,,,,,,\nhq-pc,pc,HQ finance PC,Office,3,production,hq,IT team,10.70.20.101,,Windows 11,24H2,Lenovo,ThinkCentre M70q Gen 4,,,,,,true,,,,,true,true,,,,{{days_ago:12}},,,10.0.26100.9974,,\nbr-n-rtr,router,north-fw,North,4,production,north,Network team,10.71.0.1,,,,Fortinet,FortiGate 60F,7.4.8,,,tacacs,,,,,true,,,,,,,{{days_ago:20}},internal,\"ssh, https\",,ospf,v3\nbr-n-sw,switch,north-sw,North,3,production,north,Network team,10.71.0.2,,,,Cisco,Catalyst 9200L-24P-4G,17.12.4,,,tacacs,,,,,true,,,,,,,,internal,ssh,,,v3\nbr-n-pc,pc,North sales PC,North,2,production,north,IT team,10.71.0.101,,Windows 11,24H2,Lenovo,ThinkCentre M70q Gen 4,,,,,,true,,,,,true,true,,,,{{days_ago:12}},,,10.0.26100.9974,,\nsales-north,application,Branch sales (North),North,4,production,north,Sales operations,,,,,,,,LS Central,24.0,,local,,,,,confidential,,,,,,,,,,,\nbr-s-rtr,router,south-rtr,South,4,production,south,Network team,10.72.0.1,,,,Cisco,ISR 1111-8P,17.9.3,,,local,,,,,false,,,,,,,{{days_ago:1150}},internal,\"telnet, http\",,ospf,v2c\nbr-s-sw,switch,south-sw,South,3,production,south,Network team,10.72.0.2,,,,Cisco,Catalyst 2960-X,15.2(5)E,,,local,,,,,false,,,,,,,{{days_ago:2500}},internal,telnet,,,v2c\nbr-s-pos,other,South POS terminal,South,4,production,south,Sales operations,10.72.0.50,,Windows 10 IoT Enterprise LTSC,2019,HP,Engage One,,LS Central POS,24.0,,,,,,,,,,,,,,,,,,\nsales-south,application,Branch sales (South),South,4,production,south,Sales operations,,,,,,,,LS Central POS,24.0,,local,,,,,confidential,,,,,,,,,,,\nbr-s-pc,pc,South office PC,South,2,production,south,IT team,10.72.0.101,,Windows 10,22H2,HP,ProDesk 400 G7,,,,,,false,,,,,false,true,,,,{{days_ago:1000}},,,10.0.19045.4046,,\n",
+ "relationships_csv": "source_id,target_id,relation_type,group\nnet-hq-servers,hq-core-01,depends_on,core\nnet-hq-servers,hq-core-02,depends_on,core\nnet-hq-users,hq-core-01,depends_on,core\nnet-hq-users,hq-core-02,depends_on,core\nhq-fw-01,net-inet-hq,attached_to,\nhq-fw-01,net-hq-servers,attached_to,\nhq-fw-02,net-inet-hq,attached_to,\nhq-fw-02,net-hq-servers,attached_to,\nhq-rtr,net-mpls,attached_to,\nhq-rtr,net-hq-servers,attached_to,\nnet-vpn-north,net-inet-north,depends_on,\nnet-vpn-north,hq-fw-01,depends_on,fw\nnet-vpn-north,hq-fw-02,depends_on,fw\nbr-n-rtr,net-mpls,attached_to,wan\nbr-n-rtr,net-vpn-north,attached_to,wan\nbr-n-rtr,net-north,attached_to,\nbr-s-rtr,net-mpls,attached_to,\nbr-s-rtr,net-south,attached_to,\nnet-north,br-n-sw,depends_on,\nnet-south,br-s-sw,depends_on,\nsrv-hq-01,net-hq-servers,attached_to,\nsrv-hq-02,net-hq-servers,attached_to,\nhq-pc,net-hq-users,attached_to,\nbr-n-srv,net-north,attached_to,\nbr-n-pc,net-north,attached_to,\nbr-s-pos,net-south,attached_to,\nbr-s-pc,net-south,attached_to,\ndirectory,srv-hq-01,runs_on,dcs\ndirectory,br-n-srv,runs_on,dcs\ninternal-dns,srv-hq-01,runs_on,dcs\ninternal-dns,br-n-srv,runs_on,dcs\norders,srv-hq-02,runs_on,\nintranet,srv-hq-02,runs_on,\nsales-north,br-n-srv,runs_on,\nsales-south,br-s-pos,runs_on,\norders,directory,depends_on,\norders,internal-dns,depends_on,\nintranet,directory,depends_on,\nsales-north,orders,depends_on,\nsales-north,br-n-rtr,depends_on,\nsales-south,orders,depends_on,\nsales-south,br-s-rtr,depends_on,\nhq-pc,orders,connects_to,\nhq-pc,intranet,connects_to,\n",
+ "components_csv": "asset_id,ecosystem,name,version,public\nhq-pc,Application,Microsoft 365 Apps,2410,false\nhq-pc,Application,7-Zip,25.01,false\nbr-s-pc,Application,Microsoft 365 Apps,2308,false\nbr-s-pc,Application,7-Zip,24.07,false\n",
+ "advisories": [
+  {
+   "id": "CVE-2023-20198",
+   "component": "firmware",
+   "product": "ISR 1111-8P",
+   "affected_version": "17.9.3",
+   "fixed_version": "17.9.4a",
+   "severity": 10.0,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Web UI privilege escalation; exploited when the HTTP server is enabled"
+  },
+  {
+   "id": "CVE-2018-0171",
+   "component": "firmware",
+   "product": "Catalyst 2960-X",
+   "affected_version": "15.2(5)E",
+   "fixed_version": "",
+   "severity": 9.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Smart Install remote code execution; disable Smart Install (no vstack) and upgrade"
+  },
+  {
+   "id": "CVE-2023-22515",
+   "component": "software",
+   "product": "Confluence Data Center",
+   "affected_version": "8.3.2",
+   "fixed_version": "8.3.3",
+   "severity": 9.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Creates administrator accounts without authentication"
+  },
+  {
+   "id": "CVE-2024-38063",
+   "component": "os",
+   "product": "Windows Server",
+   "affected_version": "2022",
+   "fixed_version": "",
+   "severity": 9.8,
+   "known_exploited": false,
+   "source": "Microsoft Security Update Guide; NVD (checked 2026-11-28)",
+   "fixed_patch": "KB5042881",
+   "fixed_build": "10.0.20348.2700"
+  },
+  {
+   "id": "CVE-2025-62215",
+   "component": "os",
+   "product": "Windows Server",
+   "affected_version": "2022",
+   "fixed_version": "",
+   "severity": 7.0,
+   "known_exploited": true,
+   "source": "Microsoft Security Update Guide; NVD; CISA KEV (checked 2026-11-28)",
+   "fixed_patch": "KB5068787",
+   "fixed_build": "10.0.20348.4405"
+  },
+  {
+   "id": "CVE-2024-38063",
+   "component": "os",
+   "product": "Windows 10",
+   "affected_version": "22H2",
+   "fixed_version": "",
+   "severity": 9.8,
+   "known_exploited": false,
+   "source": "Microsoft Security Update Guide; NVD (checked 2026-11-28)",
+   "fixed_patch": "KB5041580",
+   "fixed_build": "10.0.19045.4780"
+  },
+  {
+   "id": "CVE-2025-62215",
+   "component": "os",
+   "product": "Windows 10",
+   "affected_version": "22H2",
+   "fixed_version": "",
+   "severity": 7.0,
+   "known_exploited": true,
+   "source": "Microsoft Security Update Guide; NVD; CISA KEV (checked 2026-11-28)",
+   "fixed_patch": "KB5068781",
+   "fixed_build": "10.0.19045.6575"
+  },
+  {
+   "id": "CVE-2024-38063",
+   "component": "os",
+   "product": "Windows 10 IoT Enterprise LTSC",
+   "affected_version": "2019",
+   "fixed_version": "",
+   "severity": 9.8,
+   "known_exploited": false,
+   "source": "Microsoft Security Update Guide; NVD (checked 2026-11-28)",
+   "fixed_patch": "KB5043050",
+   "fixed_build": "10.0.17763.6293"
+  },
+  {
+   "id": "CVE-2025-0411",
+   "component": "software",
+   "product": "7-Zip",
+   "affected_version": "24.07",
+   "fixed_version": "24.09",
+   "severity": 7.0,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Mark-of-the-Web bypass"
+  }
+ ]
+}

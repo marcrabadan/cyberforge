@@ -167,6 +167,8 @@ function importResult(root,r,noun){
   if(r.committed)root.append(notice("Imported "+r.rows+" "+noun+(r.rows===1?"":"s")+".","ok"));
   else if(r.errors.length)root.append(notice(r.errors.length+(r.errors.length===1?" row has":" rows have")+" errors. Nothing was imported. Fix the rows below and try again.","bad"));
   else root.append(notice("File is valid: "+r.rows+" "+noun+(r.rows===1?"":"s")+" ready. Nothing has been imported yet.",""));
+  if(r.updates)root.append(el("p",r.updates+(r.updates===1?" row updates an existing asset":" rows update existing assets")+". Columns that are not in the file keep their current values.","hint"));
+  if(r.ignored_columns?.length)root.append(el("p","Ignored columns: "+r.ignored_columns.join(", ")+". Attribute columns are named attr.<attribute>, for example attr.base_os.","hint"));
   if(r.errors.length)root.append(simpleTable(r.errors.slice(0,100),["row","error"],["Row","Problem"]));
   if(r.preview?.length){const d=el("details"),s=el("summary","Preview of first "+r.preview.length+" rows");d.append(s,simpleTable(r.preview,Object.keys(r.preview[0])));root.append(d)}
 }
