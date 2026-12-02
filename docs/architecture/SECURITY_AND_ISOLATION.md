@@ -1,6 +1,6 @@
 # Security and isolation
 
-**Status:** Proposed. **ADR:** [0011](adr/0011-tenant-isolation-and-config-redaction.md). **Builds on:** `docs/threat-model.md`, `docs/audit/SECURITY_ASSESSMENT.md`.
+**Status:** Approved (2026-12-02). **ADR:** [0011](adr/0011-tenant-isolation-and-config-redaction.md). **Builds on:** `docs/threat-model.md`, `docs/audit/SECURITY_ASSESSMENT.md`.
 
 ## 1. What changes the threat model
 
@@ -65,7 +65,7 @@ Synthetic telemetry (Phase 6) is schema-valid OCSF with realistic fields, so it 
 
 ## 8. Optional AI providers
 
-Off by default (open decision D-06). If enabled: tenant-level opt-in, an approved-provider allow-list, and prompts built from redacted model data only. Self-hosted providers are preferred.
+Off by default (D-06, approved). If enabled: tenant-level opt-in, an approved-provider allow-list, and prompts built from redacted model data only. Self-hosted providers are preferred.
 
 ## 9. Security acceptance gates
 

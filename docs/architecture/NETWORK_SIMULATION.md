@@ -1,6 +1,6 @@
 # Network simulation
 
-**Status:** Proposed. **ADRs:** [0004](adr/0004-batfish-for-configuration-analysis.md), [0007](adr/0007-emulation-tier-deferred.md).
+**Status:** Approved (2026-12-02). **ADRs:** [0004](adr/0004-batfish-for-configuration-analysis.md), [0007](adr/0007-emulation-tier-deferred.md).
 
 ## 1. Scope
 
@@ -100,7 +100,7 @@ Only checks that Batfish does not provide and that use cases need:
 | `ha.config_divergence` | UC-06: HA peers with differing policy | F0 / F2 | Structured diff of security/NAT stanzas between HA members |
 | Existing BGP hygiene lint (`designer.hardening`) | Kept | F0 | Unchanged rules, re-homed as check plugins |
 
-Spanning tree is not modeled (open decision **D-05**: build a bounded STP model, rely on F4, or leave it `NOT_EVALUATED`).
+Spanning tree is not modeled. Under **D-05** (approved) it is reported as `NOT_EVALUATED` and re-evaluated after Phase 3.
 
 ## 6. Emulation tier (F4, Phase 7)
 

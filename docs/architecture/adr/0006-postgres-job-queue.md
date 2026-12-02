@@ -1,6 +1,6 @@
 # ADR-0006: PostgreSQL-backed job queue, no message broker
 
-**Status:** Proposed · **Date:** 2026-12-02
+**Status:** Accepted (2026-12-02) · **Date:** 2026-12-02
 
 ## Context
 Analysis, imports, reports, webhooks and retention must run asynchronously with retries. The current scheduler writes every project on idle cycles (D6) and runs Kubernetes I/O inside row locks (A10). The audit found no requirement for an external broker.

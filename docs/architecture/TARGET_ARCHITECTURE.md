@@ -1,6 +1,6 @@
 # Target architecture
 
-**Status:** Proposed. **Related ADRs:** all of them (`adr/`). **Defers to:** [SIMULATION_FIDELITY](SIMULATION_FIDELITY.md).
+**Status:** Approved (2026-12-02). **Related ADRs:** all of them (`adr/`). **Defers to:** [SIMULATION_FIDELITY](SIMULATION_FIDELITY.md).
 
 ## 1. Architectural drivers
 

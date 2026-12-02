@@ -1,6 +1,6 @@
 # ADR-0003: Multi-fidelity engines and mandatory result envelope
 
-**Status:** Proposed · **Date:** 2026-12-02
+**Status:** Accepted (2026-12-02) · **Date:** 2026-12-02
 
 ## Context
 The audit's main product finding: results were credible for their actual question (logical dependency), but the UI, reports and positioning implied more (network, timing, recovery). Mixed-revision rendering (A12) and a mixed-unit score (A13) made it worse.

@@ -1,6 +1,6 @@
 # ADR-0011: Database-enforced tenancy and configuration redaction
 
-**Status:** Proposed · **Date:** 2026-12-02
+**Status:** Accepted (2026-12-02) · **Date:** 2026-12-02
 
 ## Context
 Tenancy is enforced only in application code (audit A23). The current IaC importer deliberately discards raw content, but F2 analysis requires device configurations, which contain secrets and sensitive topology.

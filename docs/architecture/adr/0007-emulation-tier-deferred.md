@@ -1,6 +1,6 @@
 # ADR-0007: Remove synthetic Kubernetes workloads; optional containerlab emulation tier
 
-**Status:** Proposed · **Date:** 2026-12-02
+**Status:** Accepted (2026-12-02) · **Date:** 2026-12-02
 
 ## Context
 The controller creates one Deployment per modeled asset running a fixture (HTTP/sqlite/deque/dict), with the profile chosen by hostname substring. The replica count (0/1) is derived from the logical failure set, so readiness re-observes the graph's answer (audit A18). It costs cluster resources, RBAC and operational complexity for no added fidelity.

@@ -1,7 +1,7 @@
 # CyberForge target specification — reading guide
 
-**Status:** Proposed for architectural review. Baseline revision `b6cc1b8` (1.0.0-rc.1 plus the independent audit in `docs/audit/`).
-**Supersedes (when approved):** `docs/roadmap.md`, the architecture sections of `docs/wiki/Architecture.md`, and the feature matrix in `docs/product-strategy.md` §5. Those files stay in place until the migration in [MIGRATION_STRATEGY](../roadmap/MIGRATION_STRATEGY.md) retires them.
+**Status:** Approved (2026-12-02) for architectural review. Baseline revision `b6cc1b8` (1.0.0-rc.1 plus the independent audit in `docs/audit/`).
+**Supersedes:** `docs/roadmap.md`, the architecture sections of `docs/wiki/Architecture.md`, and the feature matrix in `docs/product-strategy.md` §5. Those files stay in place, marked superseded, until the migration in [MIGRATION_STRATEGY](../roadmap/MIGRATION_STRATEGY.md) retires them.
 
 This folder and its siblings form **one specification**. When two documents seem to disagree, the precedence below decides, and the disagreement is a defect to fix in the lower-precedence document.
 
@@ -36,4 +36,4 @@ This folder and its siblings form **one specification**. When two documents seem
 
 ## Note on the master product specification
 
-The "master product specification" referred to in the review brief was not present in the repository or in the review session. The target vision here comes from the review brief (enterprise infrastructure simulation and change validation first, cyber defence second), the existing `docs/product-strategy.md`, and the audit. [PRODUCT_VISION §8](../product/PRODUCT_VISION.md#8-challenges-to-the-master-specification) states the positions taken against common over-reach in such specifications. A reviewer holding the master specification must reconcile it against that section. This is listed as open decision **D-01**.
+The "master product specification" referred to in the review brief was not present in the repository or in the review session. The target vision here comes from the review brief (enterprise infrastructure simulation and change validation first, cyber defence second), the existing `docs/product-strategy.md`, and the audit. [PRODUCT_VISION §8](../product/PRODUCT_VISION.md#8-challenges-to-the-master-specification) states the positions taken against common over-reach in such specifications. Decision **D-01** (approved 2026-12-02): this specification set is the target product definition. A master specification supplied later is reconciled through a superseding ADR.

@@ -1,6 +1,6 @@
 # Enterprise use cases and architecture traces
 
-**Status:** Proposed. Each use case is traced through the target components ([TARGET_ARCHITECTURE](../architecture/TARGET_ARCHITECTURE.md) §3), with the fidelity reached ([SIMULATION_FIDELITY](../architecture/SIMULATION_FIDELITY.md)), the explicit unknowns, and the gaps or design risks the trace exposed. Identifiers UC-01…UC-11 are used throughout the specification.
+**Status:** Approved (2026-12-02). Each use case is traced through the target components ([TARGET_ARCHITECTURE](../architecture/TARGET_ARCHITECTURE.md) §3), with the fidelity reached ([SIMULATION_FIDELITY](../architecture/SIMULATION_FIDELITY.md)), the explicit unknowns, and the gaps or design risks the trace exposed. Identifiers UC-01…UC-11 are used throughout the specification.
 
 Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, branches) · **CHG** change sets · **VAL** validation orchestrator · **LOG** logical engine (F1) · **NET** network engine (Batfish adapter, F2) · **TMP** temporal engine (F3) · **SEC** security scenario engine · **VLN** vulnerability service · **EMU** emulation tier (F4) · **EVD** evidence import (F5) · **JOB** job queue/workers · **RPT** reporting.
 
@@ -59,7 +59,7 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
 3. **Proprietary L2 consistency checks** (F0/F2-lint, [NETWORK_SIMULATION](../architecture/NETWORK_SIMULATION.md) §5): VLAN allowed on every trunk along each L2 path between members; native-VLAN mismatch; VLAN defined but unused; SVI without member ports.
 4. Flow coupling: hosts in VLAN 120 (attached via `Interface` → `Vlan`) and their flows are re-evaluated.
 
-**Not modeled (reported as `NOT_EVALUATED`):** spanning-tree topology and root placement, loops created during the migration, MAC learning, MLAG/vPC control-plane behavior beyond configuration consistency. **This is the largest fidelity gap in the network use cases.** Spanning-tree validation would require either a proprietary STP model or F4 emulation. Decision deferred (open decision D-05).
+**Not modeled (reported as `NOT_EVALUATED`):** spanning-tree topology and root placement, loops created during the migration, MAC learning, MLAG/vPC control-plane behavior beyond configuration consistency. **This is the largest fidelity gap in the network use cases.** Spanning-tree validation would require either a proprietary STP model or F4 emulation. Decision D-05 (approved): reported as `NOT_EVALUATED`, re-evaluated after Phase 3.
 
 ---
 
@@ -191,6 +191,6 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
 | X-1 | Every network use case depends on a layer-1 topology that configs do not contain | First-class neighbor import (G-01). Without it, an explicit assumption is recorded in the envelope. |
 | X-2 | Business-service impact from network changes requires flow requirements, which customers rarely have | Phase 3 flow suggestion from observed evidence. Zone-level invariants work without flow requirements. |
 | X-3 | Several checks need data that will often be missing (reboot durations, failover timers) | Vendor-profile defaults are explicit assumptions, overridable, and listed in the envelope ([DEVICE_CAPABILITY_MODEL](../architecture/DEVICE_CAPABILITY_MODEL.md) §5) |
-| X-4 | L2 control-plane behavior (STP) is unsupported | `NOT_EVALUATED` plus open decision D-05 |
+| X-4 | L2 control-plane behavior (STP) is unsupported | `NOT_EVALUATED` (D-05) |
 | X-5 | F2 analysis is CPU/memory heavy | Job queue, Batfish sizing, per-workspace concurrency limits ([TARGET_ARCHITECTURE](../architecture/TARGET_ARCHITECTURE.md) §9) |
 | X-6 | The identity model is needed for realistic UC-07 | Minimal identity entities in Phase 6 |

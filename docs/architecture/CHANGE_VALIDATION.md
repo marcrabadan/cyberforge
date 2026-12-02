@@ -1,6 +1,6 @@
 # Change validation
 
-**Status:** Proposed. **ADRs:** [0002](adr/0002-immutable-model-revisions-and-change-sets.md), [0003](adr/0003-multi-fidelity-engines-and-result-envelope.md).
+**Status:** Approved (2026-12-02). **ADRs:** [0002](adr/0002-immutable-model-revisions-and-change-sets.md), [0003](adr/0003-multi-fidelity-engines-and-result-envelope.md).
 
 Change validation is the product's primary workflow: given a base revision and a proposed change, produce a verdict with evidence, fidelity and unknowns.
 

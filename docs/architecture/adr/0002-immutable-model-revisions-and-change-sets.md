@@ -1,6 +1,6 @@
 # ADR-0002: Immutable content-addressed model revisions and change sets
 
-**Status:** Proposed · **Date:** 2026-12-02
+**Status:** Accepted (2026-12-02) · **Date:** 2026-12-02
 
 ## Context
 Today each project is one JSON document holding topology, history, exercises and runs, locked and rewritten on every mutation (`store.change`). Snapshots copy the whole model, are capped at 25 (D3), omit components and advisories, and are not diffable at entity level. There is no representation of an intended change. Writers validate inconsistently (D1), and imports cannot delete (D5).

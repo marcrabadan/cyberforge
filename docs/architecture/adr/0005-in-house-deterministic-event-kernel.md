@@ -1,6 +1,6 @@
 # ADR-0005: In-house deterministic discrete-event kernel
 
-**Status:** Proposed · **Date:** 2026-12-02
+**Status:** Accepted (2026-12-02) · **Date:** 2026-12-02
 
 ## Context
 UC-02 (cutover), UC-05 (waves), UC-06 (firmware failure), UC-08 (DR) and UC-11 (overlapping changes) need state over simulated time. Requirements: determinism, serializable state for checkpoints and branching (SIMULATION_ENGINE §6), causal logging, and integration with the F1 solver at each transition. Runs involve thousands to a million events, not packet-level volumes.

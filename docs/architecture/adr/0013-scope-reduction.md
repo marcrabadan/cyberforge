@@ -1,6 +1,6 @@
 # ADR-0013: Scope reduction: remove and freeze off-core features
 
-**Status:** Proposed. Requires decision D-02. · **Date:** 2026-12-02
+**Status:** Accepted (2026-12-02) · **Date:** 2026-12-02
 
 ## Context
 The product grew through 19 increments without user validation (docs/product-strategy.md). The audit classified several features as SUPERFICIAL, MOCKED or UNNECESSARY. The brief prioritizes enterprise infrastructure simulation and change validation over disconnected labs.

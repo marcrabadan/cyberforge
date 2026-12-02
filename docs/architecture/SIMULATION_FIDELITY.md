@@ -1,6 +1,6 @@
 # Simulation fidelity
 
-**Status:** Proposed. **Precedence:** Highest after ADRs. Every other document defers to this one on what a result may claim.
+**Status:** Approved (2026-12-02). **Precedence:** Highest after ADRs. Every other document defers to this one on what a result may claim.
 
 ## 1. Principle
 
@@ -39,7 +39,7 @@ What each level can and cannot evaluate. Anything not listed for a level is `NOT
 | ACL / zone firewall policy | lint | – | ✔ | – | ✔ | App-ID, user-ID, URL, IPS: **UNKNOWN** |
 | NAT | – | – | ✔ (supported forms) | – | ✔ | |
 | VLAN membership → L3 adjacency | lint | – | ✔ (with L1 topology) | – | ✔ | |
-| Spanning tree, MAC learning, loops | – | – | ✘ | ✘ | partially | **NOT_EVALUATED** (open decision D-05) |
+| Spanning tree, MAC learning, loops | – | – | ✘ | ✘ | partially | **NOT_EVALUATED** (D-05) |
 | Latency, bandwidth, congestion, QoS | – | – | ✘ | ✘ | ✘ | out of scope |
 | Load-balancer health/persistence behavior | lint | members as k-of-n | VIP reachability (F5 BIG-IP, A10 where Batfish supports) | health-check timers (declared) | – | |
 | Host reboot / patch / firmware lifecycle | – | – | – | ✔ state machine, declared durations | VM (Phase 7) | application compatibility: never simulated |

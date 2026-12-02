@@ -1,6 +1,6 @@
 # Simulation engine
 
-**Status:** Proposed. **ADRs:** [0003](adr/0003-multi-fidelity-engines-and-result-envelope.md), [0005](adr/0005-in-house-deterministic-event-kernel.md), [0008](adr/0008-typed-dependency-requirements.md), [0009](adr/0009-state-derived-synthetic-telemetry.md).
+**Status:** Approved (2026-12-02). **ADRs:** [0003](adr/0003-multi-fidelity-engines-and-result-envelope.md), [0005](adr/0005-in-house-deterministic-event-kernel.md), [0008](adr/0008-typed-dependency-requirements.md), [0009](adr/0009-state-derived-synthetic-telemetry.md).
 
 "Simulation engine" means the set of engines plus the orchestrator that composes them. There is no single monolithic simulator.
 

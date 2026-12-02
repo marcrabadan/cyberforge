@@ -1,6 +1,6 @@
 # Acceptance criteria
 
-**Status:** Proposed. IDs (`AC-<phase>.<n>`) are referenced by the [roadmap](../roadmap/IMPLEMENTATION_ROADMAP.md). Every criterion must be verified by an **automated** test unless marked *(manual)*, and the test must run in CI against the real engine involved: Batfish in a service container from Phase 2, and the real PostgreSQL for queue, RLS and migration tests.
+**Status:** Approved (2026-12-02). IDs (`AC-<phase>.<n>`) are referenced by the [roadmap](../roadmap/IMPLEMENTATION_ROADMAP.md). Every criterion must be verified by an **automated** test unless marked *(manual)*, and the test must run in CI against the real engine involved: Batfish in a service container from Phase 2, and the real PostgreSQL for queue, RLS and migration tests.
 
 ## 1. Global definition of done (every phase)
 

@@ -1,6 +1,6 @@
 # Product vision
 
-**Status:** Proposed. **Owner:** Product. **Depends on:** [AUDIT_REVIEW](../architecture/AUDIT_REVIEW.md), [SIMULATION_FIDELITY](../architecture/SIMULATION_FIDELITY.md).
+**Status:** Approved (2026-12-02). **Owner:** Product. **Depends on:** [AUDIT_REVIEW](../architecture/AUDIT_REVIEW.md), [SIMULATION_FIDELITY](../architecture/SIMULATION_FIDELITY.md).
 
 ## 1. One-sentence product
 
@@ -82,13 +82,13 @@ UC-01 (import) is the prerequisite for all of them.
 | Active network discovery/scanning | Commodity tools exist (runZero, NetBox discovery, SuzieQ). Import their output instead. |
 | Real malware or exploit execution | Safety and isolation burden. Synthetic, state-derived telemetry covers the defensive use case (Phase 6). |
 | Compliance framework certification views | Illustrative mappings create liability. Export evidence; let GRC tools map it. |
-| AI mentor / generated scenarios in core flows | Not needed by any use case. Data egress risk. Optional and off by default. |
+| AI mentor / generated scenarios in core flows | Not needed by any use case. Data egress risk. Off by default (D-06). |
 | Growing an authored incident catalogue | Content treadmill disconnected from the model. Frozen. |
 | Throughput/latency/QoS prediction | No credible input data. Reported as `NOT_EVALUATED`. |
 
 ## 8. Challenges to the master specification
 
-Because the master specification was not available to this review (open decision **D-01**), these are positions any reconciling specification must address explicitly:
+The master specification was not available to this review. Under decision **D-01** (approved), these positions are binding, and any later reconciliation must address them explicitly:
 
 1. **"Digital twin" claims.** CyberForge will not claim to be a digital twin. A twin implies continuous synchronization with observed state and behavioral fidelity, and the product provides neither at enterprise scale. Use "validated model" and state the fidelity level.
 2. **"Simulate every device and protocol".** Unrealistic. Fidelity is per capability and per vendor, published in a coverage matrix, and unsupported constructs become `UNKNOWN`, never assumed healthy ([SIMULATION_FIDELITY](../architecture/SIMULATION_FIDELITY.md)).

@@ -1,6 +1,6 @@
 # Functional requirements
 
-**Status:** Proposed. Requirement IDs are stable and referenced by [ACCEPTANCE_CRITERIA](../testing/ACCEPTANCE_CRITERIA.md) and the [roadmap](../roadmap/IMPLEMENTATION_ROADMAP.md). Priority uses MoSCoW for the target release (all phases). **Phase** is the first phase delivering the requirement. **F** is the highest fidelity the requirement relies on.
+**Status:** Approved (2026-12-02). Requirement IDs are stable and referenced by [ACCEPTANCE_CRITERIA](../testing/ACCEPTANCE_CRITERIA.md) and the [roadmap](../roadmap/IMPLEMENTATION_ROADMAP.md). Priority uses MoSCoW for the target release (all phases). **Phase** is the first phase delivering the requirement. **F** is the highest fidelity the requirement relies on.
 
 ## 1. Workspace, model and revisions
 

@@ -1,6 +1,6 @@
 # ADR-0004: Adopt Batfish for configuration-derived network analysis
 
-**Status:** Proposed. Confirm or revise after the Phase 2 spike. · **Date:** 2026-12-02
+**Status:** Accepted (2026-12-02), conditional on the Phase 2 spike (D-09) · **Date:** 2026-12-02
 
 ## Context
 UC-02/03/04 require routing, ACL/firewall, NAT and reachability computed from real vendor configurations, plus differential analysis between baseline and candidate. CyberForge has no network model (audit A2). Building multi-vendor config parsers and a data-plane model is a multi-year effort.

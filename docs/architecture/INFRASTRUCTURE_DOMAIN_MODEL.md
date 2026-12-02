@@ -1,6 +1,6 @@
 # Infrastructure domain model
 
-**Status:** Proposed. **ADRs:** [0002](adr/0002-immutable-model-revisions-and-change-sets.md), [0008](adr/0008-typed-dependency-requirements.md).
+**Status:** Approved (2026-12-02). **ADRs:** [0002](adr/0002-immutable-model-revisions-and-change-sets.md), [0008](adr/0008-typed-dependency-requirements.md).
 
 ## 1. Design rules
 

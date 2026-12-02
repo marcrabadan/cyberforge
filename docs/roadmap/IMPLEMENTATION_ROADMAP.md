@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-**Status:** Proposed. **Supersedes when approved:** `docs/roadmap.md`. Durations are planning estimates for a team of 3–4 engineers. They are not commitments and must be re-estimated after each phase.
+**Status:** Approved (2026-12-02). **Supersedes:** `docs/roadmap.md`. Durations are planning estimates for a team of 3–4 engineers. They are not commitments and must be re-estimated after each phase.
 
 ## Principles
 
@@ -57,7 +57,7 @@ gantt
 
 **Technical requirements.** No schema change beyond adding a digest to snapshots and simulations (JSON fields). Deprecation headers on removed routes for one release, then 410.
 **Affected components.** `core.py`, `designer.py`, `api.py`, `training.py`, `correlation.py`, `resilience.py`, `incidents.py`, `static/app.js`, `static/console.js`, Helm (controller removed), tests.
-**Dependencies.** Approval of removals (open decision D-02).
+**Dependencies.** None (removals approved under D-02).
 **Architectural decisions.** [ADR-0003](../architecture/adr/0003-multi-fidelity-engines-and-result-envelope.md) (envelope), [ADR-0013](../architecture/adr/0013-scope-reduction.md) (scope).
 **Implementation tasks.**
 1. Extract `model_validation.validate_project(prospective)` from `designer.save` + `core.normalize_relations`; call it from CSV asset import, relationship import, IaC apply, design save and advisory put.
@@ -90,7 +90,7 @@ gantt
 - `/api/v2` routers, OpenAPI contract file, generated TypeScript client.
 - Logical engine extended with k-of-n, three-valued states, incremental SPOF sweep.
 - Invariants (F1/F0 forms). Check plugin registry with the existing architecture-review rules ported.
-- New UI shell (TypeScript SPA) with change-set editor, diff view, validation report view (decision D-04).
+- New UI shell (TypeScript SPA) with change-set editor, diff view, validation report view (D-04 approved: TypeScript SPA).
 
 **Affected components.** New: `model/`, `changes/`, `validation/`, `jobs/`, `api/v2/`, `engines/logical/`, `reports/`, `ui/`. Refactored: `core.py` (moves), `designer.py`, `iac.py`, `sbom.py`, `store.py`, `migrations.py`, `webhooks.py`.
 **Dependencies.** Phase 0; Track O: RLS design decided (implementation can trail, but no customer data yet).
@@ -130,7 +130,7 @@ gantt
 - CLI `cyberforge validate`.
 
 **Affected components.** `engines/network/`, `ingest/{device_configs,neighbors,netbox}`, `profiles/`, `platform/blobs`, `validation` checks, UI (zone-pair matrix, policy diff, path view), Helm/Compose.
-**Dependencies.** Phase 1; Track O gates O-1 (RLS) and O-2 (redaction) **before any customer config**; decision D-03 (initial vendor set).
+**Dependencies.** Phase 1; Track O gates O-1 (RLS) and O-2 (redaction) **before any customer config**; initial vendor set fixed by D-03 (Cisco IOS/IOS-XE, Arista EOS, PAN-OS, FRR).
 **Architectural decisions.** ADR-0004, ADR-0011.
 **Implementation tasks.**
 1. **Spike (2 weeks, go/no-go):** pinned Batfish on 3 example topologies (Cisco IOS, Arista EOS, PAN-OS, FRR) covering ACL diff, reachability, BGP sessions, fork deactivation. Measure memory and time, confirm question availability at the pinned version, and confirm the project maintenance status. Output: ADR-0004 confirmed or revised.
@@ -165,7 +165,7 @@ gantt
 **Automated testing.** Reference cases: a two-path topology where removing one path makes a service survive and removing both makes it fail (F2-derived); VLAN pruned from a trunk breaks a flow; UNKNOWN propagation to service level.
 **Security requirements.** Flow evidence import treated as sensitive; same redaction and encryption.
 **Migration strategy.** Optional promotion of `Requires` edges to `FlowRequirement` through a suggested change set (never automatic).
-**Risks and limitations.** Spanning tree not modeled (D-05). Customers lack flow inventories; mitigated by zone-level invariants and flow suggestions.
+**Risks and limitations.** Spanning tree not modeled (D-05: `NOT_EVALUATED`). Customers lack flow inventories; mitigated by zone-level invariants and flow suggestions.
 **Definition of done.** UC-03, UC-09 and UC-10 pass end to end; business-service verdicts change when, and only when, F2 flow verdicts change, on reference cases.
 
 ---
@@ -229,7 +229,7 @@ gantt
 **Business objective.** Calibrate F2 per vendor and offer optional high-fidelity validation of bounded subgraphs for high-risk changes.
 **Functional scope.** FR-041; optional VM canaries for UC-05.
 **Technical requirements.** Emulation runner agent; lab spec generation from a subgraph with FRR stubs; containerlab orchestration; probes; evidence collection; strict isolation host.
-**Dependencies.** Phase 2; decision D-07 (whether to offer F4 at all commercially).
+**Dependencies.** Phase 2; D-07 (internal calibration first; commercial offering decided after Phase 4).
 **Architectural decisions.** ADR-0007.
 **Acceptance criteria.** AC-7.1 … AC-7.4.
 **Automated testing.** Emulation reference runs in a dedicated CI runner (nightly); isolation probe; cleanup verification.
