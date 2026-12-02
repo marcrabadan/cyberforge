@@ -7,7 +7,7 @@
 
 **BLOCKED: REQUIRED EVIDENCE OR CAPABILITIES UNAVAILABLE.**
 
-Every Phase 2 activity that could be performed with the available inputs and authority is done. Two definition-of-done items cannot be met without external input:
+Every Project Phase 2 activity that could be performed with the available inputs and authority is done. Two definition-of-done items cannot be met without external input:
 
 | Blocker | Why it cannot be resolved here | Owner | Required action | Prevents Project Phase 3 review? | Prevents implementation? |
 |---|---|---|---|---|---|
@@ -45,7 +45,7 @@ All commands ran in the authoring environment (Linux container, Python 3.13.18) 
 | Dependency audit | `pip-audit -r requirements.txt` (pip-audit 2.10.1, isolated venv) | **No known vulnerabilities found** | Python dependencies only; the OS image is covered by the CI scan |
 | Container build, runtime verification, SBOM, image scan, Kubernetes isolation and controller, Helm lint/template, protocol lab, browser E2E, Keycloak SSO | GitHub Actions (§4) | See §4 | No Docker daemon, cluster or Playwright in the authoring environment; executed only in CI |
 | Spikes S1–S5, H1, K1, R1 | – | **Not executed** | Specified only |
-| Acceptance criteria AC-* | – | **Not implemented** | Future tests; no product functionality was implemented in Phase 2 |
+| Acceptance criteria AC-* | – | **Not implemented** | Future tests; no product functionality was implemented in Project Phase 2 |
 
 ## 4. GitHub Actions
 
