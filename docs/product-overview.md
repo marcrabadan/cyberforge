@@ -16,9 +16,10 @@ CyberForge connects infrastructure modeling with vulnerability intelligence, res
 
 | Capability | Outcome |
 | --- | --- |
-| Infrastructure intelligence | Import assets, components and relationships; inspect candidate advisories from NVD, CISA KEV, EPSS and OSV. |
-| Visual infrastructure designer | Model zones and dependencies, import offline IaC metadata, create immutable snapshots and inspect architecture heuristics. |
-| Resilience simulation | Model failure propagation, assess single-asset impact, compare baseline and candidate designs, and run regression plans. |
+| Deep infrastructure inventory | Model 21 asset types across endpoint, application, platform, compute and network layers, with security attributes such as OS build, patches, container image, management access and BGP peers. Record where workloads run, which networks they attach to and which alternatives back them up. Import CSV, offline IaC metadata (Kubernetes, Docker Compose, Terraform plan, Ansible) and SBOMs. |
+| Vulnerability detection and prevention | Match installed versions against advisories offline, aware of Windows KB numbers and fixed builds; with consent, check public packages against OSV; look up CVEs in NVD, CISA KEV and EPSS. Flag exposed management, clear-text protocols, BGP sessions without filters or RPKI validation, unpinned images, overdue patches and missing endpoint controls. |
+| Example environments | Ten models from a single web server to a multi-region platform, built from real products, versions and CVEs, each with exercises. |
+| Resilience simulation | Model failure propagation with redundancy groups, find shared prerequisites, create immutable snapshots, compare baseline and candidate designs, and run regression plans. |
 | Incident Command Center | Practice investigation, evidence preservation, containment, communication and authorized recovery. |
 | SOC Investigation Workspace | Search synthetic events, review authorized imported evidence and document conclusions. |
 | Cyber defense training | Explore decision missions, recovery exercises, sector scenarios, collaborative roles and learning paths. |
@@ -28,9 +29,9 @@ CyberForge connects infrastructure modeling with vulnerability intelligence, res
 
 ## A typical workflow
 
-1. Import an asset inventory and component list (CSV) or supported offline IaC metadata.
-2. Define relationships and create a snapshot of the infrastructure.
-3. Review candidate vulnerabilities and patch-impact planning.
+1. Load an example environment, or import an asset inventory (CSV), offline IaC metadata and per-asset SBOMs.
+2. Record placement, network attachment and dependencies, including redundant alternatives, and create a snapshot.
+3. Review candidate vulnerabilities, prevention findings and patch-impact planning.
 4. Simulate failure and study cascading dependency impact.
 5. Run a defensive exercise and evaluate decisions and recovery.
 6. Compare a proposed architecture and export a report.
@@ -60,7 +61,7 @@ printf '%s\n' "$CYBERFORGE_TOKEN"
 uvicorn cyberforge.api:app --host 127.0.0.1 --port 8000
 ```
 
-Open <http://127.0.0.1:8000>, connect with the token and create a project. Import `examples/assets.csv`, `examples/relationships.csv` and optionally `examples/advisories.json` (fictional data). Create a snapshot, simulate a dependency failure and start a lab. Do not expose the development profile publicly.
+Open <http://127.0.0.1:8000>, connect with the token and create a project. Import `examples/assets.csv`, `examples/relationships.csv` and optionally `examples/advisories.json` (two real CVEs). To start from a complete model instead, load one of the ten example environments on **Home**. Create a snapshot, simulate a dependency failure and start a lab. Do not expose the development profile publicly.
 
 For OrbStack, use the repository's `scripts/run.sh` and `scripts/down.sh` with an explicitly selected context. Read the deployment guide before enabling a Kubernetes lab controller.
 

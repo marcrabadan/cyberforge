@@ -1,0 +1,89 @@
+{
+ "name": "Example 3: three-tier web shop",
+ "description": "A classic three-tier shop: a FortiGate firewall, a NetScaler load balancer pair, two Next.js web servers, two Spring Boot API servers on Tomcat and a PostgreSQL cluster on RHEL, each pair recorded as a redundancy group. Everything is doubled except the firewall and the core switch, and the API still ships Log4j 2.14.1. Products, versions and CVEs are real and were checked against NVD, CISA KEV and Microsoft on 2026-11-28; the company, hostnames and addresses are fictional.",
+ "assets_csv": "asset_id,type,hostname,zone,criticality,environment,site,owner,ip_address,vlan,os,os_version,vendor,model,firmware_version,software,software_version,attr.aaa,attr.authentication,attr.auto_updates,attr.config_backup,attr.data_classification,attr.deployment,attr.endpoint_protection,attr.framework,attr.internet_facing,attr.language,attr.language_version,attr.last_patched,attr.listening_ports,attr.mgmt_access,attr.mgmt_protocols,attr.snmp_version\nedge-fw,firewall,edge-fw,Perimeter,5,production,dc-1,Network team,198.51.100.1,,,,Fortinet,FortiGate 100F,7.2.4,,,radius,,,true,,,,,true,,,{{days_ago:1100}},,out_of_band,\"ssh, https\",v3\ncore-sw,switch,core-sw,Core,5,production,dc-1,Network team,10.30.0.2,,,,Cisco,Catalyst 9300-48P,17.12.4,,,radius,,,true,,,,,,,,,,out_of_band,\"ssh, https\",v3\nnet-dmz,network_segment,DMZ VLAN 10,DMZ,4,production,dc-1,Network team,10.30.10.0/24,10,,,,,,,,,,,,,,,,,,,,,,,\nnet-app,network_segment,Application VLAN 20,Application,5,production,dc-1,Network team,10.30.20.0/24,20,,,,,,,,,,,,,,,,,,,,,,,\nnet-data,network_segment,Data VLAN 30,Data,5,production,dc-1,Network team,10.30.30.0/24,30,,,,,,,,,,,,,,,,,,,,,,,\nlb-01,load_balancer,lb-01,DMZ,5,production,dc-1,Network team,10.30.10.5,,,,Citrix,NetScaler MPX 8905,13.1-49.13,,,radius,,,true,,,,,true,,,{{days_ago:1150}},\"443/tcp, 80/tcp\",out_of_band,\"ssh, https\",v3\nlb-02,load_balancer,lb-02,DMZ,5,production,dc-1,Network team,10.30.10.6,,,,Citrix,NetScaler MPX 8905,13.1-49.13,,,radius,,,true,,,,,true,,,{{days_ago:1150}},\"443/tcp, 80/tcp\",out_of_band,\"ssh, https\",v3\nweb-01,server,web-01,DMZ,4,production,dc-1,Platform team,10.30.10.11,,Red Hat Enterprise Linux,9.6,Dell,PowerEdge R650,,,,,,true,,,,true,,,,,{{days_ago:14}},\"8080/tcp, 22/tcp\",,,\nweb-02,server,web-02,DMZ,4,production,dc-1,Platform team,10.30.10.12,,Red Hat Enterprise Linux,9.6,Dell,PowerEdge R650,,,,,,true,,,,true,,,,,{{days_ago:14}},\"8080/tcp, 22/tcp\",,,\napp-01,server,app-01,Application,4,production,dc-1,Platform team,10.30.20.11,,Red Hat Enterprise Linux,9.6,Dell,PowerEdge R650,,,,,,true,,,,true,,,,,{{days_ago:14}},\"8443/tcp, 22/tcp\",,,\napp-02,server,app-02,Application,4,production,dc-1,Platform team,10.30.20.12,,Red Hat Enterprise Linux,9.6,Dell,PowerEdge R650,,,,,,true,,,,true,,,,,{{days_ago:14}},\"8443/tcp, 22/tcp\",,,\ndb-01,server,db-01,Data,5,production,dc-1,Platform team,10.30.30.11,,Red Hat Enterprise Linux,9.4,Dell,PowerEdge R650,,,,,,true,,,,true,,,,,{{days_ago:60}},\"5432/tcp, 22/tcp\",,,\ndb-02,server,db-02,Data,5,production,dc-1,Platform team,10.30.30.12,,Red Hat Enterprise Linux,9.4,Dell,PowerEdge R650,,,,,,true,,,,true,,,,,{{days_ago:60}},\"5432/tcp, 22/tcp\",,,\nbackup-01,server,backup-01,Data,3,production,dc-1,Platform team,10.30.30.50,,Ubuntu,18.04,Dell,PowerEdge R440,,,,,,false,,,,true,,,,,{{days_ago:900}},,,,\nshop-web,application,Shop website,Application,5,production,dc-1,Shop team,,,,,,,,,,,local,,,public,bare_metal,,Next.js 14.1,true,javascript,20.11,,8080/tcp,,,\nshop-api,service,Shop API,Application,5,production,dc-1,Shop team,,,,,,,,Apache Tomcat,9.0.54,,mtls,,,confidential,bare_metal,,Spring Boot 2.5.6,,java,11,,8443/tcp,,,\nshop-db,database,Shop database,Data,5,production,dc-1,Shop team,,,,,,,,PostgreSQL,15.3,,local,,,restricted,,,,,,,,5432/tcp,,,\npublic-dns,dns,Public DNS (Cloudflare),Internet,4,production,dc-1,Shop team,,,,,,,,Cloudflare DNS,,,mfa,,,,saas,,,,,,,,,,\n",
+ "relationships_csv": "source_id,target_id,relation_type,group\nnet-dmz,core-sw,depends_on,\nnet-app,core-sw,depends_on,\nnet-data,core-sw,depends_on,\nedge-fw,net-dmz,attached_to,\nlb-01,net-dmz,attached_to,\nlb-02,net-dmz,attached_to,\nweb-01,net-dmz,attached_to,\nweb-02,net-dmz,attached_to,\napp-01,net-app,attached_to,\napp-02,net-app,attached_to,\ndb-01,net-data,attached_to,\ndb-02,net-data,attached_to,\nbackup-01,net-data,attached_to,\nlb-01,edge-fw,depends_on,\nlb-02,edge-fw,depends_on,\nshop-web,web-01,runs_on,web\nshop-web,web-02,runs_on,web\nshop-api,app-01,runs_on,app\nshop-api,app-02,runs_on,app\nshop-db,db-01,runs_on,cluster\nshop-db,db-02,runs_on,cluster\nshop-web,lb-01,depends_on,lb\nshop-web,lb-02,depends_on,lb\nshop-web,shop-api,depends_on,\nshop-web,public-dns,depends_on,\nshop-api,shop-db,depends_on,\nbackup-01,shop-db,connects_to,\n",
+ "components_csv": "asset_id,ecosystem,name,version,public\nshop-web,npm,next,14.1.0,true\nshop-web,npm,react,18.2.0,true\nshop-web,npm,react-dom,18.2.0,true\nshop-api,Maven,org.springframework:spring-webmvc,5.3.12,true\nshop-api,Maven,org.apache.logging.log4j:log4j-core,2.14.1,true\nshop-api,Maven,com.fasterxml.jackson.core:jackson-databind,2.12.5,true\nshop-api,Maven,com.harbourshop:shop-commons,1.8.0,false\n",
+ "advisories": [
+  {
+   "id": "CVE-2024-21762",
+   "component": "firmware",
+   "product": "FortiGate 100F",
+   "affected_version": "7.2.4",
+   "fixed_version": "7.2.7",
+   "severity": 9.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). SSL VPN out-of-bounds write"
+  },
+  {
+   "id": "CVE-2023-27997",
+   "component": "firmware",
+   "product": "FortiGate 100F",
+   "affected_version": "7.2.4",
+   "fixed_version": "7.2.5",
+   "severity": 9.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). SSL VPN heap overflow"
+  },
+  {
+   "id": "CVE-2023-4966",
+   "component": "firmware",
+   "product": "NetScaler MPX 8905",
+   "affected_version": "13.1-49.13",
+   "fixed_version": "13.1-49.15",
+   "severity": 7.5,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Citrix Bleed; applies when configured as a gateway or AAA server"
+  },
+  {
+   "id": "CVE-2021-44228",
+   "component": "software",
+   "product": "org.apache.logging.log4j:log4j-core",
+   "affected_version": "2.14.1",
+   "fixed_version": "2.17.1",
+   "severity": 10.0,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Log4Shell"
+  },
+  {
+   "id": "CVE-2022-22965",
+   "component": "software",
+   "product": "org.springframework:spring-webmvc",
+   "affected_version": "5.3.12",
+   "fixed_version": "5.3.18",
+   "severity": 9.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Spring4Shell; needs JDK 9+ and a WAR deployment on Tomcat"
+  },
+  {
+   "id": "CVE-2025-29927",
+   "component": "software",
+   "product": "next",
+   "affected_version": "14.1.0",
+   "fixed_version": "14.2.25",
+   "severity": 9.1,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). Middleware authorization bypass"
+  },
+  {
+   "id": "CVE-2023-39417",
+   "component": "software",
+   "product": "PostgreSQL",
+   "affected_version": "15.3",
+   "fixed_version": "15.4",
+   "severity": 8.8,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28)"
+  },
+  {
+   "id": "SHOP-SA-2026-004",
+   "component": "software",
+   "product": "com.harbourshop:shop-commons",
+   "affected_version": "1.8.0",
+   "fixed_version": "1.8.2",
+   "severity": 7.5,
+   "known_exploited": false,
+   "source": "Internal security advisory of the fictional company. Session tokens are logged in clear text."
+  }
+ ]
+}

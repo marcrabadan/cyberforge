@@ -1,0 +1,85 @@
+{
+ "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.5",
+ "serialNumber": "urn:uuid:5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+ "version": 1,
+ "metadata": {
+  "timestamp": "2026-11-20T09:00:00Z",
+  "tools": {
+   "components": [
+    {
+     "type": "application",
+     "author": "anchore",
+     "name": "syft",
+     "version": "1.x"
+    }
+   ]
+  },
+  "component": {
+   "bom-ref": "image",
+   "type": "container",
+   "name": "registry.example.test/shop/storefront",
+   "version": "sha256:4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f"
+  }
+ },
+ "components": [
+  {
+   "bom-ref": "os",
+   "type": "operating-system",
+   "name": "debian",
+   "version": "12",
+   "description": "Debian GNU/Linux 12 (bookworm)"
+  },
+  {
+   "bom-ref": "p1",
+   "type": "library",
+   "name": "libssl3",
+   "version": "3.0.11-1~deb12u2",
+   "purl": "pkg:deb/debian/libssl3@3.0.11-1~deb12u2?arch=arm64&upstream=openssl&distro=debian-12"
+  },
+  {
+   "bom-ref": "p2",
+   "type": "library",
+   "name": "zlib1g",
+   "version": "1:1.2.13.dfsg-1",
+   "purl": "pkg:deb/debian/zlib1g@1%3A1.2.13.dfsg-1?arch=arm64&upstream=zlib&distro=debian-12"
+  },
+  {
+   "bom-ref": "p3",
+   "type": "library",
+   "name": "libc6",
+   "version": "2.36-9+deb12u3",
+   "purl": "pkg:deb/debian/libc6@2.36-9%2Bdeb12u3?arch=arm64&upstream=glibc&distro=debian-12"
+  },
+  {
+   "bom-ref": "p4",
+   "type": "library",
+   "name": "express",
+   "version": "4.18.2",
+   "purl": "pkg:npm/express@4.18.2"
+  },
+  {
+   "bom-ref": "p5",
+   "type": "library",
+   "name": "lodash",
+   "version": "4.17.20",
+   "purl": "pkg:npm/lodash@4.17.20"
+  },
+  {
+   "bom-ref": "p6",
+   "type": "library",
+   "group": "@babel",
+   "name": "core",
+   "version": "7.23.0",
+   "purl": "pkg:npm/%40babel/core@7.23.0"
+  },
+  {
+   "bom-ref": "p7",
+   "type": "library",
+   "name": "axios",
+   "version": "1.6.0",
+   "purl": "pkg:npm/axios@1.6.0"
+  }
+ ]
+}

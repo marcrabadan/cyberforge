@@ -1,0 +1,33 @@
+{
+  "id": "connected-range",
+  "title": "Connected Enterprise Range",
+  "role": "Infrastructure Engineer",
+  "briefing": "A fixed gateway makes a real internal HTTP request to its backend in controller mode. Restore the backend and verify readiness. Logical mode does not perform network tests.",
+  "evidence": [
+    "Backend outage degrades gateway readiness.",
+    "Run-specific policy permits only gateway-to-backend TCP 8080."
+  ],
+  "assets": [
+    {
+      "id": "backend",
+      "name": "Backend HTTP service",
+      "type": "service",
+      "depends_on": []
+    },
+    {
+      "id": "gateway",
+      "name": "Gateway HTTP service",
+      "type": "service",
+      "depends_on": [
+        "backend"
+      ]
+    }
+  ],
+  "initial_failures": [
+    "backend"
+  ],
+  "objectives": [
+    "backend",
+    "gateway"
+  ]
+}

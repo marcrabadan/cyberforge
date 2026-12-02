@@ -8,3 +8,53 @@ databaseSecret: ""
 
 labNamespace: ""
 principalsSecret: ""
+
+production: false
+replicas: 1
+oidc:
+  issuer: ""
+  audience: ""
+  jwksUrl: ""
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  tlsSecret: ""
+
+# Optional, operator-approved private HTTPS Ollama-compatible gateway. Off by default.
+authoring:
+  enabled: false
+  url: ""
+  model: ""
+  secret: ""
+
+# Optional persistent regression/retention worker (PostgreSQL only).
+scheduler:
+  enabled: false
+
+# Optional public OIDC browser client, Authorization Code + PKCE, no client secret.
+browserSSO:
+  enabled: false
+  clientId: ""
+  authorizationUrl: ""
+  tokenUrl: ""
+  redirectUri: ""
+  revocationUrl: ""
+  # Keycloak identity-provider aliases, not credentials. Configure these in the broker.
+  providers: []
+
+observability:
+  metricsSecret: ""
+  otlpEndpoint: ""
+
+# Optional SCIM tenant -> SHA256 token digest mapping, Secret key tokens.json.
+scim:
+  tokenSecret: ""
+
+# Approved per-tenant HTTPS webhook destinations and signing secrets (Secret webhooks.json).
+webhooks:
+  configSecret: ""
+
+# Operator-configured AI provider list, Secret key providers.json. Disabled by default.
+aiProviders:
+  configSecret: ""

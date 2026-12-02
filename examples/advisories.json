@@ -1,14 +1,26 @@
 {
   "items": [
     {
-      "id": "DEMO-001",
+      "id": "CVE-2024-21762",
+      "component": "firmware",
+      "product": "FortiGate 100F",
+      "affected_version": "7.2.4",
+      "fixed_version": "7.2.7",
+      "severity": 9.8,
+      "known_exploited": true,
+      "source": "NVD; CISA KEV (checked 2026-11-28). SSL VPN out-of-bounds write"
+    },
+    {
+      "id": "CVE-2024-38063",
       "component": "os",
-      "product": "DemoOS",
-      "affected_version": "1.0",
-      "fixed_version": "2.0",
-      "severity": 8,
+      "product": "Windows Server",
+      "affected_version": "2019",
+      "fixed_version": "",
+      "severity": 9.8,
       "known_exploited": false,
-      "source": "Fictional training advisory; not a real CVE"
+      "source": "Microsoft Security Update Guide; NVD (checked 2026-11-28)",
+      "fixed_patch": "KB5043050",
+      "fixed_build": "10.0.17763.6293"
     }
   ]
 }

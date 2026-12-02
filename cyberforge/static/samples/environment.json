@@ -1,0 +1,153 @@
+{
+ "name": "Example 6: online order platform",
+ "description": "An online order platform: a Palo Alto firewall and a Cisco edge router with two BGP transits, an Arista switch pair with VLANs, an F5 load balancer, two ESXi hosts, a three-node Kubernetes cluster running the shop services, a PostgreSQL VM, BIND resolvers, Splunk and an operations laptop. Products, versions and CVEs are real and were checked against NVD, CISA KEV and Microsoft on 2026-11-28; the company, hostnames and addresses are fictional.",
+ "assets_csv": "asset_id,type,hostname,zone,criticality,environment,site,owner,ip_address,vlan,os,os_version,vendor,model,firmware_version,software,software_version,attr.aaa,attr.authentication,attr.auto_updates,attr.base_os,attr.bgp_asn,attr.bgp_peers,attr.config_backup,attr.container_image,attr.data_classification,attr.deployment,attr.disk_encryption,attr.endpoint_protection,attr.framework,attr.image_digest,attr.internet_facing,attr.language,attr.language_version,attr.last_patched,attr.listening_ports,attr.mgmt_access,attr.mgmt_protocols,attr.os_build,attr.routing_protocols,attr.snmp_version\nedge-fw,firewall,edge-fw-01,Perimeter,5,production,dc-1,Network team,198.51.100.1,,,,Palo Alto Networks,PA-3220,10.2.7-h3,,,tacacs,,,,,,true,,,,,,,,true,,,{{days_ago:990}},,internet,\"https, ssh\",,,v3\nedge-rtr,router,edge-rtr-01,Perimeter,5,production,dc-1,Network team,203.0.113.2,,,,Cisco,ASR 1001-X,17.12.4,,,tacacs,,,,64500,\"[{\"\"neighbor\"\": \"\"192.0.2.1\"\", \"\"remote_asn\"\": 64496, \"\"description\"\": \"\"Transit A\"\", \"\"auth\"\": \"\"tcp-ao\"\", \"\"max_prefix\"\": 1200000, \"\"rpki_rov\"\": true, \"\"inbound_filter\"\": true}, {\"\"neighbor\"\": \"\"198.51.100.9\"\", \"\"remote_asn\"\": 64497, \"\"description\"\": \"\"Transit B\"\", \"\"auth\"\": \"\"none\"\", \"\"max_prefix\"\": null, \"\"rpki_rov\"\": false, \"\"inbound_filter\"\": false}]\",true,,,,,,,,,,,{{days_ago:25}},,out_of_band,\"ssh, https\",,bgp,v3\ncore-sw-01,switch,core-sw-01,Core,5,production,dc-1,Network team,10.0.0.2,,,,Arista,7050SX3-48YC8,4.30.4M,,,radius,,,,,,true,,,,,,,,,,,{{days_ago:20}},,out_of_band,,,,v2c\ncore-sw-02,switch,core-sw-02,Core,5,production,dc-1,Network team,10.0.0.3,,,,Arista,7050SX3-48YC8,4.30.4M,,,radius,,,,,,true,,,,,,,,,,,{{days_ago:20}},,out_of_band,,,,v2c\nlb-01,load_balancer,lb-01,DMZ,4,production,dc-1,Network team,10.0.10.5,,,,F5,BIG-IP i5800,17.1.0,,,radius,,,,,,true,,,,,,,,true,,,{{days_ago:1120}},\"443/tcp, 80/tcp\",internal,,,,v3\nnet-dmz,network_segment,DMZ VLAN 10,DMZ,4,production,dc-1,Network team,10.0.10.0/24,10,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-app,network_segment,Application VLAN 20,Application,5,production,dc-1,Network team,10.0.20.0/24,20,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-data,network_segment,Data VLAN 30,Data,5,production,dc-1,Network team,10.0.30.0/24,30,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\nnet-office,network_segment,Office VLAN 40,Office,3,production,dc-1,Network team,10.0.40.0/24,40,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\nesx-01,hypervisor,esx-01,Infrastructure,5,production,dc-1,Platform team,10.0.0.11,,VMware ESXi,8.0 Update 2,Dell,PowerEdge R760,,,,,,false,,,,,,,,,true,,,,,,{{days_ago:1000}},,,,22380479,,\nesx-02,hypervisor,esx-02,Infrastructure,5,production,dc-1,Platform team,10.0.0.12,,VMware ESXi,8.0 Update 2,Dell,PowerEdge R760,,,,,,false,,,,,,,,,true,,,,,,{{days_ago:1000}},,,,22380479,,\nk8s-node-1,kubernetes_node,k8s-node-1,Application,4,production,dc-1,Platform team,10.0.20.21,,Ubuntu,22.04,,,,,,,,true,,,,,,,,,true,,,,,,{{days_ago:9}},,,,,,\nk8s-node-2,kubernetes_node,k8s-node-2,Application,4,production,dc-1,Platform team,10.0.20.22,,Ubuntu,22.04,,,,,,,,true,,,,,,,,,true,,,,,,{{days_ago:9}},,,,,,\nk8s-node-3,kubernetes_node,k8s-node-3,Application,4,production,dc-1,Platform team,10.0.20.23,,Ubuntu,22.04,,,,,,,,true,,,,,,,,,true,,,,,,{{days_ago:9}},,,,,,\nk8s-prod,kubernetes_cluster,k8s-prod,Application,5,production,dc-1,Platform team,10.0.20.20,,,,,,,Kubernetes,1.30,,sso,,,,,,,,,,,,,false,,,{{days_ago:30}},,,,,,\nvm-db-01,virtual_machine,vm-db-01,Data,5,production,dc-1,Platform team,10.0.30.11,,Ubuntu,22.04,,,,,,,,true,,,,,,,,,true,,,,,,{{days_ago:12}},\"5432/tcp, 22/tcp\",,,,,\nbackup-01,server,backup-01,Data,4,production,dc-1,Platform team,10.0.30.50,,Windows Server,2019,Dell,PowerEdge R550,,,,,,false,,,,,,,,,false,,,,,,{{days_ago:900}},,,,10.0.17763.5820,,\norders-db,database,orders-db,Data,5,production,dc-1,Orders team,10.0.30.11,,,,,,,PostgreSQL,16.1,,local,,,,,,,restricted,virtual_machine,,,,,,,,{{days_ago:12}},5432/tcp,,,,,\ncache,cache,orders-cache,Application,4,production,dc-1,Orders team,,,,,,,,Redis,7.2.3,,local,,debian 12,,,,docker.io/library/redis:7.2.3,internal,kubernetes,,,,sha256:a7cee7c8178ff9b5297cb109e6240f5072cdaaafd775ce6b586c3c704b06458e,,,,,6379/tcp,,,,,\nmq,message_queue,orders-queue,Application,4,production,dc-1,Orders team,,,,,,,,RabbitMQ,3.12.10,,local,,ubuntu 22.04,,,,docker.io/library/rabbitmq:3.12.10-management,internal,kubernetes,,,,,,,,,5672/tcp,,,,,\nsso,identity,sso,Identity,5,production,dc-1,Identity team,,,,,,,,Keycloak,24.0.1,,mfa,,ubi9-micro,,,,quay.io/keycloak/keycloak:24.0.1,restricted,kubernetes,,,,,true,,,,8443/tcp,,,,,\ndns-01,dns,dns-01,Infrastructure,4,production,dc-1,Network team,10.0.20.53,,,,,,,BIND,9.18.19,,none,,,,,,,internal,virtual_machine,,,,,,,,{{days_ago:35}},\"53/udp, 53/tcp\",,,,,\ndns-02,dns,dns-02,Infrastructure,4,production,dc-1,Network team,10.0.20.54,,,,,,,BIND,9.18.19,,none,,,,,,,internal,virtual_machine,,,,,,,,{{days_ago:35}},\"53/udp, 53/tcp\",,,,,\nstorefront,application,storefront,Application,4,production,dc-1,Web team,,,,,,,,,,,sso,,debian 12,,,,registry.orderly.example/shop/storefront:1.27.0,internal,kubernetes,,,Express 4.18,sha256:4c9e2b7d1f0a8e6c3b5d9f2a7e1c4b8d6f0a3e5c9b2d7f1a4e8c6b0d3f5a9e2c,,javascript,20.11,,8080/tcp,,,,,\norders-api,service,orders-api,Application,5,production,dc-1,Orders team,,,,,,,,,,,mtls,,alpine 3.20,,,,registry.orderly.example/shop/orders-api:latest,confidential,kubernetes,,,FastAPI 0.110,,,python,3.12,,8000/tcp,,,,,\npayments-api,service,payments-api,Application,5,production,dc-1,Payments team,,,,,,,,,,,mtls,,debian 12,,,,registry.orderly.example/shop/payments-api:3.4.1,restricted,kubernetes,,,ASP.NET Core 8,sha256:9d1f4a7c2e8b5d0f3a6c9e1b4d7f0a2c5e8b1d4f7a0c3e6b9d2f5a8c1e4b7d0a,,dotnet,8.0,,8443/tcp,,,,,\nsiem,application,siem,Security,3,production,dc-1,Security team,,,,,,,,Splunk Enterprise,9.1.2,,sso,,,,,,,confidential,virtual_machine,,,,,,,,{{days_ago:18}},\"514/udp, 443/tcp\",,,,,\nops-laptop,pc,ops-laptop-07,Office,2,production,dc-1,IT operations,10.0.40.77,,Windows 11,24H2,Lenovo,ThinkPad T14 Gen 4,,,,,,true,,,,,,,,false,true,,,,,,{{days_ago:12}},,,,10.0.26100.9974,,\n",
+ "relationships_csv": "source_id,target_id,relation_type,group\nedge-fw,edge-rtr,depends_on,\nedge-rtr,net-dmz,attached_to,\nnet-dmz,core-sw-01,depends_on,core\nnet-dmz,core-sw-02,depends_on,core\nnet-app,core-sw-01,depends_on,core\nnet-app,core-sw-02,depends_on,core\nnet-data,core-sw-01,depends_on,core\nnet-data,core-sw-02,depends_on,core\nnet-office,core-sw-01,depends_on,core\nnet-office,core-sw-02,depends_on,core\nesx-01,core-sw-01,depends_on,uplink\nesx-01,core-sw-02,depends_on,uplink\nesx-02,core-sw-01,depends_on,uplink\nesx-02,core-sw-02,depends_on,uplink\nedge-fw,net-dmz,attached_to,\nlb-01,net-dmz,attached_to,\nlb-01,edge-fw,depends_on,\nlb-01,storefront,depends_on,\nk8s-node-1,esx-01,runs_on,\nk8s-node-2,esx-02,runs_on,\nk8s-node-3,esx-01,runs_on,\nk8s-node-1,net-app,attached_to,\nk8s-node-2,net-app,attached_to,\nk8s-node-3,net-app,attached_to,\nk8s-prod,k8s-node-1,runs_on,nodes\nk8s-prod,k8s-node-2,runs_on,nodes\nk8s-prod,k8s-node-3,runs_on,nodes\nvm-db-01,esx-02,runs_on,\nvm-db-01,net-data,attached_to,\nbackup-01,net-data,attached_to,\norders-db,vm-db-01,runs_on,\ncache,k8s-prod,runs_on,\nmq,k8s-prod,runs_on,\nsso,k8s-prod,runs_on,\nstorefront,k8s-prod,runs_on,\norders-api,k8s-prod,runs_on,\npayments-api,k8s-prod,runs_on,\ndns-01,esx-01,runs_on,\ndns-02,esx-02,runs_on,\ndns-01,net-app,attached_to,\ndns-02,net-app,attached_to,\nsso,dns-01,depends_on,dns\nsso,dns-02,depends_on,dns\npayments-api,dns-01,depends_on,dns\npayments-api,dns-02,depends_on,dns\nstorefront,orders-api,depends_on,\nstorefront,sso,depends_on,\norders-api,orders-db,depends_on,\norders-api,cache,depends_on,\norders-api,mq,depends_on,\norders-api,sso,depends_on,\norders-api,payments-api,depends_on,\nsiem,esx-01,runs_on,\nsiem,edge-fw,connects_to,\nsiem,orders-api,connects_to,\nbackup-01,orders-db,connects_to,\nops-laptop,net-office,attached_to,\n",
+ "components_csv": "asset_id,ecosystem,name,version,public\nstorefront,npm,express,4.18.2,true\nstorefront,npm,lodash,4.17.20,true\nstorefront,npm,axios,1.6.0,true\nstorefront,Debian:12,openssl,3.0.11-1~deb12u2,true\norders-api,PyPI,requests,2.31.0,true\norders-api,PyPI,urllib3,2.0.7,true\norders-api,PyPI,jinja2,3.1.2,true\norders-api,Alpine:v3.20,openssl,3.3.2-r0,true\npayments-api,NuGet,Newtonsoft.Json,13.0.1,true\npayments-api,NuGet,System.Text.Json,8.0.0,true\ncache,Debian:12,zlib,1:1.2.13.dfsg-1,true\nops-laptop,Application,Google Chrome,131.0.6778.86,false\nops-laptop,Application,Microsoft 365 Apps,2410,false\nops-laptop,Application,7-Zip,24.07,false\nbackup-01,Application,7-Zip,23.01,false\n",
+ "advisories": [
+  {
+   "id": "CVE-2024-3400",
+   "component": "firmware",
+   "product": "PA-3220",
+   "affected_version": "10.2.7-h3",
+   "fixed_version": "10.2.7-h8",
+   "severity": 10.0,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). GlobalProtect command injection"
+  },
+  {
+   "id": "CVE-2023-46747",
+   "component": "firmware",
+   "product": "BIG-IP i5800",
+   "affected_version": "17.1.0",
+   "fixed_version": "17.1.0.3 with engineering hotfix",
+   "severity": 9.8,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Configuration utility authentication bypass"
+  },
+  {
+   "id": "CVE-2024-37085",
+   "component": "os",
+   "product": "VMware ESXi",
+   "affected_version": "8.0 Update 2",
+   "fixed_version": "8.0 Update 3",
+   "severity": 7.2,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Active Directory group bypass"
+  },
+  {
+   "id": "CVE-2025-22224",
+   "component": "os",
+   "product": "VMware ESXi",
+   "affected_version": "8.0 Update 2",
+   "fixed_version": "8.0 Update 2d",
+   "severity": 8.2,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). VMCI escape from a virtual machine to the host"
+  },
+  {
+   "id": "CVE-2024-0985",
+   "component": "software",
+   "product": "PostgreSQL",
+   "affected_version": "16.1",
+   "fixed_version": "16.2",
+   "severity": 8.0,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2023-41056",
+   "component": "software",
+   "product": "Redis",
+   "affected_version": "7.2.3",
+   "fixed_version": "7.2.4",
+   "severity": 8.1,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2023-50387",
+   "component": "software",
+   "product": "BIND",
+   "affected_version": "9.18.19",
+   "fixed_version": "9.18.24",
+   "severity": 7.5,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28). KeyTrap DNSSEC validation denial of service"
+  },
+  {
+   "id": "CVE-2021-23337",
+   "component": "software",
+   "product": "lodash",
+   "affected_version": "4.17.20",
+   "fixed_version": "4.17.21",
+   "severity": 7.2,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2024-22195",
+   "component": "software",
+   "product": "jinja2",
+   "affected_version": "3.1.2",
+   "fixed_version": "3.1.3",
+   "severity": 6.1,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2024-30105",
+   "component": "software",
+   "product": "System.Text.Json",
+   "affected_version": "8.0.0",
+   "fixed_version": "8.0.4",
+   "severity": 7.5,
+   "known_exploited": false,
+   "source": "NVD (checked 2026-11-28)"
+  },
+  {
+   "id": "CVE-2024-38063",
+   "component": "os",
+   "product": "Windows Server",
+   "affected_version": "2019",
+   "fixed_version": "",
+   "severity": 9.8,
+   "known_exploited": false,
+   "source": "Microsoft Security Update Guide; NVD (checked 2026-11-28)",
+   "fixed_patch": "KB5043050",
+   "fixed_build": "10.0.17763.6293"
+  },
+  {
+   "id": "CVE-2025-62215",
+   "component": "os",
+   "product": "Windows Server",
+   "affected_version": "2019",
+   "fixed_version": "",
+   "severity": 7.0,
+   "known_exploited": true,
+   "source": "Microsoft Security Update Guide; NVD; CISA KEV (checked 2026-11-28)",
+   "fixed_patch": "KB5068791",
+   "fixed_build": "10.0.17763.8027"
+  },
+  {
+   "id": "CVE-2025-0411",
+   "component": "software",
+   "product": "7-Zip",
+   "affected_version": "24.07",
+   "fixed_version": "24.09",
+   "severity": 7.0,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Mark-of-the-Web bypass"
+  },
+  {
+   "id": "CVE-2025-0411",
+   "component": "software",
+   "product": "7-Zip",
+   "affected_version": "23.01",
+   "fixed_version": "24.09",
+   "severity": 7.0,
+   "known_exploited": true,
+   "source": "NVD; CISA KEV (checked 2026-11-28). Mark-of-the-Web bypass"
+  }
+ ]
+}

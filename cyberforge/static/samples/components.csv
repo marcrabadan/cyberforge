@@ -1,0 +1,3 @@
+asset_id,ecosystem,name,version,public
+app,PyPI,requests,2.19.0,true
+app,PyPI,orders-common,1.0.4,false

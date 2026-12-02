@@ -7,14 +7,34 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
+from dataclasses import replace
 from fastapi import FastAPI, Depends, Header, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from . import core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor
+from . import sbom, core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning, webhooks, ai_providers
+from .httpguard import HTTPGuard
+from contextlib import asynccontextmanager
+from starlette.concurrency import run_in_threadpool
 
-app = FastAPI(title="CyberForge", version="0.4.0")
+@asynccontextmanager
+async def lifespan(app):
+    settings.validate()
+    await run_in_threadpool(store.ready)
+    telemetry.configure()
+    try: yield
+    finally:
+        await run_in_threadpool(telemetry.shutdown)
+        await run_in_threadpool(store.close_pools)
+
+app = FastAPI(title="CyberForge", version="1.0.0-rc.1", lifespan=lifespan,
+              docs_url=None if settings.production() else "/docs",
+              redoc_url=None if settings.production() else "/redoc",
+              openapi_url=None if settings.production() else "/openapi.json")
+app.add_middleware(HTTPGuard)
+app.add_exception_handler(provisioning.SCIMError,provisioning.error_handler)
+app.include_router(provisioning.router)
 ROOT = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=ROOT), name="static")
 
@@ -24,22 +44,44 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if settings.production(): response.headers["Strict-Transport-Security"] = "max-age=31536000"
     if request.url.path == "/" or request.url.path.startswith("/static/"):
-        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        config=settings.browser_oidc()
+        extra=" "+config["origin"] if config else ""
+        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'"+extra+"; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
     return response
 
+@app.get("/metrics",include_in_schema=False)
+def metrics(authorization:str=Header(default="")):
+    secret=os.getenv("CYBERFORGE_METRICS_TOKEN","")
+    if not secret: raise HTTPException(404,"Metrics disabled")
+    if not hmac.compare_digest(authorization.encode(),("Bearer "+secret).encode()): raise HTTPException(401,"Unauthorized")
+    return Response(telemetry.metrics(),media_type="text/plain; version=0.0.4; charset=utf-8")
+
+@app.get("/auth/config")
+def browser_auth_config():
+    return settings.browser_oidc() or {"enabled":False}
+
 async def auth(request: Request, authorization: str = Header(default="")):
-    try: principal=access.authenticate(authorization)
+    try: principal=await run_in_threadpool(access.authenticate,authorization)
     except (ValueError,TypeError,KeyError): raise HTTPException(503,"Invalid operator authentication configuration")
     if principal is None: raise HTTPException(401,"Unauthorized")
+    if not await run_in_threadpool(provisioning.allowed,principal.tenant,principal.user): raise HTTPException(403,"Identity is not provisioned or active")
+    if settings.production():
+        if not await run_in_threadpool(store.allow_request,principal.tenant,principal.user,request.method):
+            raise HTTPException(429,"Rate limit exceeded",headers={"Retry-After":"60"})
     if principal.role=="viewer" and request.method not in ("GET","HEAD","OPTIONS"):
         raise HTTPException(403,"Viewer is read-only")
     pid=request.path_params.get("pid")
     if pid:
-        from starlette.concurrency import run_in_threadpool
-        try: project=await run_in_threadpool(store.get,pid)
+        try: project_access=await run_in_threadpool(store.project_access,pid)
         except KeyError: raise HTTPException(404,"Project not found")
-        if not access.permits(principal,project): raise HTTPException(404,"Project not found")
+        role=organization.role(principal,project_access)
+        if role is None: raise HTTPException(404,"Project not found")
+        if role=="viewer" and request.method not in ("GET","HEAD","OPTIONS"): raise HTTPException(403,"Project is read-only")
+        principal=replace(principal,role=role)
     token=access.current.set(principal)
     op=access.operation.set(request.method+" "+request.scope["route"].path)
     try: yield principal
@@ -51,20 +93,25 @@ def now(): return datetime.now(timezone.utc).isoformat()
 def uid(): return uuid4().hex
 
 def get(pid):
-    try: return store.get(pid)
+    try:
+        p=store.get(pid)
+        principal=access.current.get()
+        if principal and organization.role(principal,p) is None: raise HTTPException(404,"Project not found")
+        return p
     except KeyError: raise HTTPException(404, "Project not found")
 
 def mutate(pid, fn):
     def audited(p):
-        result=fn(p)
         principal=access.current.get()
+        if principal and organization.role(principal,p) not in ("admin","editor"): raise HTTPException(403,"Project write access revoked")
+        result=fn(p)
         op=access.operation.get()
         if principal and op and not op.startswith("GET "):
             events=p.setdefault("audit",[])
             events.append({"at":now(),"actor":principal.user,"operation":op})
             del events[:-2000]
         return result
-    try: return store.change(pid, audited)
+    try: return store.change(pid, audited, audit_actor=access.current.get(), audit_operation=access.operation.get())
     except KeyError: raise HTTPException(404, "Project not found")
     except ValueError as e: raise HTTPException(422, str(e))
 
@@ -77,13 +124,15 @@ class Import(BaseModel):
 
 class Advisory(BaseModel):
     id: str = Field(min_length=1,max_length=100)
-    component: Literal["os","firmware"]
+    component: Literal["os","firmware","software"]
     product: str = Field(min_length=1,max_length=100)
     affected_version: str = Field(min_length=1,max_length=100)
     fixed_version: str = Field(default="",max_length=100)
     severity: float = Field(ge=0,le=10)
     known_exploited: bool = False
     source: str = Field(min_length=1,max_length=500)
+    fixed_patch: str = Field(default="",max_length=64)
+    fixed_build: str = Field(default="",max_length=64,pattern=r"^([0-9]+(\.[0-9]+){1,5})?$")
 
 class Advisories(BaseModel):
     items: list[Advisory] = Field(max_length=1000)
@@ -123,6 +172,121 @@ class Behavior(BaseModel):
 
 class MentorQuestion(BaseModel):
     question: str = Field(min_length=1,max_length=4000)
+    provider: str = Field(default="legacy",max_length=40)
+    consent: bool = False
+
+class IncidentStart(BaseModel):
+    template: str = Field(max_length=100)
+    team: bool = False
+    snapshot_id: str | None = Field(default=None,max_length=64)
+    target: str | None = Field(default=None,max_length=64)
+
+class ScenarioGenerate(BaseModel):
+    topic: str = Field(min_length=3,max_length=200)
+    sector: Literal["enterprise","industrial","financial","critical-infrastructure"]
+    consent: bool = False
+    provider: str = Field(default="legacy",max_length=40)
+
+class ScenarioPublish(BaseModel):
+    draft: authoring.ScenarioText
+    reviewed: bool = False
+
+class MemberChange(BaseModel):
+    user: str = Field(min_length=1,max_length=200)
+    role: Literal["commander","analyst","containment","recovery","observer"] | None = None
+
+class AlternateGroup(BaseModel):
+    dependent: str = Field(max_length=64)
+    alternatives: list[str] = Field(min_length=2,max_length=10)
+class ArchitectureComparison(BaseModel):
+    baseline: str = Field(max_length=64)
+    candidate: str = Field(max_length=64)
+    failed: list[str] = Field(min_length=1,max_length=20)
+    alternates: list[AlternateGroup] = Field(default_factory=list,max_length=20)
+class EvidenceImport(BaseModel):
+    records: list[investigation.ImportedEvent] = Field(min_length=1,max_length=250)
+    authorized: bool = False
+
+class InvestigationNote(BaseModel):
+    event_ids: list[str] = Field(min_length=1,max_length=20)
+    conclusion: str = Field(min_length=1,max_length=2000)
+class LearningAssignment(BaseModel):
+    user: str = Field(min_length=1,max_length=200)
+    path: str = Field(max_length=64)
+class IaCImport(BaseModel):
+    format: Literal["kubernetes","helm","compose","terraform","ansible"]
+    text: str=Field(min_length=1,max_length=1000000)
+    commit: bool=False
+    revision: str=Field(default="",max_length=64)
+class RegressionPlan(BaseModel):
+    baseline: str=Field(max_length=64)
+    candidate: str=Field(max_length=64)
+    failures: list[str]=Field(min_length=1,max_length=30)
+    max_drop: int=Field(default=0,ge=0,le=100)
+    min_availability: int=Field(default=0,ge=0,le=100)
+    interval_minutes: int=Field(default=60,ge=15,le=10080)
+class ScheduleState(BaseModel):
+    enabled: bool
+class ControlEvidence(BaseModel):
+    status: Literal["unknown","gap","reviewed"]
+    evidence: str=Field(default="",max_length=2000)
+class SDKPublish(BaseModel):
+    text: str=Field(min_length=1,max_length=100000)
+    reviewed: bool=False
+class ProjectPolicy(BaseModel):
+    restricted: bool=False
+    members: dict[str,Literal["viewer","editor"]]=Field(default_factory=dict,max_length=100)
+    retention_days: int=Field(default=0,ge=0,le=3650)
+    webhook_enabled: bool=False
+class RecoveryCheckpoint(BaseModel):
+    label: str=Field(min_length=1,max_length=80)
+class IncidentDecision(BaseModel):
+    revision: int = Field(ge=0,le=12)
+    action: str = Field(max_length=40)
+
+class DesignAsset(BaseModel):
+    asset_id: str = Field(max_length=64)
+    type: str = Field(max_length=32)
+    hostname: str = Field(min_length=1,max_length=255)
+    zone: str = Field(min_length=1,max_length=255)
+    criticality: int = Field(ge=1,le=5)
+    os: str = Field(default="",max_length=1024)
+    os_version: str = Field(default="",max_length=1024)
+    vendor: str = Field(default="",max_length=1024)
+    model: str = Field(default="",max_length=1024)
+    firmware_version: str = Field(default="",max_length=1024)
+    environment: str = Field(default="",max_length=32)
+    site: str = Field(default="",max_length=200)
+    owner: str = Field(default="",max_length=200)
+    ip_address: str = Field(default="",max_length=400)
+    vlan: str = Field(default="",max_length=16)
+    software: str = Field(default="",max_length=200)
+    software_version: str = Field(default="",max_length=200)
+    attributes: dict = Field(default_factory=dict,max_length=40)
+
+class DesignRelation(BaseModel):
+    source_id: str = Field(max_length=64)
+    target_id: str = Field(max_length=64)
+    relation_type: Literal["depends_on","runs_on","attached_to","connects_to","hosts"]
+    group: str = Field(default="",max_length=64)
+
+class Position(BaseModel):
+    x: int = Field(ge=0,le=10000)
+    y: int = Field(ge=0,le=10000)
+
+class Controls(BaseModel):
+    mfa: Literal["yes","no","unknown"] = "unknown"
+    backup: Literal["yes","no","unknown"] = "unknown"
+    monitoring: Literal["yes","no","unknown"] = "unknown"
+    segmentation: Literal["yes","no","unknown"] = "unknown"
+
+class Design(BaseModel):
+    revision: str = Field(max_length=64)
+    assets: list[DesignAsset] = Field(max_length=1000)
+    relationships: list[DesignRelation] = Field(max_length=5000)
+    layout: dict[str,Position] = Field(default_factory=dict,max_length=1000)
+    controls: dict[str,Controls] = Field(default_factory=dict,max_length=1000)
+    cascade_components: bool = False  # also remove software components of assets deleted in this save
 
 class Answer(BaseModel):
     choice: int = Field(ge=0,le=2)
@@ -137,34 +301,44 @@ def index(): return FileResponse(ROOT / "index.html")
 @app.get("/health")
 def health(): return {"status":"ok"}
 
+@app.get("/ready")
+def readiness():
+    try: store.ready()
+    except Exception: raise HTTPException(503,"Database unavailable")
+    return {"status":"ready"}
+
 from fastapi import APIRouter
 api=APIRouter(prefix="/api", dependencies=[Depends(auth)])
 
 @api.get("/projects")
 def projects():
     p=access.current.get()
-    return [{"id":r["id"],"name":r["name"]} for r in store.list_projects() if access.permits(p,r)]
+    return [{"id":r["id"],"name":r["name"]} for r in store.list_projects(None if p.global_admin else p.tenant) if organization.role(p,r) is not None]
 
 @api.post("/projects", status_code=201)
 def create(p: Project):
     actor=access.current.get()
-    return store.create(uid(),p.name,tenant=actor.tenant,actor=actor.user)
+    try: return store.create(uid(),p.name,tenant=actor.tenant,actor=actor.user)
+    except ValueError as e: raise HTTPException(422,str(e))
 
 @api.get("/projects/{pid}")
 def project(pid: str):
     p=get(pid)
-    return {k:v for k,v in p.items() if k not in ("snapshots","audit")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
+    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents","authored_scenarios","learning_assignments","project_acl","control_evidence","regression_plans","sdk_labs","webhook_outbox","webhook_enabled","webhook_overflow")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
 
 @api.post("/projects/{pid}/assets/import")
 def import_assets(pid:str, body:Import):
     def action(p):
-        rows, errors=core.assets_csv(body.text)
+        info={}
+        rows, errors=core.assets_csv(body.text,info)
+        assets={a["asset_id"]:a for a in p["assets"]}
+        updates=sum(1 for a in rows if a["asset_id"] in assets)
         if body.commit and not errors:
-            assets={a["asset_id"]:a for a in p["assets"]}
-            assets.update({a["asset_id"]:a for a in rows})
+            # Existing assets are updated column by column, so older or partial files never erase other data.
+            assets.update({a["asset_id"]:core.merge_asset(assets[a["asset_id"]],a,info) if a["asset_id"] in assets else a for a in rows})
             if len(assets)>10000: raise ValueError("Project asset limit")
             p["assets"]=list(assets.values())
-        return {"rows":len(rows),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
+        return {"rows":len(rows),"updates":updates,"ignored_columns":info.get("ignored",[]),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
     return mutate(pid,action)
 
 @api.post("/projects/{pid}/relationships/import")
@@ -178,7 +352,8 @@ def import_relations(pid:str, body:Import):
 @api.put("/projects/{pid}/advisories")
 def advisories(pid:str, body:Advisories):
     def action(p):
-        if len({a.id for a in body.items}) != len(body.items): raise ValueError("Duplicate advisory ID")
+        # One CVE often affects several products or versions, so an ID may repeat with a different product or version.
+        if len({(a.id,a.component,a.product.casefold(),a.affected_version) for a in body.items}) != len(body.items): raise ValueError("Duplicate advisory: same ID, product and version")
         p["advisories"]=[x.model_dump() for x in body.items]
         return core.findings(p["assets"],p["advisories"])
     return mutate(pid,action)
@@ -188,7 +363,7 @@ def snapshot(pid:str):
     def action(p):
         if len(p["snapshots"])>=25: raise ValueError("Snapshot limit reached")
         key=uid()
-        p["snapshots"][key]={"created":now(),"assets":p["assets"],"relationships":p["relationships"]}
+        p["snapshots"][key]={"created":now(),"assets":p["assets"],"relationships":p["relationships"],"controls":p.get("controls",{})}
         return {"id":key}
     return mutate(pid,action)
 
@@ -287,7 +462,7 @@ def analyze(pid:str,body:Evidence):
 @api.get("/projects/{pid}/report")
 def report(pid:str):
     p=get(pid)
-    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":correlation.findings(p),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"intelligence":p.get("intelligence",{}),"components":p.get("components",[]),"package_evidence":p.get("package_evidence",{}),"missions":p.get("missions",[]),"recovery":p.get("recovery",[]),"limitations":"Development alpha; findings and simulations are estimates, not production verification."}
+    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":correlation.findings(p),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"intelligence":p.get("intelligence",{}),"components":p.get("components",[]),"package_evidence":p.get("package_evidence",{}),"missions":p.get("missions",[]),"recovery":p.get("recovery",[]),"limitations":"Release candidate; findings and simulations are estimates, not production verification."}
 
 @api.post("/projects/{pid}/intelligence/cve")
 def cve_lookup(pid:str,body:CVELookup):
@@ -324,6 +499,49 @@ def import_components(pid:str,body:Import):
         return {"rows":len(rows),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
     return mutate(pid,action)
 
+class SoftwareImport(BaseModel):
+    format: Literal["sbom","installed"]
+    text: str = Field(max_length=3_900_000)
+    public: bool = False
+    private_prefixes: list[str] = Field(default_factory=list,max_length=50)  # names starting with these are never sent to OSV
+    commit: bool = False
+    apply_metadata: bool = False
+
+def metadata_hints(metadata,asset):
+    """SBOM hints for attributes the asset does not have yet; hints that fail validation are reported, not applied."""
+    current=asset.get("attributes") or {}
+    hints,rejected={},[]
+    for k,v in metadata.items():
+        if not v or current.get(k): continue
+        try: hints.update(core.validate_attributes({k:v}))
+        except ValueError as e: rejected.append(str(e))
+    if hints.get("container_image") and not current.get("deployment"): hints["deployment"]="container"
+    return hints,rejected
+
+@api.post("/projects/{pid}/assets/{aid}/software")
+def import_software(pid:str,aid:str,body:SoftwareImport):
+    """Replace one asset's software inventory from an SBOM (CycloneDX or SPDX JSON) or an installed-software CSV."""
+    private=[x[:100] for x in body.private_prefixes]
+    try: parsed=sbom.parse(body.text,body.public,private) if body.format=="sbom" else sbom.installed(body.text,body.public,private)
+    except ValueError as e: raise HTTPException(422,str(e))
+    def action(p):
+        asset=next((a for a in p["assets"] if a["asset_id"]==aid),None)
+        if asset is None: raise ValueError("Unknown asset")
+        errors=parsed.get("errors",[])
+        hints,rejected=metadata_hints(parsed["metadata"],asset)
+        committed=body.commit and not errors
+        replaced=sum(1 for c in p.get("components",[]) if c["asset_id"]==aid)
+        if committed:
+            others=[c for c in p.get("components",[]) if c["asset_id"]!=aid]
+            if len(others)+len(parsed["components"])>correlation.MAX_COMPONENTS: raise ValueError("Component limit "+str(correlation.MAX_COMPONENTS))
+            p["components"]=others+[{"asset_id":aid,**c} for c in parsed["components"]]
+            if body.apply_metadata and hints:
+                asset["attributes"]=core.validate_attributes({**(asset.get("attributes") or {}),**hints})
+        return {"format":parsed["format"],"rows":len(parsed["components"]),"replaced":replaced,"by_ecosystem":parsed["by_ecosystem"],"skipped":parsed["skipped"],"skipped_reasons":parsed["skipped_reasons"],
+                "public":parsed["public"],"private_kept":parsed["private_kept"],"metadata":hints,"rejected_metadata":rejected,
+                "applied_metadata":committed and body.apply_metadata and bool(hints),"errors":errors,"committed":committed,"preview":parsed["components"][:20]}
+    return mutate(pid,action)
+
 @api.post("/projects/{pid}/intelligence/correlate")
 def correlate(pid:str,body:Correlate):
     if not body.consent_public_lookup: raise HTTPException(422,"Explicit public lookup consent required")
@@ -336,13 +554,13 @@ def correlate(pid:str,body:Correlate):
         # Keep only currently inventoried package coordinates.
         keys={correlation.key(c) for c in p.get("components",[]) if c["public"]}
         p["package_evidence"]={k:v for k,v in cache.items() if k in keys}
-        return {"queried":results["queried"],"remaining":results["remaining"],"errors":results["errors"],"findings":correlation.findings(p)}
+        return {"queried":results["queried"],"remaining":results["remaining"],"details_pending":results.get("details_pending",0),"truncated":results.get("truncated",0),"errors":results["errors"],"findings":correlation.findings(p)}
     return mutate(pid,action)
 
 @api.get("/projects/{pid}/audit")
 def audit(pid:str):
     if access.current.get().role=="viewer": raise HTTPException(403,"Audit requires editor or admin")
-    return get(pid).get("audit",[])
+    return store.audit_events(pid) if settings.production() else get(pid).get("audit",[])
 
 @api.get("/training/catalog")
 def training_catalog(): return training.catalog()
@@ -434,11 +652,337 @@ def behavior(pid:str,body:Behavior):
         return result
     return mutate(pid,action)
 
+@api.get("/projects/{pid}/ai-providers")
+def ai_catalog(pid:str):
+    p=get(pid)
+    return ai_providers.visible(p.get("tenant","default"))
+
 @api.post("/projects/{pid}/mentor")
 def mentor_ask(pid:str,body:MentorQuestion):
-    get(pid)
-    try: return mentor.ask(body.question)
+    p=get(pid)
+    try:
+        if ai_providers.configuration() or body.provider!="legacy":
+            provider=ai_providers.select(p.get("tenant","default"),body.provider)
+            if not body.consent: raise ValueError("Explicit consent to send the typed question is required")
+            return ai_providers.ask(provider,body.question)
+        legacy=settings.authoring_provider()
+        if legacy:
+            if not body.consent: raise ValueError("Explicit consent to send the typed question is required")
+            url,model,key=legacy
+            return ai_providers.ask({"id":"legacy","type":"ollama","model":model,"url":url,"api_key":key},body.question)
+        if settings.production(): raise ValueError("Configure an approved AI provider")
+        return mentor.ask(body.question)
     except ValueError as e: raise HTTPException(422,str(e))
-    except (OSError,KeyError,TypeError): raise HTTPException(502,"Local mentor unavailable")
+    except (OSError,KeyError,TypeError,RuntimeError): raise HTTPException(502,"AI mentor unavailable")
+
+@api.get("/incident-catalog")
+def incident_catalog(): return incidents.catalog()
+
+def scoped_incidents(p):
+    for r in p.get("incidents",[]):
+        r.setdefault("owner_tenant",p.get("tenant","default"))
+        yield r
+
+@api.get("/projects/{pid}/incidents")
+def incident_list(pid:str):
+    actor=access.current.get()
+    return [{"id":r["id"],"title":r["title"],"state":r["state"],"team_role":collaboration.role(r,actor)} for r in scoped_incidents(get(pid)) if collaboration.role(r,actor) is not None]
+
+def own_incident(p,rid):
+    actor=access.current.get()
+    r=next((x for x in scoped_incidents(p) if x["id"]==rid and collaboration.role(x,actor) is not None),None)
+    if r is None: raise HTTPException(404,"Incident not found")
+    return r
+
+def incident_view(r):
+    return collaboration.view(r,access.current.get(),incidents.view(r))
+
+@api.get("/projects/{pid}/scenarios")
+def authored_scenarios(pid:str):
+    a=access.current.get()
+    return [{"id":r["id"],"title":r["draft"]["title"],"topic":r["draft"]["topic"]} for r in get(pid).get("authored_scenarios",[]) if r["actor"]==a.user and r["tenant"]==a.tenant]
+
+@api.post("/projects/{pid}/scenarios/generate")
+def generate_scenario(pid:str,body:ScenarioGenerate):
+    p=get(pid)
+    try:
+        if ai_providers.configuration() or body.provider!="legacy":
+            provider=ai_providers.select(p.get("tenant","default"),body.provider)
+            if not body.consent: raise ValueError("Explicit consent to send the fictional topic is required")
+            return authoring.generate(body.topic,body.sector,ask=lambda prompt:ai_providers.ask(provider,prompt,json_mode=True),consent=True,configured=True)
+        return authoring.generate(body.topic,body.sector,consent=body.consent)
+    except ValueError as e: raise HTTPException(422,str(e))
+    except (OSError,KeyError,TypeError,RuntimeError): raise HTTPException(502,"Scenario generator unavailable")
+
+@api.post("/projects/{pid}/scenarios")
+def publish_scenario(pid:str,body:ScenarioPublish):
+    if not body.reviewed: raise HTTPException(422,"Human review required")
+    def action(p):
+        a=access.current.get()
+        rows=p.setdefault("authored_scenarios",[])
+        if len(rows)>=50: raise ValueError("Scenario limit reached")
+        draft=authoring.validate(body.draft.model_dump())
+        r={"id":"authored-"+uid(),"draft":draft,"actor":a.user,"tenant":a.tenant,"created":now()}
+        rows.append(r)
+        return {"id":r["id"],"title":draft["title"],"topic":draft["topic"]}
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/incidents")
+def incident_start(pid:str,body:IncidentStart):
+    def action(p):
+        runs=p.setdefault("incidents",[])
+        if len(runs)>=50: raise ValueError("Incident limit reached")
+        snap=p["snapshots"].get(body.snapshot_id) if body.snapshot_id else None
+        if body.snapshot_id and snap is None: raise ValueError("Unknown snapshot")
+        actor=access.current.get()
+        if body.team and p.get("tenant","default")!=actor.tenant: raise HTTPException(403,"Team exercises require the project tenant")
+        authored=None
+        if body.template.startswith("sdk-"):
+            entry=next((x for x in p.get("sdk_labs",[]) if x["id"]==body.template),None)
+            if entry is None: raise HTTPException(404,"SDK lab not found")
+            spec=entry["spec"]
+            if body.snapshot_id or body.target: raise ValueError("SDK lab uses its published snapshot and target")
+            snap=p["snapshots"].get(spec["snapshot_id"]); body.target=spec["target"]
+            authored=lab_sdk.engine_spec(spec)
+        if body.template.startswith("authored-"):
+            entry=next((x for x in p.get("authored_scenarios",[]) if x["id"]==body.template and x["actor"]==actor.user and x["tenant"]==actor.tenant),None)
+            if entry is None: raise HTTPException(404,"Scenario not found")
+            authored=authoring.spec(entry["draft"])
+        r=incidents.start(body.template,uid(),actor.user,now(),snap,body.target,authored=authored)
+        r.update(owner_tenant=actor.tenant,team_enabled=body.team,team={})
+        if authored and authored.get("sdk_evidence"):
+            r["timeline"].extend({"minute":0,"category":"context","asset":r["target"],"event":x} for x in authored["sdk_evidence"])
+        runs.append(r)
+        return incident_view(r)
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/incidents/{rid}")
+def incident_read(pid:str,rid:str): return incident_view(own_incident(get(pid),rid))
+
+@api.post("/projects/{pid}/incidents/{rid}/decision")
+def incident_decide(pid:str,rid:str,body:IncidentDecision):
+    def action(p):
+        r=own_incident(p,rid)
+        actor=access.current.get()
+        if not collaboration.allowed(r,actor,body.action): raise HTTPException(403,"Action not permitted for exercise role")
+        before=len(r["timeline"])
+        incidents.decide(r,body.revision,body.action)
+        if r["state"]=="completed":
+            r["completed_at"]=now()
+            webhooks.enqueue(p,"incident.completed",r["id"],datetime.now(timezone.utc))
+        r["timeline"][before]["actor"]=actor.user
+        return incident_view(r)
+    return mutate(pid,action)
+
+@api.put("/projects/{pid}/incidents/{rid}/members")
+def member_change(pid:str,rid:str,body:MemberChange):
+    def action(p):
+        r=own_incident(p,rid)
+        if any(ord(c)<32 for c in body.user) or not body.user.strip(): raise ValueError("Invalid user ID")
+        try: collaboration.assign(r,access.current.get(),body.user,body.role)
+        except PermissionError as e: raise HTTPException(403,str(e))
+        return incident_view(r)
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/competency")
+def competency(pid:str):
+    actor=access.current.get()
+    return incidents.competency([r for r in scoped_incidents(get(pid)) if collaboration.owner(r,actor) and not r.get("team_enabled")],actor.user)
+
+@api.get("/projects/{pid}/design")
+def design_read(pid:str): return designer.view(get(pid))
+
+@api.put("/projects/{pid}/design")
+def design_save(pid:str,body:Design): return mutate(pid,lambda p:designer.save(p,body.model_dump()))
+
+@api.get("/projects/{pid}/architecture-review")
+def architecture_review(pid:str): return designer.validate(get(pid))
+
+def require_snapshot(p,sid):
+    s=p["snapshots"].get(sid)
+    if s is None: raise HTTPException(404,"Snapshot not found")
+    return s
+
+def checkpoint_run(p,rid):
+    run=training_run(p,"recovery",rid)
+    if run["state"] not in ("active","ready","provisioning"): raise ValueError("Recovery run is not active")
+    return run
+
+@api.post("/projects/{pid}/recovery/{rid}/checkpoints")
+def save_checkpoint(pid:str,rid:str,body:RecoveryCheckpoint):
+    def action(p):
+        r=checkpoint_run(p,rid); rows=r.setdefault("checkpoints",[])
+        if len(rows)>=10: raise ValueError("Checkpoint limit")
+        rows.append({"id":uid(),"label":body.label,"failed":list(r["failed"]),"created":now()})
+        return r
+    return mutate(pid,action)
+
+def change_checkpoint(p,rid,cid):
+    r=checkpoint_run(p,rid)
+    failed=r["spec"]["initial_failures"] if cid=="initial" else next((x["failed"] for x in r.get("checkpoints",[]) if x["id"]==cid),None)
+    if failed is None: raise HTTPException(404,"Checkpoint not found")
+    if len(r["timeline"])>=100: raise ValueError("Decision limit reached")
+    r["failed"]=list(failed);r["assessment"]=training.evaluate(r["spec"],r["failed"])
+    r["timeline"].append({"at":now(),"failed":r["failed"],"score":r["assessment"]["score"],"checkpoint":cid})
+    if r["mode"]=="kubernetes": r["state"]="provisioning";r["observed"]={}
+    return r
+
+@api.post("/projects/{pid}/recovery/{rid}/checkpoints/{cid}/restore")
+def restore_checkpoint(pid:str,rid:str,cid:str):
+    return mutate(pid,lambda p:change_checkpoint(p,rid,cid))
+
+@api.get("/projects/{pid}/resilience/{sid}")
+def resilience_assessment(pid:str,sid:str):
+    try: return resilience.assess(require_snapshot(get(pid),sid))
+    except ValueError as e: raise HTTPException(422,str(e))
+
+@api.post("/projects/{pid}/architecture-compare")
+def architecture_compare(pid:str,body:ArchitectureComparison):
+    p=get(pid)
+    try: return resilience.compare(require_snapshot(p,body.baseline),require_snapshot(p,body.candidate),body.failed,[x.model_dump() for x in body.alternates])
+    except ValueError as e: raise HTTPException(422,str(e))
+
+@api.get("/projects/{pid}/incidents/{rid}/investigation")
+def investigate(pid:str,rid:str,q:str="",category:str="",asset:str="",source:Literal["","simulation","imported-unverified"]=""):
+    if len(q)>200 or len(category)>40 or len(asset)>64: raise HTTPException(422,"Filter too long")
+    return investigation.search(own_incident(get(pid),rid),q,category,asset,source)
+
+@api.post("/projects/{pid}/incidents/{rid}/investigation/import")
+def import_investigation(pid:str,rid:str,body:EvidenceImport):
+    if not body.authorized: raise HTTPException(422,"Confirm authorization and removal of secrets")
+    def action(p):
+        r=own_incident(p,rid);actor=access.current.get()
+        if collaboration.role(r,actor)=="observer": raise HTTPException(403,"Observer cannot import evidence")
+        return investigation.ingest(r,[e.model_dump(mode="json") for e in body.records],actor.user,now())
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/incidents/{rid}/investigation")
+def record_conclusion(pid:str,rid:str,body:InvestigationNote):
+    def action(p):
+        r=own_incident(p,rid);actor=access.current.get()
+        if collaboration.role(r,actor)=="observer": raise HTTPException(403,"Observer cannot record conclusions")
+        return investigation.note(r,body.event_ids,body.conclusion,actor.user,now())
+    return mutate(pid,action)
+
+@api.get("/learning/catalog")
+def learning_catalog(): return learning.catalog()
+
+@api.get("/projects/{pid}/learning")
+def learning_status(pid:str):
+    actor=access.current.get();p=get(pid)
+    return {"assignments":[learning.progress(p,x,actor.tenant) for x in p.get("learning_assignments",[]) if x["user"]==actor.user and p.get("tenant","default")==actor.tenant],"history":learning.history(p,actor.user,actor.tenant)}
+
+def instructor(p):
+    actor=access.current.get()
+    if actor.role!="admin" or p.get("tenant","default")!=actor.tenant: raise HTTPException(403,"Tenant administrator required")
+    return actor
+
+@api.get("/projects/{pid}/learning/instructor")
+def instructor_dashboard(pid:str):
+    p=get(pid);actor=instructor(p)
+    return learning.dashboard(p,actor.tenant)
+
+@api.post("/projects/{pid}/learning/assign")
+def assign_learning(pid:str,body:LearningAssignment):
+    def action(p):
+        actor=instructor(p)
+        return learning.assign(p,actor.user,body.user,body.path,now())
+    return mutate(pid,action)
+
+@api.post("/projects/{pid}/iac")
+def iac_import(pid:str,body:IaCImport):
+    try: result=iac.parse(body.format,body.text)
+    except (ValueError,TypeError,AttributeError,KeyError): raise HTTPException(422,"Unsupported or invalid IaC input")
+    if body.commit:
+        return mutate(pid,lambda p:{"committed":True,"revision":iac.apply(p,result,body.revision),**result})
+    return {"committed":False,"revision":designer.revision(get(pid)),**result}
+
+@api.get("/projects/{pid}/regression")
+def regression_list(pid:str): return get(pid).get("regression_plans",[])
+
+@api.post("/projects/{pid}/regression")
+def regression_create(pid:str,body:RegressionPlan):
+    def action(p):
+        plans=p.setdefault("regression_plans",[])
+        if len(plans)>=20: raise ValueError("Regression plan limit")
+        if len(set(body.failures))!=len(body.failures): raise ValueError("Duplicate failure IDs")
+        plan=body.model_dump()|{"id":uid(),"enabled":True,"history":[]}
+        regression.execute(p,plan,datetime.now(timezone.utc))
+        plans.append(plan);return plan
+    return mutate(pid,action)
+
+def get_plan(p,rid):
+    plan=next((x for x in p.get("regression_plans",[]) if x["id"]==rid),None)
+    if plan is None: raise HTTPException(404,"Plan not found")
+    return plan
+
+@api.post("/projects/{pid}/regression/{rid}/run")
+def regression_run(pid:str,rid:str):
+    return mutate(pid,lambda p:regression.execute(p,get_plan(p,rid),datetime.now(timezone.utc)))
+
+@api.put("/projects/{pid}/regression/{rid}")
+def regression_toggle(pid:str,rid:str,body:ScheduleState):
+    def action(p):
+        plan=get_plan(p,rid);plan["enabled"]=body.enabled;return plan
+    return mutate(pid,action)
+
+@api.get("/control-frameworks")
+def control_frameworks(): return list(controls.THEMES)
+
+@api.get("/projects/{pid}/controls")
+def control_report(pid:str,framework:str="NIST CSF"):
+    try: return controls.report(get(pid),framework)
+    except ValueError as e: raise HTTPException(422,str(e))
+
+@api.put("/projects/{pid}/controls/{key}")
+def control_update(pid:str,key:str,body:ControlEvidence):
+    if key not in controls.CONTROLS: raise HTTPException(404,"Unknown control")
+    if body.status=="reviewed" and not body.evidence.strip(): raise HTTPException(422,"Evidence reference required")
+    def action(p):
+        instructor(p)
+        entry=body.model_dump()|{"actor":access.current.get().user,"at":now()}
+        p.setdefault("control_evidence",{})[key]=entry
+        return entry
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/sdk")
+def sdk_catalog(pid:str): return [{"id":x["id"],"name":x["spec"]["name"],"version":x["spec"]["version"],"title":x["spec"]["scenario"]["title"]} for x in get(pid).get("sdk_labs",[])]
+
+@api.post("/projects/{pid}/sdk")
+def sdk_publish(pid:str,body:SDKPublish):
+    try: spec=lab_sdk.parse(body.text)
+    except ValueError as e: raise HTTPException(422,str(e))
+    def action(p):
+        snap=require_snapshot(p,spec["snapshot_id"])
+        if spec["target"] not in {a["asset_id"] for a in snap["assets"]}: raise HTTPException(422,"Unknown snapshot target")
+        if not body.reviewed: return {"preview":spec,"published":False}
+        instructor(p)
+        rows=p.setdefault("sdk_labs",[])
+        if len(rows)>=50 or any(x["spec"]["name"]==spec["name"] and x["spec"]["version"]==spec["version"] for x in rows): raise ValueError("SDK version already exists or limit reached")
+        entry={"id":"sdk-"+uid(),"spec":spec,"actor":access.current.get().user,"at":now()}
+        rows.append(entry);return {"published":True,"id":entry["id"]}
+    return mutate(pid,action) if body.reviewed else action(get(pid))
+
+@api.get("/projects/{pid}/administration")
+def project_administration(pid:str):
+    p=get(pid);instructor(p)
+    return {"restricted":p.get("project_acl") is not None,"members":p.get("project_acl") or {},"retention_days":p.get("retention_days",0),"webhook_enabled":p.get("webhook_enabled",False),"webhook_configured":p.get("tenant","default") in webhooks.configuration(),"webhook_status":[{"id":x["id"],"type":x["kind"],"status":x["status"],"attempts":x["attempts"]} for x in p.get("webhook_outbox",[])],"webhook_overflow":p.get("webhook_overflow",0)}
+
+@api.put("/projects/{pid}/administration")
+def project_policy(pid:str,body:ProjectPolicy):
+    def action(p):
+        instructor(p)
+        if any(not u.strip() or len(u)>200 or any(ord(c)<32 for c in u) for u in body.members): raise ValueError("Invalid user ID")
+        if body.webhook_enabled and p.get("tenant","default") not in webhooks.configuration(): raise ValueError("No approved webhook destination")
+        p["project_acl"]=body.members if body.restricted else None;p["retention_days"]=body.retention_days
+        p["webhook_enabled"]=body.webhook_enabled
+        if not body.webhook_enabled: webhooks.disable(p)
+        return {"restricted":body.restricted,"members":body.members if body.restricted else {},"retention_days":body.retention_days,"webhook_enabled":body.webhook_enabled}
+    return mutate(pid,action)
+
+@api.get("/projects/{pid}/integration-export")
+def integration_export(pid:str):
+    p=get(pid)
+    return {"schema":"cyberforge/report/v1","project":pid,"regression":[{"id":x["id"],"latest":x["history"][-1] if x["history"] else None} for x in p.get("regression_plans",[])],"architecture":designer.validate(p),"limitations":"Pull-based JSON integration; no external delivery or credentials."}
 
 app.include_router(api)

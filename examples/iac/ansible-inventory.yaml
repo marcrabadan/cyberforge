@@ -1,0 +1,19 @@
+# Example Ansible YAML inventory for the CyberForge IaC import (format: Ansible YAML inventory).
+# Every host becomes a server asset whose zone is the innermost group that lists it.
+# Host and group variables (such as ansible_host) are ignored, and inventories carry no
+# dependencies: add links in the visual model editor after merging.
+all:
+  children:
+    production:
+      children:
+        loadbalancers:
+          hosts:
+            lb-01.shop.example.test:
+        webservers:
+          hosts:
+            web-01.shop.example.test:
+            web-02.shop.example.test:
+        databases:
+          hosts:
+            db-01.shop.example.test:
+              ansible_host: 10.0.3.10

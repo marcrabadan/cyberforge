@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16
@@ -27,9 +27,13 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: python -m unittest discover -s tests -p test_postgres.py -v && python -m unittest discover -s tests -p test_migrate.py -v
+      - run: python -m unittest discover -s tests -p test_postgres.py -v && python -m unittest discover -s tests -p test_migrate.py -v && python -m unittest discover -s tests -p test_production_postgres.py -v
         env:
           CYBERFORGE_DATABASE_URL: postgresql://cyberforge:ci-only-password@localhost:5432/cyberforge
+      - name: PostgreSQL backup and restore verification
+        env:
+          CF_CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: ./scripts/verify_database.sh
       - run: python -c "from cyberforge.api import app; assert app.title"
       - name: Live HTTP smoke (local lab mode)
         env:
@@ -44,8 +48,115 @@ jobs:
             sleep 1
           done
           python scripts/smoke.py
+          python scripts/load_check.py --users 20 --requests 3 --p95-ms 2000
+      - name: Chromium end-to-end
+        env:
+          CYBERFORGE_TOKEN: ci-browser-token-not-for-production-123
+          CYBERFORGE_DB: /tmp/cyberforge-browser.db
+          CYBERFORGE_LAB_MODE: local
+        run: |
+          pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          uvicorn cyberforge.api:app --host 127.0.0.1 --port 8000 > /tmp/cyberforge-browser.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then break; fi
+            sleep 1
+          done
+          python scripts/browser_e2e.py
+      - name: Real Keycloak browser SSO and refresh
+        run: ./scripts/verify_browser_sso.sh
       - run: node --check cyberforge/static/app.js
       - run: node --check cyberforge/static/graph.js
+      - run: node --check cyberforge/static/advanced.js
+      - run: node --check cyberforge/static/enterprise.js
+      - run: node --check cyberforge/static/governance.js
+      - run: node --check cyberforge/static/browser-auth.js
+      - run: node --check cyberforge/static/console.js
+      - run: node --check cyberforge/static/inventory.js
+      - run: helm template cyberforge helm/cyberforge --set scheduler.enabled=true --set databaseSecret=pg-secret > /tmp/scheduler.yaml
       - run: helm lint helm/cyberforge
       - run: helm template cyberforge helm/cyberforge --set labMode=controller --set databaseSecret=pg-secret --set labNamespace=cyberforge-labs > /tmp/controller.yaml
       - run: bash -n scripts/run.sh scripts/down.sh
+
+      - name: Production chart guardrails
+        run: |
+          if helm template cyberforge helm/cyberforge -f helm/cyberforge/values-production.yaml; then exit 1; fi
+          helm template cyberforge helm/cyberforge -f helm/cyberforge/values-production.yaml --set-string image=example.invalid/cyberforge@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --set oidc.issuer=https://id.example --set oidc.jwksUrl=https://id.example/jwks --set oidc.audience=cyberforge --set ingress.className=nginx --set ingress.host=cyberforge.example --set ingress.tlsSecret=tls > /tmp/production.yaml
+          grep -q 'kind: PodDisruptionBudget' /tmp/production.yaml
+          grep -q 'kind: Ingress' /tmp/production.yaml
+      - name: Build container
+        run: docker build --pull -t cyberforge:ci .
+      - name: Smoke test hardened runtime image
+        run: ./scripts/verify_image.sh cyberforge:ci
+      - name: Generate image SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
+        with:
+          image: cyberforge:ci
+          format: spdx-json
+          output-file: cyberforge.spdx.json
+          upload-release-assets: false
+      - name: Scan image for high and critical vulnerabilities
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6
+        with:
+          image: cyberforge:ci
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: false
+          output-format: json
+          output-file: image-scan.json
+      - name: Summarize blocking image findings
+        if: always()
+        run: |
+          if [ -f image-scan.json ]; then
+            python -c 'import json; d=json.load(open("image-scan.json")); [print(m["vulnerability"]["id"], m["artifact"]["name"], m["artifact"]["version"], m["vulnerability"]["severity"], m["vulnerability"].get("fix")) for m in d.get("matches",[]) if m["vulnerability"]["severity"] in ("High","Critical")]'
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-scan
+          path: image-scan.json
+          if-no-files-found: warn
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements.txt
+
+  protocol-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/protocol-lab.sh protocol-evidence.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: protocol-evidence
+          path: protocol-evidence.jsonl
+          if-no-files-found: warn
+  kubernetes-isolation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Install disposable k3d runner
+        run: |
+          curl -fsSLo /tmp/k3d-linux-amd64 https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64
+          cd /tmp
+          echo "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  k3d-linux-amd64" | sha256sum --check
+          sudo install -m 755 k3d-linux-amd64 /usr/local/bin/k3d
+      - run: k3d cluster create cf-validation --wait --timeout 180s
+      - run: ./scripts/verify_isolation.sh --context k3d-cf-validation --confirm-disposable
+      - run: ./scripts/verify_controller.sh
+      - if: always()
+        run: if command -v k3d >/dev/null; then k3d cluster delete cf-validation; fi

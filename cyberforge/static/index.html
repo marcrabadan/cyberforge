@@ -1,10 +1,771 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CyberForge</title><link rel="stylesheet" href="/static/style.css"><script defer src="/static/graph.js"></script><script defer src="/static/app.js"></script></head><body>
-<div class="shell"><aside><div class="brand">CyberForge</div><nav aria-label="Product areas"><button data-tab="overview" class="selected">Overview</button><button data-tab="intelligence">Intelligence</button><button data-tab="twin">Infrastructure</button><button data-tab="labs">Labs</button></nav><p class="side-note">Defensive simulation · No production access</p></aside><div class="workspace"><header><div>Operations center</div><div class="tag">DEVELOPMENT ALPHA</div></header>
-<main><section class="panel setup"><label>Operator token <input id="token" type="password" autocomplete="off"></label><button id="connect">Connect</button><label>Project <select id="projects"></select></label><input id="projectName" placeholder="New project name"><button id="create">Create</button></section>
-<p id="status" role="status">Connect to begin.</p>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>CyberForge</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/graph.js"></script>
+<script defer src="/static/app.js"></script>
+<script defer src="/static/advanced.js"></script>
+<script defer src="/static/enterprise.js"></script>
+<script defer src="/static/governance.js"></script>
+<script defer src="/static/inventory.js"></script>
+<script defer src="/static/console.js"></script>
+<script defer src="/static/browser-auth.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
 
-<section id="metrics" class="metrics"></section>
-<section id="overview" class="tab"><div class="hero"><p>MISSION READINESS</p><h1>Understand. Simulate. Defend.</h1><p>Explore enterprise infrastructure, review risk and rehearse incident response.</p><div class="actions"><button data-go="intelligence">Import infrastructure</button><button data-go="twin">Analyze impact</button><button data-go="labs">Explore labs</button></div></div><article class="panel"><h2>Workflow</h2><p>Connect an operator token, select a project, import assets and dependencies, review candidate findings and practice recovery in a safe environment.</p></article></section><section id="intelligence" class="tab" hidden><h1>Intelligence</h1><p>Import inventory and candidate advisories. No live scans.</p><div class="columns"><article class="panel"><h2>Inventory import</h2><input id="assetsFile" type="file" accept=".csv"><button id="previewAssets">Preview</button><button id="commitAssets">Commit</button><pre id="assetsResult"></pre></article><article class="panel"><h2>Component inventory and advisories</h2><p>CSV: asset_id, ecosystem, name, version, public. Only explicitly public coordinates can leave this instance.</p><input id="componentsFile" type="file" accept=".csv"><button id="previewComponents">Preview components</button><button id="commitComponents">Replace components</button><pre id="componentsResult"></pre><label><input id="publicConsent" type="checkbox">Allow lookup of marked public packages</label><button id="correlate">Refresh candidates (5 per batch)</button><pre id="correlationResult"></pre><input id="advisoryFile" type="file" accept=".json"><button id="importAdvisories">Import JSON</button><p>Exact product/version matching, not verified exposure.</p><hr><label>CVE <input id="cveId" placeholder="CVE-YYYY-NNNN"></label><button id="lookupCve">NVD / KEV / EPSS</button><label>Public package ecosystem <select id="ecosystem"><option>PyPI</option><option>npm</option><option>Go</option><option>Maven</option><option>crates.io</option><option>NuGet</option><option>RubyGems</option><option>Packagist</option></select></label><input id="packageName" placeholder="Public package name"><input id="packageVersion" placeholder="Version"><button id="lookupPackage">OSV lookup</button><p>Only explicitly entered public identifiers are sent to external sources. Do not enter private package names.</p><pre id="intelResult"></pre></article><article class="panel"><h2>Offline evidence</h2><input id="evidenceFile" type="file"><select id="evidenceKind"><option value="file">File metadata</option><option value="email">EML metadata</option></select><button id="analyze">Analyze</button><pre id="evidenceResult"></pre><h3>Behavioral evidence</h3><textarea id="behavior" rows="4" placeholder="JSON event list"></textarea><button id="behaviorAnalyze">Review behavior</button><pre id="behaviorResult"></pre></article></div><article class="panel"><h2>Assets</h2><div id="assetsTable" class="scroll"></div><h2>Candidate findings</h2><div id="findingsTable" class="scroll"></div><button id="patchPlan">Generate patch impact plan</button><div id="patchTable" class="scroll"></div></article></section>
-<section id="twin" class="tab" hidden><h1>Infrastructure</h1><p>Logical dependency impact, not production availability.</p><article class="panel"><h2>Relationships</h2><input id="relationsFile" type="file" accept=".csv"><button id="previewRelations">Preview</button><button id="commitRelations">Replace relationships</button><pre id="relationsResult"></pre><div class="graph-controls"><label>Zone <select id="graphZone"></select></label><label>Find asset <input id="graphSearch" placeholder="Hostname or ID"></label><button id="graphReset">Reset view</button></div><p>Solid arrows: dependencies. Dashed: other relationships. Select a node for details.</p><div id="graph" class="scroll"></div><pre id="nodeDetail"></pre></article><article class="panel"><h2>Impact simulation</h2><button id="snapshot">Create snapshot</button><label>Snapshot <select id="snapshots"></select></label><label>Failed asset <select id="failedAsset"></select></label><button id="simulate">Simulate</button><pre id="impactResult"></pre></article></section>
-<section id="labs" class="tab" hidden><h1>Labs</h1><p>Defensive missions, recovery exercises and synthetic Kubernetes workloads.</p><article class="panel"><h2>Professional decision exercises</h2><select id="missionTemplates"></select><button id="missionStart">Start mission</button><select id="missionRuns"></select><button id="missionResume">Resume</button><div id="missionStage" aria-live="polite"></div></article><article class="panel"><h2>Infrastructure recovery</h2><select id="recoveryTemplates"></select><button id="recoveryStart">Start recovery lab</button><select id="recoveryRuns"></select><button id="recoveryRefresh">Refresh / resume</button><div id="recoveryStage" aria-live="polite"></div></article><article class="panel"><h2>Local AI mentor</h2><p>Optional Ollama on the server loopback. Only your typed question is sent.</p><textarea id="mentorQuestion" rows="3"></textarea><button id="mentorAsk">Ask</button><pre id="mentorResult"></pre></article><article class="panel"><h2>Quick contextual exercises</h2><select id="templates"></select><label>Scenario snapshot <select id="labSnapshot"></select></label><label>Target <select id="labTarget"></select></label><button id="startLab">Start</button><select id="runs"></select><button id="refreshLab">Refresh</button><button id="stopLab">Stop</button><div id="question"></div><pre id="labResult"></pre></article></section>
-<footer><button id="report">Download report JSON</button></footer></main></div></div></body></html>
+<!-- Signed-out view -->
+<div id="signin" class="signin">
+  <div class="signin-panel">
+    <p class="wordmark">CyberForge</p>
+    <h1>Know what breaks before it breaks.</h1>
+    <p class="lede">Model your infrastructure, see which vulnerabilities threaten critical services, and rehearse the response on your own dependency map. Everything runs offline against your model. Nothing touches production.</p>
+    <ol class="loop" aria-label="How CyberForge works">
+      <li><strong>Model</strong> assets and dependencies</li>
+      <li><strong>Prioritize</strong> exposure by blast radius</li>
+      <li><strong>Rehearse</strong> incidents on your topology</li>
+      <li><strong>Prove</strong> readiness with exportable evidence</li>
+    </ol>
+    <form id="signinForm" class="signin-form" autocomplete="off">
+      <label for="token">Operator token</label>
+      <div class="inline">
+        <input id="token" type="password" autocomplete="off" spellcheck="false">
+        <button id="connect" type="button" class="primary">Connect</button>
+      </div>
+      <p class="hint">Development and trusted local deployments use an operator token. Your token stays in this tab's memory and is cleared when you sign out or close the tab.</p>
+      <button id="ssoLogin" type="button" class="primary" hidden>Sign in with SSO</button>
+      <div id="ssoProviders" class="sso-choices" aria-label="External identity providers" hidden></div>
+    </form>
+  </div>
+</div>
+
+<!-- Workspace -->
+<div id="app" class="shell" hidden>
+  <aside class="rail">
+    <p class="wordmark">CyberForge</p>
+    <nav aria-label="Workspace">
+      <button type="button" data-tab="home" class="selected" aria-current="page">Home</button>
+      <p class="nav-group">Understand</p>
+      <button type="button" data-tab="inventory">Infrastructure</button>
+      <button type="button" data-tab="exposure">Exposure</button>
+      <button type="button" data-tab="impact">Impact</button>
+      <p class="nav-group">Rehearse</p>
+      <button type="button" data-tab="exercises">Exercises</button>
+      <button type="button" data-tab="team">Readiness</button>
+      <p class="nav-group">Prove</p>
+      <button type="button" data-tab="governance">Governance</button>
+    </nav>
+    <p class="rail-note">Offline simulation. No production access, scanning or patching.<br>Version 1.0.0-rc.1 (release candidate)</p>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="project-switch">
+        <label for="projects">Project</label>
+        <select id="projects"></select>
+      </div>
+      <div class="project-new">
+        <label for="projectName" class="visually-hidden">New project name</label>
+        <input id="projectName" placeholder="New project name" maxlength="100">
+        <button id="create" type="button">Create project</button>
+      </div>
+      <div class="session">
+        <button id="sessionLogout" type="button" hidden>Sign out of SSO</button>
+        <button id="signOut" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+
+<!-- HOME -->
+<section id="home" class="tab" aria-labelledby="homeTitle">
+  <div class="page-head">
+    <h1 id="homeTitle" tabindex="-1">Readiness overview</h1>
+    <p>Where this project stands, and the next step to make it useful.</p>
+  </div>
+  <section id="metrics" class="metrics" aria-label="Project summary"></section>
+  <div class="home-grid">
+    <article class="panel" aria-labelledby="checklistTitle">
+      <h2 id="checklistTitle">Path to first value</h2>
+      <div id="homeNext" class="next-step"></div>
+      <ol id="homeChecklist" class="checklist"></ol>
+      <section id="sampleBox" class="sample" aria-labelledby="sampleTitle">
+        <h3 id="sampleTitle">Example environments</h3>
+        <p class="hint">Ten infrastructures, from one web server to a multi-region platform, each with exercises to try. Products, versions and CVEs are real (checked against NVD, CISA KEV and Microsoft); the companies and addresses are fictional.</p>
+        <div class="fields"><label>Example <select id="sampleChoice"></select></label></div>
+        <div id="sampleDetail" class="sample-detail"></div>
+        <div class="actions">
+          <button id="sampleLoad" type="button">Load into this project</button>
+          <button id="sampleNew" type="button">Load into a new project</button>
+        </div>
+      </section>
+    </article>
+    <div class="stack">
+      <article class="panel" aria-labelledby="homeExposureTitle">
+        <h2 id="homeExposureTitle">Top exposure</h2>
+        <div id="homeExposure"></div>
+      </article>
+      <article class="panel" aria-labelledby="homeActivityTitle">
+        <h2 id="homeActivityTitle">Recent exercises</h2>
+        <div id="homeActivity"></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- INFRASTRUCTURE -->
+<section id="inventory" class="tab" aria-labelledby="inventoryTitle" hidden>
+  <div class="page-head">
+    <h1 id="inventoryTitle" tabindex="-1">Infrastructure inventory</h1>
+    <p>What you run, where it runs, which networks it uses and what it depends on. Simulations, exposure and exercises all fail and recover assets through these relationships.</p>
+  </div>
+
+  <div id="inventorySummary" class="inv-summary" aria-label="Inventory summary"></div>
+
+  <div class="workbench">
+    <article class="panel inv-list-panel" aria-labelledby="invListTitle">
+      <div class="panel-head">
+        <h2 id="invListTitle">Assets</h2>
+        <button id="invAdd" type="button" class="primary">Add asset</button>
+      </div>
+      <div class="fields">
+        <label>Search <input id="invSearch" type="search" placeholder="Name, IP, software…" spellcheck="false"></label>
+        <label>Layer <select id="invLayer"><option value="">All layers</option></select></label>
+        <label>View <select id="invView"><option value="layer">By layer</option><option value="placement">Where it runs</option></select></label>
+      </div>
+      <p id="invFilterNote" class="summary-line" aria-live="polite"></p>
+      <div id="invList" class="inv-list"></div>
+    </article>
+
+    <article class="panel inv-editor" id="invEditor" aria-labelledby="invEditorTitle">
+      <h2 id="invEditorTitle" tabindex="-1">Select an asset</h2>
+      <p id="invEditorHint" class="hint">Choose an asset in the list or on the map, or add a new one.</p>
+      <form id="invForm" hidden autocomplete="off">
+        <div id="invContext" class="inv-context"></div>
+        <fieldset>
+          <legend>Identity</legend>
+          <div class="fields">
+            <label>Name <input id="invName" maxlength="200" required></label>
+            <label>Type <select id="invType"></select></label>
+            <label>Asset ID <input id="invId" maxlength="64" spellcheck="false"></label>
+            <label>Zone <input id="invZone" maxlength="200" list="invZones" required></label>
+            <label>Environment <select id="invEnvironment"></select></label>
+            <label>Criticality <select id="invCriticality"><option value="1">1 Minimal</option><option value="2">2 Low</option><option value="3">3 Moderate</option><option value="4">4 High</option><option value="5">5 Mission critical</option></select></label>
+            <label>Site <input id="invSite" maxlength="100" list="invSites" placeholder="Data center, region or account"></label>
+            <label>Owner <input id="invOwner" maxlength="100" list="invOwners" placeholder="Team"></label>
+          </div>
+          <datalist id="invZones"></datalist><datalist id="invSites"></datalist><datalist id="invOwners"></datalist>
+        </fieldset>
+        <fieldset id="invTech">
+          <legend>Technical details</legend>
+          <p class="hint">Product and version fields are matched against advisories in Exposure.</p>
+          <div class="fields">
+            <label data-field="ip_address"><span id="invIpLabel">IP address</span> <input id="invIp" maxlength="64" spellcheck="false"></label>
+            <label data-field="vlan">VLAN ID <input id="invVlan" inputmode="numeric" maxlength="4"></label>
+            <label data-field="os">Operating system <input id="invOs" maxlength="200"></label>
+            <label data-field="os_version">OS version <input id="invOsVersion" maxlength="200"></label>
+            <label data-field="vendor">Vendor <input id="invVendor" maxlength="200"></label>
+            <label data-field="model">Model <input id="invModel" maxlength="200"></label>
+            <label data-field="firmware_version">Firmware or OS version <input id="invFirmware" maxlength="200"></label>
+            <label data-field="software">Software <input id="invSoftware" maxlength="200" placeholder="Product name"></label>
+            <label data-field="software_version">Software version <input id="invSoftwareVersion" maxlength="200"></label>
+          </div>
+        </fieldset>
+        <fieldset id="invAttrs">
+          <legend>Security and operations</legend>
+          <p class="hint">Configuration that decides exposure and patch posture. The architecture review turns gaps here into prevention findings.</p>
+          <div class="fields attr-fields" id="invAttrFields"></div>
+          <div id="invBgp" hidden>
+            <h3 id="invBgpTitle">BGP peers</h3>
+            <p class="hint">One row per neighbor. Missing session authentication, inbound filters, maximum-prefix limits or RPKI origin validation are flagged.</p>
+            <div id="invBgpPeers" class="bgp-peers"></div>
+            <button id="invBgpAdd" type="button">Add BGP peer</button>
+          </div>
+        </fieldset>
+        <fieldset id="invSoftwareSection">
+          <legend>Software and vulnerabilities</legend>
+          <p id="invSwNew" class="hint" hidden>Save the asset first, then import its software.</p>
+          <div id="invSwBody">
+            <p id="invSwSummary" class="summary-line"></p>
+            <div id="invVulns"></div>
+            <div id="invChecks"></div>
+            <h3>Import software</h3>
+            <p class="hint">An SBOM from syft, trivy or <code>docker sbom</code> (CycloneDX or SPDX JSON), or an installed-software CSV with name, version and optional ecosystem. Importing replaces this asset's software list and saves immediately.</p>
+            <div class="fields">
+              <label>Source <select id="invSwFormat"><option value="sbom">SBOM (CycloneDX or SPDX JSON)</option><option value="installed">Installed software (CSV)</option></select></label>
+              <label>File <input id="invSwFile" type="file" accept=".json,.csv"></label>
+            </div>
+            <label class="check"><input id="invSwPublic" type="checkbox"> These packages come from public registries; allow OSV checks for them</label>
+            <div class="fields"><label>Keep private: never send packages whose names start with <input id="invSwPrivate" type="text" maxlength="500" placeholder="@acme/, acme-" aria-describedby="invSwPrivateHint"></label></div>
+            <p id="invSwPrivateHint" class="hint">Comma-separated, for your own or internal packages. The application the SBOM describes is always kept private.</p>
+            <label class="check"><input id="invSwApply" type="checkbox" checked> Fill in image, base OS and language from the SBOM where they are empty</label>
+            <div class="actions">
+              <button id="invSwPreview" type="button">Check file</button>
+              <button id="invSwCommit" type="button">Replace software list</button>
+            </div>
+            <div id="invSwResult" class="result" aria-live="polite"></div>
+            <details class="tool inner" id="invSwListTool"><summary>Software list</summary><div class="tool-body"><div id="invSwTable"></div></div></details>
+            <h3>Check public packages with OSV</h3>
+            <p class="hint">Sends only the ecosystem, name and version of packages marked public, for every asset in this project, to the OSV database. Results are cached for 24 hours.</p>
+            <label class="check"><input id="invOsvConsent" type="checkbox"> Send coordinates of packages marked public to OSV</label>
+            <button id="invOsvCheck" type="button">Check public packages</button>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Relationships</legend>
+          <div class="rel-row">
+            <h3 id="invRunsOnLabel">Runs on</h3>
+            <p class="hint">The host this asset runs on: a server, hypervisor, virtual machine or Kubernetes cluster or node. If the host fails, this asset fails. Pick several only for replicas or failover; any one of them keeps it running.</p>
+            <div id="invRunsOn" class="picker" aria-labelledby="invRunsOnLabel"></div>
+          </div>
+          <div class="rel-row">
+            <h3 id="invNetworkLabel">Networks</h3>
+            <p class="hint">Network segments (VLANs or subnets) this asset needs.</p>
+            <div id="invNetwork" class="picker" aria-labelledby="invNetworkLabel"></div>
+            <label class="inline-label">When attached to several <select id="invNetMode"><option value="all">It needs all of them</option><option value="any">Any one is enough (redundant links)</option></select></label>
+          </div>
+          <div class="rel-row">
+            <h3 id="invDependsLabel">Depends on</h3>
+            <p class="hint">Services, data stores or devices this asset needs to work. Each one is mandatory.</p>
+            <div id="invDepends" class="picker" aria-labelledby="invDependsLabel"></div>
+          </div>
+          <div class="rel-row">
+            <h3>Redundant dependencies</h3>
+            <p class="hint">Alternatives where any one keeps this asset running, such as a DNS pair or database replicas.</p>
+            <div id="invGroups"></div>
+            <button id="invAddGroup" type="button">Add redundancy group</button>
+          </div>
+          <div class="rel-row">
+            <h3 id="invTalksLabel">Talks to</h3>
+            <p class="hint">Traffic flows that matter for security review but do not cause failures.</p>
+            <div id="invTalks" class="picker" aria-labelledby="invTalksLabel"></div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Declared controls</legend>
+          <div class="fields" id="invControls"></div>
+        </fieldset>
+        <div class="actions">
+          <button id="invSave" type="button" class="primary">Save asset</button>
+          <button id="invCancel" type="button">Discard changes</button>
+          <button id="invDelete" type="button" class="danger">Delete asset</button>
+        </div>
+        <div class="actions lab-actions">
+          <span>Use in labs:</span>
+          <button id="invSimulate" type="button">Simulate failure</button>
+          <button id="invRehearse" type="button">Rehearse incident</button>
+        </div>
+      </form>
+    </article>
+  </div>
+
+  <article class="panel" aria-labelledby="topologyTitle">
+    <div class="panel-head">
+      <h2 id="topologyTitle">Topology</h2>
+      <div class="fields">
+        <label>Rows <select id="topoGroup"><option value="layer">By layer</option><option value="zone">By zone</option></select></label>
+        <label>Find asset <input id="topoSearch" type="search" placeholder="Name or ID"></label>
+      </div>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span class="key key-dep">Depends on</span>
+      <span class="key key-runs">Runs on</span>
+      <span class="key key-net">Attached to network</span>
+      <span class="key key-grp">Redundant (any one is enough)</span>
+      <span class="key key-ctx">Talks to (no failure impact)</span>
+      <span class="key key-critical">Criticality 4–5</span>
+    </div>
+    <div id="inventoryMap" class="scroll map"></div>
+  </article>
+
+  <details class="tool" id="importTool">
+    <summary>Import and export</summary>
+    <div class="tool-body">
+      <p class="hint">Bulk-load the inventory from spreadsheets or other tools, or export it to edit offline and re-import. <a href="/static/samples/assets.csv" download>Asset template</a>, <a href="/static/samples/relationships.csv" download>relationship template</a>. See the README for every column and relationship type. To start from a complete model instead, load one of the <a id="sampleLink" href="#/home">example environments</a>.</p>
+      <div class="actions">
+        <button id="exportAssets" type="button">Export assets (CSV)</button>
+        <button id="exportRelations" type="button">Export relationships (CSV)</button>
+      </div>
+      <div class="split">
+        <div id="assetImport">
+          <h3>Assets CSV</h3>
+          <p class="hint">Required: asset_id, type, hostname, zone, criticality (1–5). Optional: environment, site, owner, ip_address, vlan, os, os_version, vendor, model, firmware_version, software, software_version, and security attributes as <code>attr.name</code> columns (for example <code>attr.last_patched</code>). Re-importing updates matching asset IDs.</p>
+          <label for="assetsFile">Asset CSV</label>
+          <input id="assetsFile" type="file" accept=".csv">
+          <div class="actions">
+            <button id="previewAssets" type="button">Check file</button>
+            <button id="commitAssets" type="button" class="primary">Import assets</button>
+          </div>
+          <div id="assetsResult" class="result" aria-live="polite"></div>
+        </div>
+        <div id="dependencyImport">
+          <h3>Relationships CSV</h3>
+          <p class="hint">Columns: source_id, target_id, relation_type (depends_on, runs_on, attached_to, connects_to), optional group. Links of one asset that share a group are redundant: any one is enough. Importing replaces all relationships.</p>
+          <label for="relationsFile">Relationship CSV</label>
+          <input id="relationsFile" type="file" accept=".csv">
+          <div class="actions">
+            <button id="previewRelations" type="button">Check file</button>
+            <button id="commitRelations" type="button" class="primary">Replace relationships</button>
+          </div>
+          <div id="relationsResult" class="result" aria-live="polite"></div>
+        </div>
+      </div>
+      <h3>Software components</h3>
+      <p class="hint">CSV columns: asset_id, ecosystem, name, version, public, for every asset at once. Only rows marked <code>public=true</code> can ever be looked up externally. Importing replaces all components, including SBOMs imported per asset; to update one asset, import its SBOM from the asset editor instead. <a href="/static/samples/components.csv" download>Download template</a></p>
+      <label for="componentsFile">Component CSV</label>
+      <input id="componentsFile" type="file" accept=".csv">
+      <div class="actions">
+        <button id="previewComponents" type="button">Check file</button>
+        <button id="commitComponents" type="button" class="primary">Replace components</button>
+      </div>
+      <div id="componentsResult" class="result" aria-live="polite"></div>
+      <h3 id="iacTool">Infrastructure as code</h3>
+      <p class="hint">Reads resource names and declared relationships from Kubernetes, rendered Helm, Docker Compose, Terraform plan JSON or Ansible inventories. Nothing is executed or deployed. Remove secrets before uploading. Examples are in <code>examples/iac</code>.</p>
+      <div class="fields">
+        <label>Format <select id="iacFormat"><option value="kubernetes">Kubernetes manifests</option><option value="helm">Rendered Helm manifests</option><option value="compose">Docker Compose</option><option value="terraform">Terraform plan JSON</option><option value="ansible">Ansible YAML inventory</option></select></label>
+        <label>File <input id="iacFile" type="file" accept=".yaml,.yml,.json"></label>
+      </div>
+      <div class="actions">
+        <button id="iacPreview" type="button">Preview resources</button>
+        <button id="iacCommit" type="button" class="primary">Merge into inventory</button>
+      </div>
+      <div id="iacOutput" class="result" aria-live="polite"></div>
+    </div>
+  </details>
+
+  <details class="tool" id="tablesTool">
+    <summary>Asset and relationship tables</summary>
+    <div class="tool-body">
+      <h3>Assets</h3>
+      <div id="assetsTable" class="scroll"></div>
+      <h3>Relationships</h3>
+      <div id="relationsTable" class="scroll"></div>
+    </div>
+  </details>
+</section>
+
+<!-- EXPOSURE -->
+<section id="exposure" class="tab" aria-labelledby="exposureTitle" hidden>
+  <div class="page-head">
+    <h1 id="exposureTitle" tabindex="-1">Exposure</h1>
+    <p>Candidate vulnerabilities, each shown with what it could take down. Order by risk score or by blast radius. Candidates come from exact product and version matches; confirm applicability with the vendor before acting.</p>
+  </div>
+
+  <article class="panel" aria-labelledby="queueTitle">
+    <div class="panel-head">
+      <h2 id="queueTitle">Remediation queue</h2>
+      <button id="patchPlan" type="button">Refresh queue</button>
+    </div>
+    <div id="exposureSummary" class="summary-line"></div>
+    <div id="patchTable"></div>
+  </article>
+
+  <div class="split">
+    <article class="panel" aria-labelledby="sourcesTitle">
+      <h2 id="sourcesTitle">Add vulnerability sources</h2>
+      <h3>Advisory file</h3>
+      <p class="hint">JSON with an <code>items</code> list of advisories (id, component os, firmware or software, product, affected_version, fixed_version, severity 0–10, known_exploited, source, and optionally fixed_patch such as a KB number or fixed_build such as 10.0.17763.6293). Assets that list the patch, or report an OS build at or above the fixed build, are not reported. Importing replaces the advisory list. <a href="/static/samples/advisories.json" download>Download example</a></p>
+      <label for="advisoryFile">Advisory JSON</label>
+      <input id="advisoryFile" type="file" accept=".json">
+      <div class="actions"><button id="importAdvisories" type="button" class="primary">Import advisories</button></div>
+      <h3>Public package lookups (OSV)</h3>
+      <p class="hint">Checks components you marked public against OSV, five packages per run. Results are cached for 24 hours.</p>
+      <label class="check"><input id="publicConsent" type="checkbox"> Send package coordinates marked public to OSV</label>
+      <div class="actions"><button id="correlate" type="button">Check public components</button></div>
+      <div id="correlationResult" class="result" aria-live="polite"></div>
+    </article>
+
+    <article class="panel" aria-labelledby="lookupTitle">
+      <h2 id="lookupTitle">Look up a CVE or package</h2>
+      <p class="hint">Only the identifier you type is sent to NVD, CISA KEV, FIRST EPSS or OSV. Never enter private package names.</p>
+      <div class="fields">
+        <label>CVE ID <input id="cveId" placeholder="CVE-2024-3094" spellcheck="false"></label>
+      </div>
+      <div class="actions"><button id="lookupCve" type="button">Check NVD, KEV and EPSS</button></div>
+      <div class="fields">
+        <label>Ecosystem <select id="ecosystem"><option>PyPI</option><option>npm</option><option>Go</option><option>Maven</option><option>crates.io</option><option>NuGet</option><option>RubyGems</option><option>Packagist</option></select></label>
+        <label>Public package <input id="packageName" spellcheck="false"></label>
+        <label>Version <input id="packageVersion" spellcheck="false"></label>
+      </div>
+      <div class="actions"><button id="lookupPackage" type="button">Check OSV</button></div>
+      <div id="intelResult" class="result" aria-live="polite"></div>
+    </article>
+  </div>
+
+  <details class="tool" id="findingsTool">
+    <summary>All candidate findings</summary>
+    <div class="tool-body"><div id="findingsTable" class="scroll"></div></div>
+  </details>
+</section>
+
+<!-- IMPACT -->
+<section id="impact" class="tab" aria-labelledby="impactTitle" hidden>
+  <div class="page-head">
+    <h1 id="impactTitle" tabindex="-1">Impact</h1>
+    <p>Simulate an outage and see everything that fails with it: what runs on it, what is attached to it and what depends on it, in a saved snapshot. Redundancy groups keep an asset up while any member survives. Results show logical dependency, not measured availability.</p>
+  </div>
+
+  <article class="panel" id="blastRadius" aria-labelledby="blastTitle">
+    <h2 id="blastTitle">Blast radius</h2>
+    <div class="fields">
+      <label>Snapshot <select id="snapshots"></select></label>
+      <button id="snapshot" type="button">Save snapshot of current model</button>
+      <label>Asset to fail <select id="failedAsset"></select></label>
+      <label>Also fail (optional) <select id="failedAsset2"></select></label>
+      <button id="simulate" type="button" class="primary">Simulate outage</button>
+    </div>
+    <div id="impactResult" class="result" aria-live="polite"></div>
+    <div class="graph-controls">
+      <label>Rows <select id="graphGroup"><option value="layer">By layer</option><option value="zone">By zone</option></select></label>
+      <label>Zone <select id="graphZone"></select></label>
+      <label>Find asset <input id="graphSearch" placeholder="Hostname or ID"></label>
+      <button id="graphReset" type="button">Reset view</button>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span class="key key-failed">Failed</span>
+      <span class="key key-affected">Affected through dependencies</span>
+      <span class="key key-reduced">Running with reduced redundancy</span>
+      <span class="key key-dep">Depends on</span>
+      <span class="key key-runs">Runs on</span>
+      <span class="key key-net">Attached to network</span>
+      <span class="key key-grp">Redundant (any one is enough)</span>
+      <span class="key key-ctx">Talks to (no failure impact)</span>
+      <span class="key key-critical">Criticality 4–5</span>
+    </div>
+    <div id="graph" class="scroll map"></div>
+    <div id="nodeDetail" class="result"></div>
+  </article>
+
+  <article class="panel" aria-labelledby="resilienceTitle">
+    <h2 id="resilienceTitle">Single-point-of-failure assessment</h2>
+    <p class="hint">Fails every asset in a snapshot one at a time and combines the results with declared controls. Unknown controls count as unverified, not as failures. Heuristic score, not measured uptime.</p>
+    <div class="fields">
+      <label>Snapshot <select id="resilienceSnapshot"></select></label>
+      <button id="resilienceRun" type="button" class="primary">Assess snapshot</button>
+    </div>
+    <div id="resilienceOutput"></div>
+  </article>
+
+  <article class="panel" aria-labelledby="reviewTitle">
+    <h2 id="reviewTitle">Architecture review</h2>
+    <p class="hint">Rule-based checks of the saved model and declared controls.</p>
+    <button id="architectureReview" type="button">Review saved model</button>
+    <div id="architectureResults" class="scroll"></div>
+  </article>
+
+  <details class="tool" id="compareTool">
+    <summary>Compare two designs</summary>
+    <div class="tool-body">
+      <p class="hint">Fail the same assets in a baseline and a candidate snapshot. Redundancy groups saved in each snapshot apply to both. To try redundancy you have not built yet, add what-if groups for the candidate below (any one available keeps the dependent running).</p>
+      <div class="fields">
+        <label>Baseline snapshot <select id="compareBase"></select></label>
+        <label>Candidate snapshot <select id="compareCandidate"></select></label>
+        <label>Failed asset IDs (comma-separated) <input id="compareFailed"></label>
+      </div>
+      <label for="compareAlternates">What-if redundancy groups for the candidate (JSON, optional)</label>
+      <textarea id="compareAlternates" placeholder='[{"dependent":"app","alternatives":["db1","db2"]}]'></textarea>
+      <button id="compareRun" type="button" class="primary">Compare designs</button>
+      <div id="compareOutput"></div>
+    </div>
+  </details>
+
+  <details class="tool" id="regressionTool">
+    <summary>Resilience regression checks</summary>
+    <div class="tool-body">
+      <p class="hint">Re-run a comparison on a schedule and fail when modeled availability drops beyond a threshold. Scheduled runs need the optional scheduler; you can always run a plan now.</p>
+      <div class="fields">
+        <label>Baseline snapshot <select id="regBase"></select></label>
+        <label>Candidate snapshot <select id="regCandidate"></select></label>
+        <label>Failure asset IDs (comma-separated) <input id="regFailures"></label>
+        <label>Maximum modeled drop (points) <input id="regDrop" type="number" min="0" max="100" value="0"></label>
+        <label>Minimum candidate availability (%) <input id="regMin" type="number" min="0" max="100" value="0"></label>
+        <label>Interval (minutes) <input id="regInterval" type="number" min="15" max="10080" value="60"></label>
+      </div>
+      <div class="actions">
+        <button id="regCreate" type="button" class="primary">Create and run plan</button>
+        <button id="regLoad" type="button">Refresh plans</button>
+      </div>
+      <div class="fields">
+        <label>Plan <select id="regPlans"></select></label>
+        <button id="regRun" type="button">Run now</button>
+        <button id="regPause" type="button">Pause</button>
+        <button id="regEnable" type="button">Enable</button>
+      </div>
+      <div id="regOutput" class="result" aria-live="polite"></div>
+    </div>
+  </details>
+</section>
+
+<!-- EXERCISES -->
+<section id="exercises" class="tab" aria-labelledby="exercisesTitle" hidden>
+  <div class="page-head">
+    <h1 id="exercisesTitle" tabindex="-1">Exercises</h1>
+    <p>Scored, deterministic exercises. Those marked “Your model” run against assets from this project. All events, attackers and metrics are simulated.</p>
+  </div>
+
+  <article class="panel" aria-labelledby="libraryTitle">
+    <h2 id="libraryTitle">Exercise library</h2>
+    <div class="fields">
+      <label>Search <input id="librarySearch" type="search" placeholder="Ransomware, DNS, payments…"></label>
+      <label>Format <select id="libraryType"><option value="">All formats</option><option value="incident">Incident command</option><option value="recovery">Recovery lab</option><option value="mission">Decision mission</option><option value="drill">Quick drill</option></select></label>
+      <label>Sector <select id="librarySector"><option value="">All sectors</option></select></label>
+      <label class="check"><input id="libraryOwn" type="checkbox"> Only exercises on your model</label>
+    </div>
+    <p id="libraryCount" class="summary-line" aria-live="polite"></p>
+    <ul id="libraryList" class="library"></ul>
+  </article>
+
+  <article class="panel runner" id="incidentRunner" aria-labelledby="incidentTitle">
+    <h2 id="incidentTitle">Incident command</h2>
+    <p class="hint">Make decisions under simulated time pressure. Availability, exposure, evidence and cost respond to each choice. Collaborative mode assigns commander, analyst, containment and recovery roles.</p>
+    <div class="fields">
+      <label>Scenario <select id="incidentTemplate"></select></label>
+      <label>Snapshot (custom scenarios) <select id="incidentSnapshot"></select></label>
+      <label>Target asset (custom scenarios) <select id="incidentTarget"></select></label>
+      <label class="check"><input id="incidentTeam" type="checkbox"> Collaborative exercise</label>
+      <button id="incidentStart" type="button" class="primary">Start incident</button>
+    </div>
+    <div class="fields">
+      <label>Previous run <select id="incidentRuns"></select></label>
+      <button id="incidentResume" type="button">Open run</button>
+      <button id="incidentListRefresh" type="button">Refresh list</button>
+    </div>
+    <div id="incidentView" class="stage" aria-live="polite"></div>
+  </article>
+
+  <article class="panel runner" id="socRunner" aria-labelledby="socTitle">
+    <h2 id="socTitle">Investigate incident evidence</h2>
+    <p class="hint">Search an incident's simulated events and any evidence you import, then record conclusions linked to the events that support them. Imported evidence is marked unverified.</p>
+    <div class="fields">
+      <label>Incident <select id="socIncident"></select></label>
+      <label>Search <input id="socQuery" maxlength="200"></label>
+      <label>Category <select id="socCategory"><option value="">All</option><option>alert</option><option>decision</option><option>control</option><option>context</option></select></label>
+      <label>Asset ID <input id="socAsset" maxlength="64"></label>
+      <label>Source <select id="socSource"><option value="">All</option><option value="simulation">Simulation</option><option value="imported-unverified">Imported (unverified)</option></select></label>
+      <button id="socSearch" type="button" class="primary">Search events</button>
+    </div>
+    <div id="socEvents" class="events"></div>
+    <label for="socConclusion">Conclusion from selected events</label>
+    <textarea id="socConclusion" maxlength="2000"></textarea>
+    <button id="socNote" type="button">Record conclusion</button>
+    <div id="socNotes"></div>
+    <details class="tool inner">
+      <summary>Import normalized evidence (JSONL)</summary>
+      <div class="tool-body">
+        <label>Evidence file <input id="socFile" type="file" accept=".jsonl,.ndjson"></label>
+        <label class="check"><input id="socConsent" type="checkbox"> I am authorized to import this evidence and have removed secrets and unnecessary personal data</label>
+        <button id="socImport" type="button">Import evidence</button>
+      </div>
+    </details>
+  </article>
+
+  <article class="panel runner" id="recoveryRunner" aria-labelledby="recoveryTitle">
+    <h2 id="recoveryTitle">Recovery labs</h2>
+    <p class="hint">Restore services in dependency order. In controller mode each asset is a synthetic Kubernetes workload; otherwise recovery is evaluated logically.</p>
+    <div class="fields">
+      <label>Lab <select id="recoveryTemplates"></select></label>
+      <button id="recoveryStart" type="button" class="primary">Start recovery lab</button>
+      <label>Previous run <select id="recoveryRuns"></select></label>
+      <button id="recoveryRefresh" type="button">Open run</button>
+    </div>
+    <div id="recoveryStage" class="stage" aria-live="polite"></div>
+  </article>
+
+  <article class="panel runner" id="missionRunner" aria-labelledby="missionTitle">
+    <h2 id="missionTitle">Decision missions</h2>
+    <p class="hint">Multi-stage professional scenarios with feedback after every decision.</p>
+    <div class="fields">
+      <label>Mission <select id="missionTemplates"></select></label>
+      <button id="missionStart" type="button" class="primary">Start mission</button>
+      <label>Previous run <select id="missionRuns"></select></label>
+      <button id="missionResume" type="button">Open run</button>
+    </div>
+    <div id="missionStage" class="stage" aria-live="polite"></div>
+  </article>
+
+  <article class="panel runner" id="drillRunner" aria-labelledby="drillTitle">
+    <h2 id="drillTitle">Quick drills</h2>
+    <p class="hint">One-question drills. Pick a snapshot and target to set the drill on your own asset.</p>
+    <div class="fields">
+      <label>Drill <select id="templates"></select></label>
+      <label>Snapshot <select id="labSnapshot"></select></label>
+      <label>Target <select id="labTarget"></select></label>
+      <button id="startLab" type="button" class="primary">Start drill</button>
+    </div>
+    <div class="fields">
+      <label>Previous run <select id="runs"></select></label>
+      <button id="refreshLab" type="button">Open run</button>
+      <button id="stopLab" type="button" class="danger">Stop run</button>
+    </div>
+    <div id="question" class="stage"></div>
+    <div id="labResult" class="result"></div>
+  </article>
+
+  <h2 class="group-title">Assist and author</h2>
+
+  <details class="tool" id="mentorTool">
+    <summary>Ask the AI mentor</summary>
+    <div class="tool-body">
+      <p class="hint">Only the question you type is sent, and only to the approved provider you choose. Never include secrets or customer data. Verify answers against evidence.</p>
+      <div class="fields">
+        <label>AI provider <select id="mentorProvider"></select></label>
+      </div>
+      <label for="mentorQuestion">Question</label>
+      <textarea id="mentorQuestion" rows="3"></textarea>
+      <label class="check"><input id="mentorConsent" type="checkbox"> Send this question to the selected provider</label>
+      <button id="mentorAsk" type="button" class="primary">Ask mentor</button>
+      <div id="mentorResult" class="result" aria-live="polite"></div>
+    </div>
+  </details>
+
+  <details class="tool" id="studioTool">
+    <summary>Write a scenario</summary>
+    <div class="tool-body">
+      <p class="hint">Write a fictional scenario for a snapshot of this project, by hand or with an approved AI provider. No inventory is sent. A person must review it before publishing; published scenarios use the same fixed defensive engine.</p>
+      <div class="fields">
+        <label>AI provider <select id="scenarioProvider"></select></label>
+        <label>Topic <input id="scenarioTopic" maxlength="200"></label>
+        <label>Sector <select id="scenarioSector"><option value="enterprise">Enterprise</option><option value="industrial">Industrial</option><option value="financial">Financial</option><option value="critical-infrastructure">Critical infrastructure</option></select></label>
+      </div>
+      <label class="check"><input id="scenarioConsent" type="checkbox"> Send this fictional topic and sector to the selected provider</label>
+      <div class="actions">
+        <button id="scenarioGenerate" type="button">Draft with AI</button>
+        <button id="scenarioManual" type="button">Start blank draft</button>
+      </div>
+      <div id="scenarioDraft"></div>
+      <label class="check"><input id="scenarioReviewed" type="checkbox"> I reviewed this draft for accuracy, safety and fictional content</label>
+      <button id="scenarioPublish" type="button" class="primary">Publish scenario</button>
+      <p id="scenarioStatus" role="status"></p>
+    </div>
+  </details>
+
+  <details class="tool" id="sdkTool">
+    <summary>Publish a lab definition (SDK)</summary>
+    <div class="tool-body">
+      <p class="hint">Upload a versioned IncidentLab YAML or JSON file that references a saved snapshot and target. See <code>examples/sdk-lab.yaml</code>. Publishing requires a project administrator.</p>
+      <label>Lab definition <input id="sdkFile" type="file" accept=".yaml,.yml,.json"></label>
+      <button id="sdkPreview" type="button">Validate definition</button>
+      <label class="check"><input id="sdkReview" type="checkbox"> I reviewed this fictional lab</label>
+      <button id="sdkPublish" type="button" class="primary">Publish version</button>
+      <div id="sdkOutput" class="result" aria-live="polite"></div>
+    </div>
+  </details>
+
+  <details class="tool" id="triageTool">
+    <summary>Offline evidence triage</summary>
+    <div class="tool-body">
+      <p class="hint">Hashes a file or extracts email header and attachment metadata. Nothing is executed or sent anywhere, and the result is not a malware verdict. Limit 250 KB.</p>
+      <div class="fields">
+        <label>Evidence file <input id="evidenceFile" type="file"></label>
+        <label>Read as <select id="evidenceKind"><option value="file">File metadata</option><option value="email">Email (EML) metadata</option></select></label>
+        <button id="analyze" type="button">Analyze file</button>
+      </div>
+      <div id="evidenceResult" class="result" aria-live="polite"></div>
+      <label for="behavior">Behavioral events (JSON list)</label>
+      <textarea id="behavior" rows="4"></textarea>
+      <button id="behaviorAnalyze" type="button">Review behavior</button>
+      <div id="behaviorResult" class="result" aria-live="polite"></div>
+    </div>
+  </details>
+</section>
+
+<!-- READINESS -->
+<section id="team" class="tab" aria-labelledby="teamTitle" hidden>
+  <div class="page-head">
+    <h1 id="teamTitle" tabindex="-1">Readiness</h1>
+    <p>Personal and team progress from completed exercises in this project.</p>
+  </div>
+  <div class="split">
+    <article class="panel" aria-labelledby="competencyTitle">
+      <h2 id="competencyTitle">My competency</h2>
+      <p class="hint">Scores from your completed individual incidents. Team exercise scores are not counted here.</p>
+      <button id="competencyLoad" type="button" class="primary">Show my competency</button>
+      <div id="competencyView"></div>
+    </article>
+    <article class="panel" aria-labelledby="learningTitle">
+      <h2 id="learningTitle">Learning paths</h2>
+      <button id="learningLoad" type="button" class="primary">Show my progress</button>
+      <div id="learningOutput"></div>
+    </article>
+  </div>
+  <article class="panel" aria-labelledby="instructorTitle">
+    <h2 id="instructorTitle">Assign paths (tenant administrators)</h2>
+    <div class="fields">
+      <label>User subject <input id="learningUser" maxlength="200"></label>
+      <label>Path <select id="learningPath"></select></label>
+      <button id="learningAssign" type="button">Assign path</button>
+      <button id="instructorLoad" type="button">Show team progress</button>
+    </div>
+    <div id="instructorOutput"></div>
+  </article>
+</section>
+
+<!-- GOVERNANCE -->
+<section id="governance" class="tab" aria-labelledby="governanceTitle" hidden>
+  <div class="page-head">
+    <h1 id="governanceTitle" tabindex="-1">Governance</h1>
+    <p>Evidence exports, control attestations and project access.</p>
+  </div>
+
+  <article class="panel" id="readinessReport" aria-labelledby="readinessReportTitle">
+    <h2 id="readinessReportTitle">Readiness report</h2>
+    <p class="hint">A printable summary of the model, top exposure, single points of failure and completed exercises, with their limitations stated. Use the print dialog to save it as PDF.</p>
+    <div class="actions">
+      <button id="reportBuild" type="button" class="primary">Build report</button>
+      <button id="reportPrint" type="button" disabled>Print or save as PDF</button>
+    </div>
+    <div id="reportView" class="report"></div>
+  </article>
+
+  <article class="panel" aria-labelledby="exportTitle">
+    <h2 id="exportTitle">Data exports</h2>
+    <p class="hint">Machine-readable exports for archiving or other tools. The project report contains the model, candidate findings, simulations, exercise runs and stated limitations.</p>
+    <div class="actions">
+      <button id="report" type="button" class="primary">Download project report (JSON)</button>
+      <button id="integrationExport" type="button">Download integration export (JSON)</button>
+    </div>
+  </article>
+
+  <article class="panel" aria-labelledby="controlsTitle">
+    <h2 id="controlsTitle">Control evidence</h2>
+    <p class="hint">Illustrative framework themes with links to the official references. Record where your evidence lives; never paste secrets. This is not a compliance assessment.</p>
+    <div class="fields">
+      <label>Framework <select id="controlFramework"><option>NIST CSF</option><option>NIS2</option><option>DORA</option><option>CRA</option><option>ISO 27001</option><option>CIS Controls</option></select></label>
+      <button id="controlLoad" type="button">Load controls</button>
+    </div>
+    <div id="controlOutput"></div>
+    <div class="fields">
+      <label>Control <select id="controlKey"></select></label>
+      <label>Status <select id="controlState"><option>unknown</option><option>gap</option><option>reviewed</option></select></label>
+    </div>
+    <label for="controlEvidence">Evidence reference (location or ticket, no secrets)</label>
+    <textarea id="controlEvidence" maxlength="2000"></textarea>
+    <button id="controlSave" type="button" class="primary">Save attestation</button>
+  </article>
+
+  <article class="panel" aria-labelledby="adminTitle">
+    <h2 id="adminTitle">Project access and retention (tenant administrators)</h2>
+    <p class="hint">Restrict this project to existing identity-provider subjects. This does not create accounts. Retention deletes completed incident records after the set number of days; 0 keeps them.</p>
+    <button id="adminLoad" type="button">Load current policy</button>
+    <label class="check"><input id="adminRestricted" type="checkbox"> Restrict project to listed members</label>
+    <label for="adminMembers">Member roles (JSON: subject → viewer, editor or admin)</label>
+    <textarea id="adminMembers" placeholder='{"user-subject":"editor"}'></textarea>
+    <div class="fields"><label>Retention days <input id="adminRetention" type="number" min="0" max="3650" value="0"></label></div>
+    <label class="check"><input id="adminWebhook" type="checkbox"> Notify the approved tenant destination when incidents complete or regression checks fail</label>
+    <label class="check"><input id="adminConfirm" type="checkbox"> I confirm these access and retention changes</label>
+    <button id="adminSave" type="button" class="primary">Save policy</button>
+    <div id="adminOutput" class="result" aria-live="polite"></div>
+  </article>
+</section>
+
+    </main>
+  </div>
+</div>
+
+<p id="status" role="status" class="statusbar">Connect to begin.</p>
+</body>
+</html>

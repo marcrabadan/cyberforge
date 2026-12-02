@@ -1,0 +1,93 @@
+{
+ "spdxVersion": "SPDX-2.3",
+ "dataLicense": "CC0-1.0",
+ "SPDXID": "SPDXRef-DOCUMENT",
+ "name": "registry.example.test/shop/orders-api:2.0.1",
+ "documentNamespace": "https://example.test/spdx/orders-api-2.0.1",
+ "creationInfo": {
+  "created": "2026-11-20T09:00:00Z",
+  "creators": [
+   "Tool: syft-1.x"
+  ]
+ },
+ "packages": [
+  {
+   "SPDXID": "SPDXRef-Package-1",
+   "name": "musl",
+   "versionInfo": "1.2.5-r0",
+   "downloadLocation": "NOASSERTION",
+   "externalRefs": [
+    {
+     "referenceCategory": "PACKAGE-MANAGER",
+     "referenceType": "purl",
+     "referenceLocator": "pkg:apk/alpine/musl@1.2.5-r0?arch=aarch64&upstream=musl&distro=alpine-3.20.3"
+    }
+   ]
+  },
+  {
+   "SPDXID": "SPDXRef-Package-2",
+   "name": "libcrypto3",
+   "versionInfo": "3.3.2-r0",
+   "downloadLocation": "NOASSERTION",
+   "externalRefs": [
+    {
+     "referenceCategory": "PACKAGE-MANAGER",
+     "referenceType": "purl",
+     "referenceLocator": "pkg:apk/alpine/libcrypto3@3.3.2-r0?arch=aarch64&upstream=openssl&distro=alpine-3.20.3"
+    }
+   ]
+  },
+  {
+   "SPDXID": "SPDXRef-Package-3",
+   "name": "requests",
+   "versionInfo": "2.31.0",
+   "downloadLocation": "NOASSERTION",
+   "externalRefs": [
+    {
+     "referenceCategory": "PACKAGE-MANAGER",
+     "referenceType": "purl",
+     "referenceLocator": "pkg:pypi/requests@2.31.0"
+    }
+   ]
+  },
+  {
+   "SPDXID": "SPDXRef-Package-4",
+   "name": "urllib3",
+   "versionInfo": "2.0.7",
+   "downloadLocation": "NOASSERTION",
+   "externalRefs": [
+    {
+     "referenceCategory": "PACKAGE-MANAGER",
+     "referenceType": "purl",
+     "referenceLocator": "pkg:pypi/urllib3@2.0.7"
+    }
+   ]
+  },
+  {
+   "SPDXID": "SPDXRef-Package-5",
+   "name": "Jinja2",
+   "versionInfo": "3.1.2",
+   "downloadLocation": "NOASSERTION",
+   "externalRefs": [
+    {
+     "referenceCategory": "PACKAGE-MANAGER",
+     "referenceType": "purl",
+     "referenceLocator": "pkg:pypi/jinja2@3.1.2"
+    }
+   ]
+  },
+  {
+   "SPDXID": "SPDXRef-Package-6",
+   "name": "python",
+   "versionInfo": "3.12.4",
+   "downloadLocation": "NOASSERTION",
+   "externalRefs": [
+    {
+     "referenceCategory": "PACKAGE-MANAGER",
+     "referenceType": "purl",
+     "referenceLocator": "pkg:generic/python@3.12.4"
+    }
+   ]
+  }
+ ]
+}

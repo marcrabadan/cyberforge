@@ -1,0 +1,14 @@
+production: true
+replicas: 2
+labMode: local
+databaseSecret: cyberforge-postgres
+image: ""
+oidc:
+  issuer: ""
+  audience: ""
+  jwksUrl: ""
+ingress:
+  enabled: true
+  className: ""
+  host: ""
+  tlsSecret: ""

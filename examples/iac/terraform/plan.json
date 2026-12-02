@@ -1,0 +1,455 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.8",
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "terraform_data.cache",
+          "mode": "managed",
+          "type": "terraform_data",
+          "name": "cache",
+          "provider_name": "terraform.io/builtin/terraform",
+          "schema_version": 0,
+          "values": {
+            "input": "orders-cache",
+            "triggers_replace": null
+          },
+          "sensitive_values": {}
+        },
+        {
+          "address": "terraform_data.database",
+          "mode": "managed",
+          "type": "terraform_data",
+          "name": "database",
+          "provider_name": "terraform.io/builtin/terraform",
+          "schema_version": 0,
+          "values": {
+            "input": "orders-db",
+            "triggers_replace": null
+          },
+          "sensitive_values": {}
+        },
+        {
+          "address": "terraform_data.load_balancer",
+          "mode": "managed",
+          "type": "terraform_data",
+          "name": "load_balancer",
+          "provider_name": "terraform.io/builtin/terraform",
+          "schema_version": 0,
+          "values": {
+            "input": "public-lb",
+            "triggers_replace": null
+          },
+          "sensitive_values": {}
+        },
+        {
+          "address": "terraform_data.orders_api",
+          "mode": "managed",
+          "type": "terraform_data",
+          "name": "orders_api",
+          "provider_name": "terraform.io/builtin/terraform",
+          "schema_version": 0,
+          "values": {
+            "input": "orders-api",
+            "triggers_replace": null
+          },
+          "sensitive_values": {}
+        },
+        {
+          "address": "terraform_data.web",
+          "mode": "managed",
+          "type": "terraform_data",
+          "name": "web",
+          "provider_name": "terraform.io/builtin/terraform",
+          "schema_version": 0,
+          "values": {
+            "input": "storefront",
+            "triggers_replace": null
+          },
+          "sensitive_values": {}
+        }
+      ],
+      "child_modules": [
+        {
+          "resources": [
+            {
+              "address": "module.network.terraform_data.nat_gateway",
+              "mode": "managed",
+              "type": "terraform_data",
+              "name": "nat_gateway",
+              "provider_name": "terraform.io/builtin/terraform",
+              "schema_version": 0,
+              "values": {
+                "input": "nat-gateway",
+                "triggers_replace": null
+              },
+              "sensitive_values": {}
+            },
+            {
+              "address": "module.network.terraform_data.private_subnet",
+              "mode": "managed",
+              "type": "terraform_data",
+              "name": "private_subnet",
+              "provider_name": "terraform.io/builtin/terraform",
+              "schema_version": 0,
+              "values": {
+                "input": "private-subnet",
+                "triggers_replace": null
+              },
+              "sensitive_values": {}
+            },
+            {
+              "address": "module.network.terraform_data.vpc",
+              "mode": "managed",
+              "type": "terraform_data",
+              "name": "vpc",
+              "provider_name": "terraform.io/builtin/terraform",
+              "schema_version": 0,
+              "values": {
+                "input": "shop-vpc",
+                "triggers_replace": null
+              },
+              "sensitive_values": {}
+            }
+          ],
+          "address": "module.network"
+        }
+      ]
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "terraform_data.cache",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "cache",
+      "provider_name": "terraform.io/builtin/terraform",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "input": "orders-cache",
+          "triggers_replace": null
+        },
+        "after_unknown": {
+          "id": true,
+          "output": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "terraform_data.database",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "database",
+      "provider_name": "terraform.io/builtin/terraform",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "input": "orders-db",
+          "triggers_replace": null
+        },
+        "after_unknown": {
+          "id": true,
+          "output": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "terraform_data.load_balancer",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "load_balancer",
+      "provider_name": "terraform.io/builtin/terraform",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "input": "public-lb",
+          "triggers_replace": null
+        },
+        "after_unknown": {
+          "id": true,
+          "output": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "terraform_data.orders_api",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "orders_api",
+      "provider_name": "terraform.io/builtin/terraform",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "input": "orders-api",
+          "triggers_replace": null
+        },
+        "after_unknown": {
+          "id": true,
+          "output": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "terraform_data.web",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "web",
+      "provider_name": "terraform.io/builtin/terraform",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "input": "storefront",
+          "triggers_replace": null
+        },
+        "after_unknown": {
+          "id": true,
+          "output": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.network.terraform_data.nat_gateway",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "nat_gateway",
+      "provider_name": "terraform.io/builtin/terraform",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "input": "nat-gateway",
+          "triggers_replace": null
+        },
+        "after_unknown": {
+          "id": true,
+          "output": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.network.terraform_data.private_subnet",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "private_subnet",
+      "provider_name": "terraform.io/builtin/terraform",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "input": "private-subnet",
+          "triggers_replace": null
+        },
+        "after_unknown": {
+          "id": true,
+          "output": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.network.terraform_data.vpc",
+      "module_address": "module.network",
+      "mode": "managed",
+      "type": "terraform_data",
+      "name": "vpc",
+      "provider_name": "terraform.io/builtin/terraform",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "input": "shop-vpc",
+          "triggers_replace": null
+        },
+        "after_unknown": {
+          "id": true,
+          "output": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    }
+  ],
+  "configuration": {
+    "provider_config": {
+      "terraform": {
+        "name": "terraform",
+        "full_name": "terraform.io/builtin/terraform"
+      }
+    },
+    "root_module": {
+      "resources": [
+        {
+          "address": "terraform_data.cache",
+          "mode": "managed",
+          "type": "terraform_data",
+          "name": "cache",
+          "provider_config_key": "terraform",
+          "expressions": {
+            "input": {
+              "constant_value": "orders-cache"
+            }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "terraform_data.database",
+          "mode": "managed",
+          "type": "terraform_data",
+          "name": "database",
+          "provider_config_key": "terraform",
+          "expressions": {
+            "input": {
+              "constant_value": "orders-db"
+            }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "terraform_data.load_balancer",
+          "mode": "managed",
+          "type": "terraform_data",
+          "name": "load_balancer",
+          "provider_config_key": "terraform",
+          "expressions": {
+            "input": {
+              "constant_value": "public-lb"
+            }
+          },
+          "schema_version": 0,
+          "depends_on": [
+            "terraform_data.web"
+          ]
+        },
+        {
+          "address": "terraform_data.orders_api",
+          "mode": "managed",
+          "type": "terraform_data",
+          "name": "orders_api",
+          "provider_config_key": "terraform",
+          "expressions": {
+            "input": {
+              "constant_value": "orders-api"
+            }
+          },
+          "schema_version": 0,
+          "depends_on": [
+            "terraform_data.database",
+            "terraform_data.cache"
+          ]
+        },
+        {
+          "address": "terraform_data.web",
+          "mode": "managed",
+          "type": "terraform_data",
+          "name": "web",
+          "provider_config_key": "terraform",
+          "expressions": {
+            "input": {
+              "constant_value": "storefront"
+            }
+          },
+          "schema_version": 0,
+          "depends_on": [
+            "terraform_data.orders_api"
+          ]
+        }
+      ],
+      "module_calls": {
+        "network": {
+          "source": "./modules/network",
+          "module": {
+            "resources": [
+              {
+                "address": "terraform_data.nat_gateway",
+                "mode": "managed",
+                "type": "terraform_data",
+                "name": "nat_gateway",
+                "provider_config_key": "terraform",
+                "expressions": {
+                  "input": {
+                    "constant_value": "nat-gateway"
+                  }
+                },
+                "schema_version": 0,
+                "depends_on": [
+                  "terraform_data.private_subnet"
+                ]
+              },
+              {
+                "address": "terraform_data.private_subnet",
+                "mode": "managed",
+                "type": "terraform_data",
+                "name": "private_subnet",
+                "provider_config_key": "terraform",
+                "expressions": {
+                  "input": {
+                    "constant_value": "private-subnet"
+                  }
+                },
+                "schema_version": 0,
+                "depends_on": [
+                  "terraform_data.vpc"
+                ]
+              },
+              {
+                "address": "terraform_data.vpc",
+                "mode": "managed",
+                "type": "terraform_data",
+                "name": "vpc",
+                "provider_config_key": "terraform",
+                "expressions": {
+                  "input": {
+                    "constant_value": "shop-vpc"
+                  }
+                },
+                "schema_version": 0
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "timestamp": "2026-11-28T15:48:22Z",
+  "applyable": true,
+  "complete": true,
+  "errored": false
+}

@@ -1,0 +1,640 @@
+{
+ "layers": [
+  {
+   "id": "endpoint",
+   "label": "Endpoints"
+  },
+  {
+   "id": "application",
+   "label": "Applications"
+  },
+  {
+   "id": "platform",
+   "label": "Platform and data"
+  },
+  {
+   "id": "compute",
+   "label": "Compute"
+  },
+  {
+   "id": "network",
+   "label": "Network"
+  },
+  {
+   "id": "other",
+   "label": "Other"
+  }
+ ],
+ "types": [
+  {
+   "type": "firewall",
+   "label": "Firewall",
+   "layer": "network",
+   "fields": [
+    "ip_address",
+    "vendor",
+    "model",
+    "firmware_version"
+   ],
+   "attributes": [
+    "mgmt_access",
+    "mgmt_protocols",
+    "snmp_version",
+    "aaa",
+    "config_backup",
+    "last_patched",
+    "internet_facing",
+    "routing_protocols",
+    "bgp_asn",
+    "bgp_peers"
+   ]
+  },
+  {
+   "type": "router",
+   "label": "Router",
+   "layer": "network",
+   "fields": [
+    "ip_address",
+    "vendor",
+    "model",
+    "firmware_version"
+   ],
+   "attributes": [
+    "mgmt_access",
+    "mgmt_protocols",
+    "snmp_version",
+    "aaa",
+    "config_backup",
+    "last_patched",
+    "internet_facing",
+    "routing_protocols",
+    "bgp_asn",
+    "bgp_peers"
+   ]
+  },
+  {
+   "type": "switch",
+   "label": "Switch",
+   "layer": "network",
+   "fields": [
+    "ip_address",
+    "vendor",
+    "model",
+    "firmware_version"
+   ],
+   "attributes": [
+    "mgmt_access",
+    "mgmt_protocols",
+    "snmp_version",
+    "aaa",
+    "config_backup",
+    "last_patched",
+    "internet_facing"
+   ]
+  },
+  {
+   "type": "load_balancer",
+   "label": "Load balancer",
+   "layer": "network",
+   "fields": [
+    "ip_address",
+    "vendor",
+    "model",
+    "firmware_version"
+   ],
+   "attributes": [
+    "mgmt_access",
+    "mgmt_protocols",
+    "snmp_version",
+    "aaa",
+    "config_backup",
+    "last_patched",
+    "internet_facing",
+    "listening_ports"
+   ]
+  },
+  {
+   "type": "network_segment",
+   "label": "Network segment (VLAN or subnet)",
+   "layer": "network",
+   "fields": [
+    "ip_address",
+    "vlan"
+   ],
+   "attributes": []
+  },
+  {
+   "type": "server",
+   "label": "Physical server",
+   "layer": "compute",
+   "host": true,
+   "fields": [
+    "ip_address",
+    "os",
+    "os_version",
+    "vendor",
+    "model",
+    "firmware_version"
+   ],
+   "attributes": [
+    "os_build",
+    "last_patched",
+    "installed_patches",
+    "auto_updates",
+    "endpoint_protection",
+    "internet_facing",
+    "listening_ports"
+   ]
+  },
+  {
+   "type": "hypervisor",
+   "label": "Hypervisor host",
+   "layer": "compute",
+   "host": true,
+   "fields": [
+    "ip_address",
+    "os",
+    "os_version",
+    "vendor",
+    "model",
+    "firmware_version"
+   ],
+   "attributes": [
+    "os_build",
+    "last_patched",
+    "installed_patches",
+    "auto_updates",
+    "endpoint_protection",
+    "internet_facing",
+    "listening_ports"
+   ]
+  },
+  {
+   "type": "virtual_machine",
+   "label": "Virtual machine",
+   "layer": "compute",
+   "host": true,
+   "fields": [
+    "ip_address",
+    "os",
+    "os_version"
+   ],
+   "attributes": [
+    "os_build",
+    "last_patched",
+    "installed_patches",
+    "auto_updates",
+    "endpoint_protection",
+    "internet_facing",
+    "listening_ports"
+   ]
+  },
+  {
+   "type": "kubernetes_cluster",
+   "label": "Kubernetes cluster",
+   "layer": "compute",
+   "host": true,
+   "fields": [
+    "ip_address",
+    "software",
+    "software_version"
+   ],
+   "attributes": [
+    "internet_facing",
+    "authentication",
+    "last_patched"
+   ]
+  },
+  {
+   "type": "kubernetes_node",
+   "label": "Kubernetes node",
+   "layer": "compute",
+   "host": true,
+   "fields": [
+    "ip_address",
+    "os",
+    "os_version"
+   ],
+   "attributes": [
+    "os_build",
+    "last_patched",
+    "installed_patches",
+    "auto_updates",
+    "endpoint_protection",
+    "internet_facing",
+    "listening_ports"
+   ]
+  },
+  {
+   "type": "storage",
+   "label": "Storage system",
+   "layer": "compute",
+   "fields": [
+    "ip_address",
+    "vendor",
+    "model",
+    "firmware_version"
+   ],
+   "attributes": [
+    "mgmt_access",
+    "mgmt_protocols",
+    "snmp_version",
+    "config_backup",
+    "last_patched"
+   ]
+  },
+  {
+   "type": "database",
+   "label": "Database",
+   "layer": "platform",
+   "fields": [
+    "software",
+    "software_version",
+    "ip_address"
+   ],
+   "attributes": [
+    "deployment",
+    "container_image",
+    "image_digest",
+    "base_os",
+    "internet_facing",
+    "listening_ports",
+    "authentication",
+    "data_classification",
+    "last_patched"
+   ]
+  },
+  {
+   "type": "message_queue",
+   "label": "Message queue",
+   "layer": "platform",
+   "fields": [
+    "software",
+    "software_version",
+    "ip_address"
+   ],
+   "attributes": [
+    "deployment",
+    "container_image",
+    "image_digest",
+    "base_os",
+    "internet_facing",
+    "listening_ports",
+    "authentication",
+    "data_classification",
+    "last_patched"
+   ]
+  },
+  {
+   "type": "cache",
+   "label": "Cache",
+   "layer": "platform",
+   "fields": [
+    "software",
+    "software_version",
+    "ip_address"
+   ],
+   "attributes": [
+    "deployment",
+    "container_image",
+    "image_digest",
+    "base_os",
+    "internet_facing",
+    "listening_ports",
+    "authentication",
+    "data_classification",
+    "last_patched"
+   ]
+  },
+  {
+   "type": "identity",
+   "label": "Identity provider or directory",
+   "layer": "platform",
+   "fields": [
+    "software",
+    "software_version",
+    "ip_address"
+   ],
+   "attributes": [
+    "deployment",
+    "container_image",
+    "image_digest",
+    "base_os",
+    "internet_facing",
+    "listening_ports",
+    "authentication",
+    "data_classification",
+    "last_patched"
+   ]
+  },
+  {
+   "type": "dns",
+   "label": "DNS service",
+   "layer": "platform",
+   "fields": [
+    "software",
+    "software_version",
+    "ip_address"
+   ],
+   "attributes": [
+    "deployment",
+    "container_image",
+    "image_digest",
+    "base_os",
+    "internet_facing",
+    "listening_ports",
+    "authentication",
+    "data_classification",
+    "last_patched"
+   ]
+  },
+  {
+   "type": "application",
+   "label": "Application",
+   "layer": "application",
+   "fields": [
+    "software",
+    "software_version",
+    "ip_address"
+   ],
+   "attributes": [
+    "deployment",
+    "container_image",
+    "image_digest",
+    "base_os",
+    "language",
+    "language_version",
+    "framework",
+    "internet_facing",
+    "listening_ports",
+    "authentication",
+    "data_classification",
+    "last_patched"
+   ]
+  },
+  {
+   "type": "service",
+   "label": "Service or API",
+   "layer": "application",
+   "fields": [
+    "software",
+    "software_version",
+    "ip_address"
+   ],
+   "attributes": [
+    "deployment",
+    "container_image",
+    "image_digest",
+    "base_os",
+    "language",
+    "language_version",
+    "framework",
+    "internet_facing",
+    "listening_ports",
+    "authentication",
+    "data_classification",
+    "last_patched"
+   ]
+  },
+  {
+   "type": "pc",
+   "label": "Workstation",
+   "layer": "endpoint",
+   "fields": [
+    "ip_address",
+    "os",
+    "os_version",
+    "vendor",
+    "model"
+   ],
+   "attributes": [
+    "os_build",
+    "last_patched",
+    "installed_patches",
+    "auto_updates",
+    "disk_encryption",
+    "endpoint_protection"
+   ]
+  },
+  {
+   "type": "ot_device",
+   "label": "OT or IoT device",
+   "layer": "endpoint",
+   "fields": [
+    "ip_address",
+    "vendor",
+    "model",
+    "firmware_version"
+   ],
+   "attributes": [
+    "mgmt_access",
+    "mgmt_protocols",
+    "last_patched",
+    "internet_facing"
+   ]
+  },
+  {
+   "type": "other",
+   "label": "Other",
+   "layer": "other",
+   "host": true,
+   "fields": [
+    "ip_address",
+    "os",
+    "os_version",
+    "vendor",
+    "model",
+    "firmware_version",
+    "software",
+    "software_version"
+   ],
+   "attributes": []
+  }
+ ],
+ "environments": [
+  "production",
+  "staging",
+  "test",
+  "development",
+  "dr"
+ ],
+ "attributes": {
+  "deployment": {
+   "label": "Runs as",
+   "kind": "enum",
+   "options": {
+    "container": "Container",
+    "kubernetes": "Kubernetes workload",
+    "virtual_machine": "Virtual machine",
+    "bare_metal": "Bare metal",
+    "serverless": "Serverless",
+    "saas": "SaaS"
+   }
+  },
+  "container_image": {
+   "label": "Container image",
+   "kind": "text",
+   "max": 300,
+   "help": "registry/repository:tag"
+  },
+  "image_digest": {
+   "label": "Image digest",
+   "kind": "text",
+   "pattern": "^sha256:[0-9a-f]{64}$",
+   "help": "sha256:\u2026 pins the exact image"
+  },
+  "base_os": {
+   "label": "Base OS",
+   "kind": "text",
+   "max": 100,
+   "help": "For example debian 12 or alpine 3.20"
+  },
+  "language": {
+   "label": "Language",
+   "kind": "enum",
+   "options": {
+    "python": "Python",
+    "javascript": "JavaScript / Node.js",
+    "typescript": "TypeScript",
+    "java": "Java",
+    "dotnet": ".NET",
+    "go": "Go",
+    "rust": "Rust",
+    "php": "PHP",
+    "ruby": "Ruby",
+    "cpp": "C / C++",
+    "other": "Other"
+   }
+  },
+  "language_version": {
+   "label": "Language or runtime version",
+   "kind": "text",
+   "max": 50
+  },
+  "framework": {
+   "label": "Framework",
+   "kind": "text",
+   "max": 100,
+   "help": "For example Django 5.0 or Express 4"
+  },
+  "internet_facing": {
+   "label": "Reachable from the internet",
+   "kind": "bool"
+  },
+  "listening_ports": {
+   "label": "Listening ports",
+   "kind": "list",
+   "item_pattern": "^[0-9]{1,5}/(tcp|udp)$",
+   "max_items": 64,
+   "help": "Comma-separated, for example 443/tcp, 53/udp",
+   "lower": true
+  },
+  "authentication": {
+   "label": "Authentication",
+   "kind": "enum",
+   "options": {
+    "none": "None",
+    "local": "Local accounts",
+    "sso": "Single sign-on",
+    "mfa": "SSO with MFA",
+    "mtls": "Mutual TLS"
+   }
+  },
+  "data_classification": {
+   "label": "Data classification",
+   "kind": "enum",
+   "options": {
+    "public": "Public",
+    "internal": "Internal",
+    "confidential": "Confidential",
+    "restricted": "Restricted"
+   }
+  },
+  "os_build": {
+   "label": "OS build or kernel",
+   "kind": "text",
+   "max": 100
+  },
+  "last_patched": {
+   "label": "Last patched",
+   "kind": "date"
+  },
+  "installed_patches": {
+   "label": "Installed patches",
+   "kind": "list",
+   "max_items": 500,
+   "item_max": 64,
+   "help": "Comma-separated IDs, for example KB5050001"
+  },
+  "auto_updates": {
+   "label": "Automatic updates",
+   "kind": "bool"
+  },
+  "disk_encryption": {
+   "label": "Disk encryption",
+   "kind": "bool"
+  },
+  "endpoint_protection": {
+   "label": "Endpoint protection (EDR or antivirus)",
+   "kind": "bool"
+  },
+  "mgmt_access": {
+   "label": "Management access",
+   "kind": "enum",
+   "options": {
+    "out_of_band": "Out-of-band network",
+    "internal": "Internal network",
+    "internet": "Reachable from the internet"
+   }
+  },
+  "mgmt_protocols": {
+   "label": "Management protocols",
+   "kind": "list",
+   "max_items": 10,
+   "item_max": 20,
+   "help": "For example ssh, https, snmpv3",
+   "lower": true
+  },
+  "snmp_version": {
+   "label": "SNMP",
+   "kind": "enum",
+   "options": {
+    "none": "Disabled",
+    "v1": "v1",
+    "v2c": "v2c",
+    "v3": "v3"
+   }
+  },
+  "aaa": {
+   "label": "Administrator login",
+   "kind": "enum",
+   "options": {
+    "local": "Local accounts",
+    "tacacs": "TACACS+",
+    "radius": "RADIUS"
+   }
+  },
+  "config_backup": {
+   "label": "Configuration backed up",
+   "kind": "bool"
+  },
+  "routing_protocols": {
+   "label": "Routing protocols",
+   "kind": "list",
+   "max_items": 10,
+   "item_max": 20,
+   "help": "For example bgp, ospf",
+   "lower": true
+  },
+  "bgp_asn": {
+   "label": "BGP local AS number",
+   "kind": "int",
+   "min": 1,
+   "max": 4294967295
+  },
+  "bgp_peers": {
+   "label": "BGP peers",
+   "kind": "bgp_peers"
+  }
+ }
+}
