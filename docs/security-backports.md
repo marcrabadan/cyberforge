@@ -1,4 +1,49 @@
-# Temporary runtime library backports (2026-11-27)
+# Temporary runtime library backports (2026-11-27, OpenSSL retired 2026-12-02)
+
+## 2026-12-02: OpenSSL backport retired; SQLite backport kept behind a version floor
+
+**Trigger.** CI on `main` and PR #7 failed in both image builds (`test` › Build container, and `kubernetes-isolation` › `verify_controller.sh`). There were two problems:
+1. **The runtime assertion could never pass (root cause).** `ssl.OPENSSL_VERSION_INFO` encodes OpenSSL 3.x as `(major, minor, 0, patch, status)`. For example, 3.5.9 → `(3, 5, 0, 9, 0)`, verified with Python on OpenSSL 3.5.9. So `OPENSSL_VERSION_INFO[:3] == (3,5,9)` is `(3,5,0)` for every 3.5.x release and always fails. The first fix attempt (`9ed391c`) kept the same tuple and failed the same way ("loaded OpenSSL 3.5.10 … < 3.5.10"). The checks now parse the version from `ssl.OPENSSL_VERSION`.
+2. **The local backport downgraded OpenSSL.** The base image now resolves vendor `libcrypto3`/`libssl3` **3.5.10-r0**, and the build replaced it with the local 3.5.9-r100 packages.
+
+**Evidence that the vendor package supersedes the backport** (checked 2026-12-02):
+- `dl-cdn.alpinelinux.org/alpine/v3.23/main/x86_64/APKINDEX`: `libcrypto3`, `libssl3` and `openssl` at `3.5.10-r0`; `sqlite-libs` still at `3.53.4-r0`.
+- `alpinelinux/aports` branch `3.23-stable`, `main/openssl/APKBUILD` (pkgver 3.5.10, pkgrel 0) `secfixes`: 3.5.10-r0 lists CVE-2026-84785, -84786, -107493, -107494, -120666, -121482 and -124709; 3.5.9-r1 lists CVE-2026-88822, -88823, -95691, -95692 and -107496. That covers every CVE patched by the local build, **plus CVE-2026-84785 and CVE-2026-120666, which the local 3.5.9-r100 build did not address**. Keeping the backport would have been a security regression.
+
+**Changes.**
+- `security/build_backports.sh` builds only `sqlite-libs-3.54.1-r100`. The OpenSSL recipe, patches and OpenSSL test-suite build are removed, which also shortens the image build.
+- `security/install_runtime_libs.sh` (bind-mounted, not copied into the image) enforces **minimum** versions instead of exact pins:
+  - vendor OpenSSL ≥ 3.5.10, and no `-r100` OpenSSL package may be present;
+  - the local SQLite backport is installed only while vendor `sqlite-libs` < 3.54.1, so the backport retires itself automatically when Alpine ships ≥ 3.54.1;
+  - every assertion carries a message naming the failing condition;
+  - the loaded OpenSSL version is parsed from `ssl.OPENSSL_VERSION`, not the tuple.
+- `scripts/verify_image.sh` additionally asserts that the loaded OpenSSL is ≥ 3.5.10.
+
+**Verification status.** The install script's branches were exercised with a stubbed `apk` (vendor-sufficient, below-floor, local-backport-present, future-version cases), and its runtime check was syntax-checked on the host. **No image build was run locally** (no Docker daemon in the authoring environment). The CI image build, smoke test, SBOM and high/critical scan on the PR are the verification of record.
+
+## 2026-12-02: open blocking scan finding CVE-2026-119586 (decision D-14)
+
+After the OpenSSL fix (`2a57df8`), CI run 46970213172 builds the image, passes the runtime smoke test and SBOM, and passes `kubernetes-isolation`. The `test` job then **fails at the high/critical image scan gate** with exactly one blocking match:
+
+```
+CVE-2026-119586 sqlite-libs 3.54.1-r100 High {'versions': [], 'state': ''}
+```
+
+**Facts (2026-12-02):**
+- CVE-2026-119586 (published 2026-10-30, CVSS 3.1 7.8): the SQLite **command-line shell's** `.recover` command, through 3.54.1, emits dot-commands stored in schema values verbatim. Piping its output into `sqlite3` can execute `.shell`/`.system` lines. Sources: Debian security tracker and VulnCheck entries surfaced by search; sqlite.org and NVD were not reachable from the authoring environment (HTTP 403).
+- No fixed upstream release was identified. Alpine edge/master ships `sqlite-libs 3.54.1-r0`; Alpine 3.23 ships 3.53.4-r0, which is also in the affected range and lacks the 3.54.0 library fixes.
+- The image ships **only** the library package. The build asserts that no `sqlite3` executable exists (`install_runtime_libs.sh`, `verify_image.sh`). The scanner matches on the upstream package identity, not on the presence of the CLI.
+
+**What was not done:** no ignore rule, VEX statement or severity change was added. The gate keeps failing until a human decides.
+
+**Options for the security owner (D-14):**
+1. **Scoped VEX "not_affected / vulnerable_code_not_present"** for exactly `CVE-2026-119586` × `sqlite-libs` × `3.54.1-r100`, with an expiry date, a link to this record, and the CLI-absence assertion as the enforced guard. Turns the gate green while keeping every other finding blocking. Requires named security approval.
+2. **Wait for an upstream fix** (SQLite release plus Alpine package). The gate stays red, and image publication is blocked until then.
+3. **Remove SQLite from the production image** (SQLite only in the developer profile). This is a product and runtime change (`store.py`, `api.py` import paths, `verify_image.sh`), outside an architecture PR. It aligns with TARGET_ARCHITECTURE §10 (SQLite is developer-only).
+
+**Recommendation:** option 1 now (with a 30-day expiry and a re-check trigger), and option 3 scheduled in Increment 0. The decision belongs to the security owner, not the author of this change.
+
+## Original record (2026-11-27)
 
 Baseline Grype report: GitHub Actions run 46044213553, artifact 15220569904. Fourteen high package matches / nine distinct CVEs. No critical matches. Do not change the high/critical gate or treat an unverified build as a stable release.
 
