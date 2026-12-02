@@ -1,6 +1,6 @@
 # Migration strategy
 
-**Status:** Approved (2026-12-02). **Related:** [FEATURE_DECISIONS](../product/FEATURE_DECISIONS.md), [INFRASTRUCTURE_DOMAIN_MODEL §6](../architecture/INFRASTRUCTURE_DOMAIN_MODEL.md), [IMPLEMENTATION_ROADMAP](IMPLEMENTATION_ROADMAP.md).
+**Status:** Proposed. Revised in the corrective review (revision/manifest separation, training migration in Phase 7, key setup). **Related:** [FEATURE_DECISIONS](../product/FEATURE_DECISIONS.md), [INFRASTRUCTURE_DOMAIN_MODEL §6](../architecture/INFRASTRUCTURE_DOMAIN_MODEL.md), [IMPLEMENTATION_ROADMAP](IMPLEMENTATION_ROADMAP.md).
 
 ## 1. Principles
 
@@ -17,7 +17,7 @@
 | S1 Coexist | 1 | Projects active; v1 API active | Workspaces available; on-demand migration per project |
 | S2 Prefer new | 1→2 | Migrated projects become read-only in v1; un-migrated projects remain editable | v2 API and new UI default; legacy console linked as "classic" |
 | S3 Freeze | 2 | v1 model-editing routes disabled for all; exercise routes (frozen features) remain | All model work in v2 |
-| S4 Retire | after Phase 6 | v1 read-only for one release, then removed except `exercises` | – |
+| S4 Retire | after Phase 7 | v1 read-only for one release, then removed; frozen `exercises` data migrated into professional training (Phase 7) | – |
 
 ## 3. Data migration: project → workspace
 
@@ -25,19 +25,19 @@ Tool: `cyberforge migrate-project --project <id> [--dry-run]` (worker job). Step
 
 1. Read the legacy project document under its existing row lock.
 2. Map entities and relations per INFRASTRUCTURE_DOMAIN_MODEL §6. Provenance `inferred:legacy-migration` for synthesized structures (synthetic interfaces).
-3. Create one revision per legacy snapshot (in creation order, linear parent chain) plus a head revision from the current model. Keep the legacy snapshot ID as an alias. Revisions with identical content deduplicate naturally.
+3. Create one **revision** per legacy snapshot, in creation order, as a linear parent chain, plus a head revision from the current model **only if its manifest differs from the last snapshot's** (no-op rule). Each revision references a **manifest**. Snapshots with identical content share one manifest, but each keeps its own revision (history is preserved and acyclic; [ADR-0002](../architecture/adr/0002-revision-history-and-content-manifests.md)). The legacy snapshot ID is kept as an alias of its revision ID. The migration records each revision's `revision_digest` so that `verify_history` covers migrated history.
 4. Map simulations to analysis runs with engine `legacy-logical-1` and the original result body, marked `historical`.
 5. Map components → `Package`, advisories → `Advisory` (literal versions become exact `vers:`; unconvertible entries are listed in the migration report), controls → `SecurityControl`.
 6. **Equivalence verification** (blocking): for each revision, run the legacy `core.impact` and the new F1 engine for every single-entity failure (bounded by NFR-03) and compare affected sets after ID mapping. Any mismatch aborts the migration for that project with a report.
 7. Record the migration report (counts per entity kind, unmapped fields, advisory conversions, equivalence results) as an artifact.
 8. Mark the legacy project `migrated_to=<workspace>` and read-only for model routes.
 
-**Not migrated into the model:** labs, missions, incidents, recovery runs, learning data and regression plans. They stay in `legacy_projects` and are served by the frozen `exercises` module. Regression plans are converted into **invariant suggestions** (`service_survives` for each plan failure) that the user can accept.
+**Not migrated into the model:** labs, missions, incidents, recovery runs, learning data and regression plans. They stay in `legacy_projects`, served by the frozen `exercises` module, until Phase 7 migrates teams, learning paths, competency records and exercise history into professional training (AC-7.4). Regression plans are converted into **invariant suggestions** (`service_survives` for each plan failure) that the user can accept.
 
 ## 4. API and UI migration
 
 - `/api/v2` is introduced in Phase 1 with an OpenAPI contract. `/api/*` (v1) responses gain `Deprecation` and `Link: <v2 equivalent>` headers in S2.
-- The legacy console is frozen. The new SPA covers model, change and validation views first. Exercises keep the legacy console until Phase 6.
+- The legacy console is frozen. The new SPA covers model, change and validation views first. Exercises keep the legacy console until Phase 7.
 - Webhook event names are versioned (`v2.validation.completed`). v1 `regression.failed` is emitted until S4.
 
 ## 5. Feature removal procedure
@@ -63,6 +63,7 @@ For each feature marked **REMOVE** in FEATURE_DECISIONS:
 - RLS (Track O-1) is introduced with `tenant_id` backfilled from the project document's `tenant`. Policies are enabled in permissive mode with logging, then enforcing after the cross-tenant matrix passes.
 - SQLite → PostgreSQL migration (`migrate.py`) is extended to new tables, and audit and SCIM tables are included (closes the audit's migration-boundary finding).
 - Helm: chart major version bump at S3 (controller removed, worker and Batfish added).
+- Keys: the Phase 2 deployment upgrade creates the redaction KEK (KMS key or file-based KEK volume) and the data KEK as **separate** keys. Workspace redaction keys are generated lazily at the first config import. No existing data is affected (no configs are stored before Phase 2).
 
 ## 7. Rollback
 

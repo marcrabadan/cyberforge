@@ -1,6 +1,6 @@
 # ADR-0009: State-derived synthetic security telemetry in OCSF
 
-**Status:** Accepted (2026-12-02) · **Date:** 2026-12-02
+**Status:** Proposed · **Date:** 2026-12-02
 
 ## Context
 Incident exercises insert authored events at fixed revisions regardless of topology, which produced a contradiction (audit A14), and metrics are fixed increments (A15). UC-07 needs telemetry that is faithful to the modeled estate.

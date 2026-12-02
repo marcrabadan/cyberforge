@@ -1,253 +1,217 @@
 # Implementation roadmap
 
-**Status:** Approved (2026-12-02). **Supersedes:** `docs/roadmap.md`. Durations are planning estimates for a team of 3–4 engineers. They are not commitments and must be re-estimated after each phase.
+**Status:** Proposed. Revised in the corrective review: simulation core moved to Phase 1, MVP boundary defined (Phases 0–3), reassessed capabilities sequenced (Phases 4–8), spike status corrected. **Supersedes on approval:** `docs/roadmap.md`. Durations are planning estimates for a team of 3–4 engineers. They are not commitments and are re-estimated after each phase.
 
 ## Principles
 
-1. **Vertical slices.** Each phase ends with at least one use case working end to end: import → model → change → engine → verdict → report, with reference cases. A UI without an engine result behind it is not done.
-2. **Every configuration change must produce verifiable consequences.** Each phase's acceptance criteria include at least one case where a change flips a verdict, and one where an unsupported input yields `UNKNOWN` rather than `PASS`.
-3. **Fidelity before breadth.** A capability is not expanded to new vendors or use cases until its reference cases pass.
-4. **Strangler migration.** Legacy routes keep working (frozen) until their replacement passes acceptance ([MIGRATION_STRATEGY](MIGRATION_STRATEGY.md)).
-5. **Track O (operations and security gates) runs in parallel.** Customer configuration data may not be ingested in any deployment until the Track O gates marked "before customer data" pass.
+1. **Vertical slices.** Each phase ends with at least one workflow working end to end: import → model → (change or scenario) → engines → verdict or timeline → report. A UI without an engine result behind it is not done.
+2. **Every configuration change has verifiable consequences.** Each phase includes a case where a change flips a verdict, with a witness, and a case where unsupported input gives `UNKNOWN` or `NOT_EVALUATED`, and so an aggregate that is not `PASS`.
+3. **Simulation is fundamental.** The temporal kernel and Simulation Workbench ship in Phase 1. Every later engine also appears in the Workbench, not only in validation.
+4. **Fidelity before breadth.** No capability expands to new vendors or use cases until its reference cases pass.
+5. **Strangler migration** (MIGRATION_STRATEGY).
+6. **Track O** runs in parallel. No customer configuration is ingested before gates O-1 and O-2.
+7. **No claim without an artifact.** Spikes, calibrations and approvals are "done" only when their recorded results are linked from the relevant ADR or phase.
 
 ## Overview
 
+| Phase | Name | Est. | MVP | Use cases | Key ADRs |
+|---|---|---|---|---|---|
+| 0 | Trust baseline | 5 w | ✔ | trust in existing F1 | 0003, 0013 |
+| 1 | Unified model, change core and simulation core | 12 w | ✔ | UC-01 (non-config), UC-06 (F3), UC-09 (F1), UC-S | 0001, 0002, 0003, 0005, 0006, 0008, 0012, 0014 |
+| 2 | Network configuration analysis (L3 + L2 domains) | 13 w | ✔ | **UC-04**, UC-02, UC-01 (configs), UC-03 (domains), UC-06 (F2) | 0004, 0011, 0015, 0007 (CI harness) |
+| 3 | Service coupling, fleet and multi-change validation | 10 w | ✔ | UC-03, UC-05, UC-09 (F2), UC-10, UC-11; exposure | 0008, 0010 |
+| 4 | Resilience: DR, capacity, latency, cost, compatibility constraints | 10 w | | UC-08, capacity/cost extensions | 0005 |
+| 5 | L2 control plane and infrastructure service behaviour | 10 w | | STP, loops, DNS, DHCP, host services | 0015 |
+| 6 | Cyber defence scenarios and synthetic telemetry | 10 w | | UC-07, IDS/IPS coverage, endpoint groups | 0009 |
+| 7 | Professional training | 8 w | | UC-T | 0013 |
+| 8 | Emulation and isolated execution tier (advanced optional) | 12 w | | F4 for UC-02/03/05, services, IDS | 0007 |
+| O | Operations and security gates | continuous | gates O-1–O-4 before pilots | – | 0011 |
+
+**MVP ≈ 40 weeks (Phases 0–3).** Dependency note for D-10: Phase 4's DR part depends only on Phase 1 and could run in parallel with Phase 2 if staffed.
+
 ```mermaid
-gantt
-  dateFormat  YYYY-MM-DD
-  axisFormat  %b
-  section Product
-  Phase 0 Trust baseline                 :p0, 2027-01-04, 5w
-  Phase 1 Versioned model & change core  :p1, after p0, 10w
-  Phase 2 Network config analysis (F2)   :p2, after p1, 12w
-  Phase 3 Service-flow coupling & SPOF   :p3, after p2, 8w
-  Phase 4 Temporal engine & plans (F3)   :p4, after p3, 10w
-  Phase 5 DR validation                  :p5, after p4, 6w
-  Phase 6 Security scenarios & telemetry :p6, after p5, 10w
-  Phase 7 Emulation tier (F4), optional  :p7, after p6, 10w
-  section Operations
-  Track O gates                          :o1, 2027-01-04, 60w
+flowchart LR
+  P0 --> P1 --> P2 --> P3
+  P1 --> P4DR[P4 DR part]
+  P3 --> P4[P4 capacity, cost, compatibility]
+  P2 --> P5
+  P3 --> P5
+  P1 --> P6
+  P2 --> P6
+  P3 --> P6
+  P6 --> P7
+  P1 --> P7
+  P2 --> P8[P8 lab tier]
+  O1[O-1 RLS] --> P2
+  O2[O-2 keyed redaction] --> P2
+  S[Spike S1–S4 go/no-go] --> P2b[P2 Batfish-dependent tasks]
 ```
 
-| Phase | Use cases enabled | Key ADRs |
-|---|---|---|
-| 0 | (trust in existing UC-09 F1) | 0003, 0013 |
-| 1 | UC-01 (CSV/IaC/SBOM), UC-09 (F1), change validation at F1 | 0001, 0002, 0006, 0008, 0012 |
-| 2 | **UC-04**, UC-02 (F2), UC-01 (configs) | 0004, 0011 |
-| 3 | UC-03, UC-09 (F2), UC-10 | 0008 |
-| 4 | UC-05, UC-06, UC-11, UC-02 cutover window | 0005, 0010 |
-| 5 | UC-08 | 0005 |
-| 6 | UC-07, exposure deltas | 0009 |
-| 7 | F4 for UC-02/03, reference calibration | 0007 |
-
 ---
 
-## Phase 0: Trust baseline (≈ 5 weeks)
+## Phase 0: Trust baseline (≈ 5 w, MVP)
 
-**Business objective.** Make every result the product already produces trustworthy and honestly labeled, and remove scope that dilutes the product, before building on it.
+- **Business objective:** make every existing result trustworthy and honestly labelled; remove misleading scope.
+- **Functional scope:** fix D1, D4, evidence precedence, stale relationship import, historical overlay (A12); legacy envelope subset; remove the composite score; suppress unsupported authored events; removals per ADR-0013; reference-suite structure with the audit's 3,024-case oracle; documentation lint for forbidden claims.
+- **Technical requirements:** no schema change beyond snapshot/simulation digests; deprecation then `410`.
+- **Affected components:** `core.py`, `designer.py`, `api.py`, `training.py`, `correlation.py`, `resilience.py`, `incidents.py`, `static/app.js`, `static/console.js`, Helm, tests, CI.
+- **Dependencies:** D-02.
+- **Architectural decisions:** ADR-0003, ADR-0013.
+- **Tasks:** (1) single prospective validator for all legacy writers; (2) revision-checked relationship import; (3) rank before page in the patch plan; (4) correlation precedence; (5) digest-bound historical views; (6) envelope helper on legacy analytical routes; (7) removals with export; (8) docs lint; (9) port the oracle into `tests/reference/`.
+- **Acceptance criteria:** AC-0.1 … AC-0.8.
+- **Automated testing:** audit probes A, B and C as regression tests; Playwright historical-overlay test; F1 reference suite in CI.
+- **Security:** removed routes and dependencies; no orphaned RBAC paths.
+- **Migration:** data retained; exports for removed features (MIGRATION_STRATEGY §5).
+- **Risks/limitations:** marketing copy must change; the legacy console stays limited.
+- **Definition of done:** AC-0.* green in CI; audit items D1, D4, A8, A12, A13, A14 closed with test references.
 
-**Functional scope.**
-- Fix audit defects D1 (single prospective validator for all legacy writers), D4 (rank before truncate, totals), evidence precedence (A8), and the stale relationship-import write (require revision).
-- Historical results render only from the referenced snapshot (A12). Persist the model digest with each snapshot and simulation.
-- Result envelope (subset: snapshot ID and digest, engine version, assumptions, coverage) on all legacy analytical responses.
-- Remove the composite resilience score. Report availability (with denominator and unit) and control coverage separately.
-- Suppress authored "dependent degraded" events unless the run state supports them (A14).
-- Remove: quick drills and Job, synthetic recovery runtime, service_lab, controller, AI mentor, email/file/behavior triage, framework views ([FEATURE_DECISIONS](../product/FEATURE_DECISIONS.md)).
-- Create the `tests/reference/` structure and port the audit's 3,024-case oracle as a reference suite.
+## Phase 1: Unified model, change core and simulation core (≈ 12 w, MVP)
 
-**Technical requirements.** No schema change beyond adding a digest to snapshots and simulations (JSON fields). Deprecation headers on removed routes for one release, then 410.
-**Affected components.** `core.py`, `designer.py`, `api.py`, `training.py`, `correlation.py`, `resilience.py`, `incidents.py`, `static/app.js`, `static/console.js`, Helm (controller removed), tests.
-**Dependencies.** None (removals approved under D-02).
-**Architectural decisions.** [ADR-0003](../architecture/adr/0003-multi-fidelity-engines-and-result-envelope.md) (envelope), [ADR-0013](../architecture/adr/0013-scope-reduction.md) (scope).
-**Implementation tasks.**
-1. Extract `model_validation.validate_project(prospective)` from `designer.save` + `core.normalize_relations`; call it from CSV asset import, relationship import, IaC apply, design save and advisory put.
-2. Relationship CSV import requires `revision`; 409 on mismatch.
-3. `training.patch_plan`: compute all findings, rank, then page; add `total`.
-4. `correlation.findings` precedence: exact package evidence over unknown asset version; keep both observations.
-5. Snapshot/simulation digest; UI fetches the snapshot by ID for tables and graph.
-6. Envelope helper and wrapping of `/simulations`, `/resilience`, `/architecture-compare`, `/patch-plan`, `/architecture-review`.
-7. Removals with migration notes. Export endpoint for removed data before deletion.
-8. Docs lint for forbidden claims ([SIMULATION_FIDELITY §8](../architecture/SIMULATION_FIDELITY.md)).
+- **Business objective:** deliver the unified versioned model, change validation at F1, and the **Simulation Workbench** with custom scenarios over time, so the product simulates from its first release.
+- **Functional scope:** FR-001–012, 019, 021, 030, 031, 036, 042, 060, 062–064, 070, 072, 073, 082, 083, 103, 106, 112, 113; NFR-01, 03, 04, 06, 09. UC-01 (non-config sources), UC-06 (lifecycle and HA at F3), UC-09 (F1), UC-S.
+- **Technical requirements:** manifests, revisions, branches (ADR-0002); Postgres job queue (ADR-0006); `/api/v2` and OpenAPI file; engine contract and registry (ADR-0014); logical engine v2 (k-of-n, three-valued, incremental SPOF); temporal kernel and scenario runtime (ADR-0005); lifecycle machines; preflight; aggregation (SIMULATION_FIDELITY §5.2); risk acceptance; invariants (F0/F1); checks registry with ported architecture-review rules; TypeScript SPA shell (D-04) with Workbench, change editor, diff and report.
+- **Affected components:** new `model/`, `changes/`, `engines/{contract,logical,temporal}/`, `scenarios/`, `validation/`, `jobs/`, `reports/`, `api/v2/`, `ui/`; refactored `core.py`, `designer.py`, `iac.py`, `sbom.py`, `store.py`, `migrations.py`, `webhooks.py`.
+- **Dependencies:** Phase 0; RLS design (O-1) agreed. No customer data yet.
+- **Architectural decisions:** ADR-0001, 0002, 0003, 0005, 0006, 0008, 0012, 0014.
+- **Tasks:** (1) entity schemas, canonical serialization, content hashing; (2) manifest/revision store with digest chain and no-op rule; (3) whole-revision validator; (4) change-set ops and materialization; (5) project → workspace migration with equivalence check; (6) engine contract, registry, conformance kit; (7) logical engine v2; (8) temporal kernel, checkpoints, lifecycle machines, scenario DSL; (9) profiles, preflight, aggregation, risk acceptance, invariants; (10) reports; (11) API v2 and SSE; (12) UI: Workbench, change editor, diff, report.
+- **Acceptance criteria:** AC-1.1 … AC-1.30.
+- **Automated testing:** property tests (hash/diff/apply/revert round trips; aggregation truth table); migration equivalence on all 10 examples plus reference graphs; job crash/retry; OpenAPI contract tests; kernel determinism and checkpoint equivalence; engine conformance suite with a fake engine; Playwright E2E for both the propose → validate → report and scenario → timeline flows.
+- **Security:** INSERT-only revisions and audit for the runtime role; `change:approve` vs `change:accept-risk`; change-set and scenario size limits; run bounds.
+- **Migration:** on-demand workspace migration; legacy model routes become read-only per migrated project.
+- **Risks/limitations:** early schema churn (versioned schemas and upcasters); F1/F3 only, so network checks are `NOT_EVALUATED`, network profiles fail preflight, and network changes cannot reach `PASS` in this phase (by design).
+- **Definition of done:** UC-09 (F1), UC-06 (F3) and UC-S pass end to end via API, CLI and UI on migrated examples; AC-1.* green.
 
-**Acceptance criteria.** AC-0.1 … AC-0.8 ([ACCEPTANCE_CRITERIA](../testing/ACCEPTANCE_CRITERIA.md)).
-**Automated testing.** Audit probes A, B and C converted into regression tests; browser test for historical-overlay fidelity after a model edit; F1 reference suite in CI.
-**Security requirements.** Removing routes reduces attack surface; verify no orphaned RBAC paths. Dependency removal (kubernetes client no longer needed by the API image).
-**Migration strategy.** Legacy data stays. Removed features' data is exportable for one release ([MIGRATION_STRATEGY §5](MIGRATION_STRATEGY.md)).
-**Risks and limitations.** Removing features visible in marketing (website) needs coordinated copy changes. The legacy console remains limited.
-**Definition of done.** All AC-0.* pass in CI; removed routes return 410 with a pointer to the export; audit findings D1, D4, A8, A12, A13, A14 marked resolved with test references.
+## Phase 2: Network configuration analysis, L3 and L2 domains (≈ 13 w, MVP)
 
----
+- **Business objective:** first commercial network slice: **firewall replacement without regressions (UC-04)** and core router replacement (UC-02) at F2, plus VLAN broadcast-domain analysis, with real configs, from the Workbench and CI.
+- **Functional scope:** FR-013–015, 023, 033–035, 061 (config ops), 064 (F2), 067, 069, 074, 090, 111, 114; NFR-07.
+- **Technical requirements:** Batfish service behind the engine contract (pinned digest, internal-only); snapshot builder keyed by `manifest_id`; coverage gate; in-house L2 engine (domains and consistency); FRR + `linux-ns` calibration harness in CI; keyed redaction with key custody (ADR-0011); blob store with envelope encryption; topology entities, config extraction, neighbour import, NetBox adapter; initial vendor profiles (D-03) with reference cases; CLI.
+- **Affected components:** `engines/network/`, `engines/l2/`, `engines/lab/` (CI harness client), `ingest/{device_configs,neighbors,netbox}`, `platform/keys`, `profiles/`, validation checks, UI (policy diff, zone matrix, path and L2 views), Compose/Helm.
+- **Dependencies:** Phase 1; **gates O-1 and O-2 before any customer config**; **spike S1–S4 go/no-go before Batfish-dependent tasks 3–7**; D-03; D-12.
+- **Architectural decisions:** ADR-0004, ADR-0007 (CI harness), ADR-0011, ADR-0015.
+- **Tasks:**
+  1. **Spike S1–S4 (2 w, go/no-go). Not yet performed.** S1 functional reference topologies; S2 baseline memory and time on 300 synthetic devices; S3 L2/STP structure availability per profile; S4 maintenance evidence. Results must be recorded and linked from ADR-0004. On failure: narrow the vendor set or evaluate an alternative L3 engine behind the contract. Phase 1 deliverables are unaffected.
+  2. Keyed redaction, key custody, KMS and file KEK, canaries (can run in parallel with task 1).
+  3. Batfish adapter, normalized types, coverage gate.
+  4. Topology entities and extraction; L1 import; NetBox adapter.
+  5. L2 engine (domains, consistency, split detection).
+  6. Calibration harness (FRR, namespaces, Linux bridge) producing reference results in CI.
+  7. Checks and ops (CHANGE_VALIDATION §4.5 Phase 2 row); F2 invariants; HA config-variant support in the kernel.
+  8. Examples 03, 07 and 08 extended with configs (fictional addressing).
+  9. UI views; post-change verification; CLI.
+- **Acceptance criteria:** AC-2.1 … AC-2.21.
+- **Automated testing:** per-profile reference cases cross-checked against harness results; Batfish service-container CI job; golden normalized results; redaction canary scan; dictionary-resistance test; key-separation tests; 300-device performance baseline (recorded, not claimed).
+- **Security:** O-1, O-2; Batfish isolation; no key material outside the ingest worker; KEK unwrap audit.
+- **Migration:** legacy network assets get generic profiles until configs are imported.
+- **Risks/limitations:** spike outcome unknown; vendor coverage gaps (many honest `UNKNOWN`s); missing L1 data weakens adjacency; no STP until Phase 5; no timing beyond declared parameters.
+- **Definition of done:** UC-04 and UC-02 (F2) pass end to end on reference topologies, each with one `FAIL` with correct witnesses and one `UNKNOWN`/`INCOMPLETE` case; L2 domain-split case passes; spike results linked; CI exit codes correct.
 
-## Phase 1: Versioned model and change-validation core (≈ 10 weeks)
+## Phase 3: Service coupling, fleet and multi-change validation (≈ 10 w, MVP end)
 
-**Business objective.** Deliver the change-validation workflow at F1: a user proposes a change (dependency, redundancy or asset edit, or an import) and gets a verdict with impact, SPOF delta and invariant results before approving.
+- **Business objective:** connect network and L2 changes to business-service impact; deliver VLAN migration, fleet patching, simultaneous changes, network SPOF, architecture comparison and reachability-aware exposure, completing the MVP.
+- **Functional scope:** FR-016, 017, 022, 032, 037, 050 (full), 053, 054, 061 (VLAN, fleet ops), 066, 068, 094 (relay), 105.
+- **Technical requirements:** `FlowRequirement` coupling (three-valued); fork-based network SPOF with budget; profile renderers (EOS, IOS) for structured VLAN ops; wave planner; composition and interactions; univers matching; exposure and exposure deltas; DHCP relay checks; hardware profile fit.
+- **Affected components:** `engines/logical`, `engines/network`, `engines/l2`, `engines/temporal`, `vuln`, `changes`, `validation`, UI (service impact, comparison, waves timeline, exposure).
+- **Dependencies:** Phase 2.
+- **Architectural decisions:** ADR-0008, ADR-0010.
+- **Tasks:** flow model and header expansion; coupling; SPOF sweep; renderers; L2 + flow integration for VLAN moves; wave planner; composition; univers migration; exposure; DHCP relay; hardware fit; comparison report; flow suggestion queue.
+- **Acceptance criteria:** AC-3.1 … AC-3.13.
+- **Automated testing:** reference cases (dual path, shared switch, VLAN prune, fleet-12, interaction pair, exposure opening, relay ACL); version fixtures (deb, rpm, semver, pypi).
+- **Security:** flow evidence treated as sensitive; same encryption.
+- **Migration:** suggested change sets to promote `Requires` to `FlowRequirement` (never automatic); advisories converted to `vers:` ranges.
+- **Risks/limitations:** customers lack flow inventories (mitigated by zone invariants and suggestions); STP still `NOT_EVALUATED`.
+- **Definition of done:** UC-03, UC-05, UC-09 (F2), UC-10 and UC-11 pass end to end; MVP release readiness review (Track O gates O-1–O-4 passed).
 
-**Functional scope.** FR-001…008, FR-010…012, FR-019, FR-021, FR-030, FR-031, FR-060…065, FR-070, FR-072, FR-073, FR-082, FR-083. UC-01 (non-config sources), UC-09 (F1).
+## Phase 4: Resilience, DR, capacity, latency, cost, compatibility (≈ 10 w)
 
-**Technical requirements.**
-- PostgreSQL schema for workspaces, branches, revisions, entity versions, change sets, runs, jobs, extended audit ([TARGET_ARCHITECTURE §5](../architecture/TARGET_ARCHITECTURE.md)). SQLite parity for developer mode.
-- Postgres job queue and worker role ([ADR-0006](../architecture/adr/0006-postgres-job-queue.md)); scheduler replaced.
-- `/api/v2` routers, OpenAPI contract file, generated TypeScript client.
-- Logical engine extended with k-of-n, three-valued states, incremental SPOF sweep.
-- Invariants (F1/F0 forms). Check plugin registry with the existing architecture-review rules ported.
-- New UI shell (TypeScript SPA) with change-set editor, diff view, validation report view (D-04 approved: TypeScript SPA).
+- **Business objective:** DR plan validation against RTO/RPO; capacity and headroom under failure; architecture cost comparison; declared compatibility checks.
+- **Functional scope:** FR-018, 025, 038, 095–098, 101, 102 (F5 import).
+- **Technical requirements:** continuity entities, recovery procedures as plans, DR checks, restore-evidence freshness; capacity engine (demands over F2 paths, failure cases, latency sums, compute N+k); cost aggregation (declared); compatibility constraint evaluation; F5 import of test results.
+- **Affected components:** `model`, `engines/{temporal,capacity}`, `scenarios`, `validation`, `reports`, UI.
+- **Dependencies:** Phase 1 (DR), Phase 3 (capacity needs flow paths).
+- **Architectural decisions:** ADR-0005, ADR-0014.
+- **Tasks:** entities; procedure editor; DR checks; evidence import; capacity engine; latency; compute N+k; cost; constraints; retire legacy recovery routes.
+- **Acceptance criteria:** AC-4.1 … AC-4.11.
+- **Automated testing:** analytic DR, utilization and latency cases; stale-evidence case; constraint fixtures.
+- **Security:** evidence attachments size- and type-checked and encrypted.
+- **Migration:** legacy recovery scenarios archived as read-only history.
+- **Risks/limitations:** results depend on declared demands and durations, labelled; no packet-level performance.
+- **Definition of done:** UC-08 passes; capacity, cost and compatibility cases pass; reports never say "verified" without fresh F5 evidence.
 
-**Affected components.** New: `model/`, `changes/`, `validation/`, `jobs/`, `api/v2/`, `engines/logical/`, `reports/`, `ui/`. Refactored: `core.py` (moves), `designer.py`, `iac.py`, `sbom.py`, `store.py`, `migrations.py`, `webhooks.py`.
-**Dependencies.** Phase 0; Track O: RLS design decided (implementation can trail, but no customer data yet).
-**Architectural decisions.** ADR-0001, 0002, 0006, 0008, 0012.
-**Implementation tasks.**
-1. Domain schemas (JSON Schema) for Phase 1 entities; canonical serialization; content hashing.
-2. Revision store with CAS branches; whole-revision validator (reusing placement and cycle rules).
-3. Change-set ops (generic CRUD, requirement ops, import, revert) and materialization job.
-4. Legacy project → workspace migration tool (MIGRATION_STRATEGY §3) with semantic-equivalence verification.
-5. Logical engine v2; SPOF sweep; envelope; check registry; profiles; aggregation; waivers.
-6. Invariant DSL parser and F1 compilation.
-7. Report generator (HTML/JSON; PDF via headless Chromium print already available in CI).
-8. API v2 and OpenAPI diff gate; SSE progress.
-9. UI: workspace, branch and revision browser; change-set editor; diff; report.
+## Phase 5: L2 control plane and infrastructure service behaviour (≈ 10 w)
 
-**Acceptance criteria.** AC-1.1 … AC-1.10.
-**Automated testing.** Property-based tests (Hypothesis) for revision hashing and diff/apply/revert round trips; migration equivalence over all 10 example environments and the reference suite; job-queue crash/retry tests; contract tests against OpenAPI; Playwright E2E for propose → validate → report.
-**Security requirements.** Audit extension; change approval authorization (approver ≠ author configurable); waiver audit; input limits on change-set size.
-**Migration strategy.** Dual-run: legacy projects migrated into workspaces on demand (admin-triggered), with the legacy project kept read-only. Legacy v1 model-editing routes become read-only after workspace migration.
-**Risks and limitations.** Schema churn in the first entities. Mitigation: versioned schemas with upcasters from day one. Only F1 fidelity, so network-layer changes cannot yet be validated; the report says `NOT_EVALUATED` for network checks.
-**Definition of done.** UC-09 (F1) and a dependency-change validation pass end to end through API, CLI and UI on migrated example environments, with reproducible run IDs; v1 editing routes for migrated workspaces disabled.
+- **Business objective:** spanning-tree and loop analysis for switch changes; DNS/DHCP behaviour; host service exposure.
+- **Functional scope:** FR-091–094 (scope), 100 (DHCP sizing), 115.
+- **Technical requirements:** STP extraction per profile; steady-state STP algorithm; loop detection; calibration against Linux bridge and mstpd in the harness; services engine (zone and resolver import, resolution, DHCP scopes); host listeners and host firewall where supported.
+- **Affected components:** `engines/l2`, `engines/services`, `ingest` (zone files, resolver configs), profiles, harness, UI.
+- **Dependencies:** Phases 2 and 3; spike S3 result.
+- **Architectural decisions:** ADR-0015.
+- **Tasks:** extractors; STP solver; loop witness; invariants (`stp_root`); services engine; BIND/Unbound/Kea reference runs in the harness; host listener model.
+- **Acceptance criteria:** AC-5.1 … AC-5.6.
+- **Automated testing:** STP calibration matrix; loop cases; DNS and DHCP reference cases against real services in the harness.
+- **Security:** zone files may contain sensitive names; same handling as configs (no secrets expected; entropy scan applied).
+- **Migration:** none.
+- **Risks/limitations:** vendor STP deviations (PVST+ details), resolver-specific behaviour; convergence timing still declared or F4.
+- **Definition of done:** STP and loop cases agree with calibration; DNS/DHCP behaviour cases pass.
 
----
+## Phase 6: Cyber defence scenarios and synthetic telemetry (≈ 10 w)
 
-## Phase 2: Network configuration analysis, F2 (≈ 12 weeks)
+- **Business objective:** topology-faithful attack scenarios, synthetic telemetry, detection coverage, IDS/IPS coverage, endpoint populations.
+- **Functional scope:** FR-024, 039, 040, 099, 100.
+- **Technical requirements:** identity entities; playbook DSL; security engine on the kernel; OCSF generators per telemetry capability; endpoint groups; sensor coverage; Sigma evaluation; investigation workspace reuse; SIEM export safeguards.
+- **Affected components:** `engines/security`, `scenarios`, `vuln`, `exercises` (investigation reuse), UI.
+- **Dependencies:** Phases 1–3.
+- **Architectural decisions:** ADR-0009.
+- **Tasks:** identity model; five reference playbooks; generators; ground truth; scoring; sensors; Sigma; endpoint groups.
+- **Acceptance criteria:** AC-6.1 … AC-6.8.
+- **Automated testing:** precondition and control effects; OCSF schema validation; source consistency; determinism; endpoint-group scale.
+- **Security:** simulation labelling; export confirmation; no executable content.
+- **Migration:** legacy incident runs remain viewable.
+- **Risks/limitations:** realism limited to schema and causality; detection results are not production efficacy.
+- **Definition of done:** UC-07 passes; changing a firewall rule or EDR control changes the outcome and the emitted events.
 
-**Business objective.** First commercially differentiating slice: **replace a firewall without regressions (UC-04)**, then router replacement (UC-02) at F2. Network teams can submit a change from CI and get newly permitted and denied flows, session and route checks, and invariants.
+## Phase 7: Professional training (≈ 8 w)
 
-**Functional scope.** FR-013, 014, 015, 023, 033, 034, 035, 061 (config ops), 064 (F2), 067, 069, 074. NFR-07.
+- **Business objective:** practical professional training on realistic infrastructure, built on the scenario engine.
+- **Functional scope:** FR-104; reuse of teams, learning paths, competency and investigation.
+- **Technical requirements:** exercise format (scenario + objectives as checks + roles + injects); instructor controls (pause, inject, reveal); trainee actions as audited change-set ops and investigation actions; scoring from ground truth; debrief from causal logs; template estates; redacted copies of customer revisions.
+- **Affected components:** `training/`, `scenarios`, `exercises` (migration), UI.
+- **Dependencies:** Phases 1 and 6.
+- **Architectural decisions:** ADR-0013.
+- **Tasks:** exercise model; instructor and trainee UI; scoring; debrief; migration of frozen training data; three reference exercises (outage, change gone wrong, intrusion).
+- **Acceptance criteria:** AC-7.1 … AC-7.4.
+- **Automated testing:** objectives evaluated on state; topology changes alter expected outcomes; role permissions; migration counts.
+- **Security:** trainee isolation per workspace; training copies use redacted data only.
+- **Migration:** frozen teams, learning paths and competency records migrated.
+- **Risks/limitations:** training fidelity equals engine fidelity, and this is shown to trainees.
+- **Definition of done:** UC-T passes end to end with three reference exercises.
 
-**Technical requirements.**
-- Batfish service in Compose and Helm (pinned digest, internal network). Adapter with normalized result types. Snapshot builder and cache. Parse-coverage gate with stanza classifiers per profile.
-- Redaction pipeline per vendor profile (blocking prerequisite; Track O gate O-2).
-- Blob store abstraction (filesystem and S3 API) with envelope encryption.
-- Device, Interface, Link, Vlan, Vrf, Prefix, IpAddress, Zone entities; config extraction; neighbor import; NetBox adapter.
-- Vendor profiles: initial set ([DEVICE_CAPABILITY_MODEL §6](../architecture/DEVICE_CAPABILITY_MODEL.md)), each with reference cases.
-- CLI `cyberforge validate`.
+## Phase 8: Emulation and isolated execution tier (≈ 12 w, advanced optional)
 
-**Affected components.** `engines/network/`, `ingest/{device_configs,neighbors,netbox}`, `profiles/`, `platform/blobs`, `validation` checks, UI (zone-pair matrix, policy diff, path view), Helm/Compose.
-**Dependencies.** Phase 1; Track O gates O-1 (RLS) and O-2 (redaction) **before any customer config**; initial vendor set fixed by D-03 (Cisco IOS/IOS-XE, Arista EOS, PAN-OS, FRR).
-**Architectural decisions.** ADR-0004, ADR-0011.
-**Implementation tasks.**
-1. **Spike (2 weeks, go/no-go):** pinned Batfish on 3 example topologies (Cisco IOS, Arista EOS, PAN-OS, FRR) covering ACL diff, reachability, BGP sessions, fork deactivation. Measure memory and time, confirm question availability at the pinned version, and confirm the project maintenance status. Output: ADR-0004 confirmed or revised.
-2. Adapter, normalized types, coverage gate.
-3. Redaction plus fixtures per profile.
-4. Topology entities and extraction; L1 import; NetBox adapter.
-5. Checks: parse coverage, declared-flow reachability, differential reachability, newly permitted/denied, shadowed rules, sessions, critical prefixes, undefined references, interface-map completeness; F2 invariants.
-6. Ops: `edit_config`, `replace_device`, `add_device`, `remove_device`.
-7. Example environments 03, 07, 08 extended with real configs (FRR/EOS/PAN-OS syntax, fictional addressing).
-8. UI: policy diff, zone matrix, path explorer (revision-bound).
-9. Post-change verification (FR-067).
+- **Business objective:** opt-in higher fidelity for bounded, high-risk subgraphs; real services, microVM canaries and IDS execution; extended calibration.
+- **Functional scope:** FR-041, 102 (F4), 107–110.
+- **Technical requirements:** lab runner agent; `LabSpec` builder with FRR stubs; backends `nos-container`, `frr`, `linux-ns`, `linux-service`, `microvm`; probes; observation collection; isolation host; licence review of GPL tooling distribution.
+- **Affected components:** `engines/lab`, lab host deployment, UI.
+- **Dependencies:** Phase 2 (harness), Phases 5–6 for service and IDS use; D-07.
+- **Architectural decisions:** ADR-0007.
+- **Tasks:** runner; backends; probes; teardown verification; isolation probe; microVM pipeline; Suricata pipeline.
+- **Acceptance criteria:** AC-8.1 … AC-8.6.
+- **Automated testing:** nightly lab CI; isolation and cleanup verification.
+- **Security:** SECURITY_AND_ISOLATION §6; O-8.
+- **Migration:** none.
+- **Risks/limitations:** licensing, resource cost, indicative timing.
+- **Definition of done:** two vendor profiles calibrated against F4; subgraph emulation, microVM canary and IDS run complete with isolation verified.
 
-**Acceptance criteria.** AC-2.1 … AC-2.10.
-**Automated testing.** Reference cases per profile (expected results recorded from FRR/SR Linux emulation or documented vendor examples); a Batfish integration job in CI (service container); golden-file tests for normalized results; redaction fixtures with secret canaries that must never appear in DB or blobs (grep test); performance test on a 300-device synthetic topology recorded as a baseline, not a claim.
-**Security requirements.** Gates O-1/O-2; Batfish isolation test (unreachable from API pods and outside); blobs encrypted; no raw secret in logs.
-**Migration strategy.** None for legacy data. Network devices from legacy assets get a generic profile until configs are imported.
-**Risks and limitations.** Vendor coverage gaps (mitigated by the UNKNOWN gate, which may produce many UNKNOWNs for some customers; that is expected and honest). Batfish resource use. Batfish maintenance risk (spike plus abstraction). Customers without L1 data get the weaker inferred adjacency. Convergence and timing are not covered.
-**Definition of done.** UC-04 and UC-02 (F2 parts) pass end to end on reference topologies, with at least one regression case each producing `FAIL` with correct witnesses, and one unsupported-feature case producing `UNKNOWN`; CI integration works with exit codes.
-
----
-
-## Phase 3: Service-flow coupling, network SPOF, VLAN migration, comparison (≈ 8 weeks)
-
-**Business objective.** Connect network changes to business-service impact; find network-path SPOFs; support switch/VLAN migration and architecture alternatives (UC-03, UC-09 F2, UC-10).
-**Functional scope.** FR-017, 022, 032, 068; L2 lint checks; structured VLAN ops for profiles with renderers.
-**Technical requirements.** `FlowRequirement` entity; F2 → F1 coupling (`edge_ok`); three-valued propagation into services; fork-based SPOF with path-restricted candidates and budget; L2 consistency checks; renderer framework (Arista EOS and Cisco IOS first); branch comparison report.
-**Affected components.** `engines/logical`, `engines/network`, `validation`, `changes` (structured L2 ops), UI (service impact view, comparison).
-**Dependencies.** Phase 2.
-**Architectural decisions.** ADR-0008 (flow coupling semantics).
-**Implementation tasks.** Flow requirement model and UI; header expansion; coupling; SPOF network sweep; L2 lint; renderers; flow suggestions from observed evidence (review queue); comparison profile and report.
-**Acceptance criteria.** AC-3.1 … AC-3.6.
-**Automated testing.** Reference cases: a two-path topology where removing one path makes a service survive and removing both makes it fail (F2-derived); VLAN pruned from a trunk breaks a flow; UNKNOWN propagation to service level.
-**Security requirements.** Flow evidence import treated as sensitive; same redaction and encryption.
-**Migration strategy.** Optional promotion of `Requires` edges to `FlowRequirement` through a suggested change set (never automatic).
-**Risks and limitations.** Spanning tree not modeled (D-05: `NOT_EVALUATED`). Customers lack flow inventories; mitigated by zone-level invariants and flow suggestions.
-**Definition of done.** UC-03, UC-09 and UC-10 pass end to end; business-service verdicts change when, and only when, F2 flow verdicts change, on reference cases.
-
----
-
-## Phase 4: Temporal engine and change plans, F3 (≈ 10 weeks)
-
-**Business objective.** Answer "what happens during the change window": fleet patching waves (UC-05), failed firmware upgrade (UC-06), simultaneous changes (UC-11), router cutover windows (UC-02).
-**Functional scope.** FR-016, 036, 037, 042, 050 (full `univers`), 061 (fleet/firmware ops), 066.
-**Technical requirements.** Deterministic event kernel ([ADR-0005](../architecture/adr/0005-in-house-deterministic-event-kernel.md)); lifecycle machines from profiles; plan executor; wave planner (greedy, OR-Tools optional); composition and interactions; HA failover semantics including config divergence; Ansible facts import; vulnerability service on `univers`.
-**Affected components.** `engines/temporal`, `scenarios`, `vuln`, `changes`, `profiles`, UI (timeline view).
-**Dependencies.** Phases 1 and 3 (flow coupling for HA config divergence).
-**Architectural decisions.** ADR-0005, ADR-0010.
-**Implementation tasks.** Kernel and serialization; checkpoints; lifecycle handlers; plan model; wave planner; fleet and firmware ops; composition; timeline UI; `univers` migration of advisories.
-**Acceptance criteria.** AC-4.1 … AC-4.7.
-**Automated testing.** Analytic timelines (hand-computed outage windows); determinism test (same seed → byte-identical log); checkpoint/resume equivalence; property tests for wave feasibility (no wave violates k-of-n); version-range fixtures across deb/rpm/semver/pypi.
-**Security requirements.** Resource bounds on runs (events, duration, wall clock).
-**Migration strategy.** Advisories with literal versions converted to `vers:` exact matches; unconvertible ones flagged for review.
-**Risks and limitations.** All timings are declared assumptions (low confidence by default); reports must make that prominent. Wave optimization quality is heuristic.
-**Definition of done.** UC-05, UC-06 and UC-11 pass end to end with timelines whose every event has a causal chain to an input.
-
----
-
-## Phase 5: Disaster recovery validation (≈ 6 weeks)
-
-**Business objective.** Let continuity leads test DR plans against RTO/RPO with honest separation of "plan-consistent" from "verified" (UC-08).
-**Functional scope.** FR-018, 025, 038; frozen logical recovery labs replaced by DR scenarios.
-**Technical requirements.** Continuity entities; recovery procedures as plans; DR checks; restore-evidence import; evidence freshness policy.
-**Affected components.** `model`, `engines/temporal`, `scenarios`, `validation`, `reports`, UI.
-**Dependencies.** Phase 4.
-**Architectural decisions.** No new ADR.
-**Implementation tasks.** Entities; procedure editor; DR checks; evidence import and freshness; DR report section; retire legacy recovery routes.
-**Acceptance criteria.** AC-5.1 … AC-5.5.
-**Automated testing.** Reference DR scenarios with analytic RPO/RTO; a circular-dependency case (backup authenticates via the failed IdP); a stale-evidence case.
-**Security requirements.** Evidence attachments scanned for size and type; stored encrypted.
-**Migration strategy.** Legacy recovery scenarios are archived as read-only exercise history.
-**Risks and limitations.** Plan validation is only as good as declared parameters; F5 evidence depends on customer process.
-**Definition of done.** UC-08 passes end to end; the report never says "verified" without F5 evidence newer than the freshness policy.
-
----
-
-## Phase 6: Security scenarios and synthetic telemetry (≈ 10 weeks)
-
-**Business objective.** Topology-faithful defensive practice and detection-coverage testing (UC-07), and reachability-aware exposure (FR-053/054).
-**Functional scope.** FR-024, 039, 040, 053, 054; replaces the frozen custom incident.
-**Technical requirements.** Identity entities; playbook format (ATT&CK technique IDs, preconditions, effects); security engine on the F3 kernel; OCSF event generators per telemetry capability; seeded background noise; investigation workspace (existing `investigation.py` provenance model); optional pySigma evaluation; NDJSON export with safeguards.
-**Affected components.** `engines/security`, `scenarios`, `vuln` (exposure), `exercises` (investigation reuse), UI.
-**Dependencies.** Phases 2–4.
-**Architectural decisions.** ADR-0009.
-**Implementation tasks.** Identity model; playbook DSL and 5 reference playbooks; generators; ground truth; scoring against ground truth; Sigma integration; exposure analysis and deltas.
-**Acceptance criteria.** AC-6.1 … AC-6.6.
-**Automated testing.** Precondition tests (blocked by firewall or EDR → different outcome and events); OCSF schema validation; event-source consistency (no EDR event from a host without EDR); determinism.
-**Security requirements.** Synthetic-data labeling; export confirmation; no executable content.
-**Migration strategy.** Legacy incident runs remain viewable; new runs use scenarios.
-**Risks and limitations.** Realism is limited to schema and causality; detection results do not measure production efficacy.
-**Definition of done.** UC-07 passes end to end; changing a firewall rule or EDR control in a change set changes the adversary outcome and the emitted events on reference cases.
-
----
-
-## Phase 7: Emulation tier, F4 (optional, ≈ 10 weeks)
-
-**Business objective.** Calibrate F2 per vendor and offer optional high-fidelity validation of bounded subgraphs for high-risk changes.
-**Functional scope.** FR-041; optional VM canaries for UC-05.
-**Technical requirements.** Emulation runner agent; lab spec generation from a subgraph with FRR stubs; containerlab orchestration; probes; evidence collection; strict isolation host.
-**Dependencies.** Phase 2; D-07 (internal calibration first; commercial offering decided after Phase 4).
-**Architectural decisions.** ADR-0007.
-**Acceptance criteria.** AC-7.1 … AC-7.4.
-**Automated testing.** Emulation reference runs in a dedicated CI runner (nightly); isolation probe; cleanup verification.
-**Security requirements.** SECURITY_AND_ISOLATION §6.
-**Risks and limitations.** Vendor image licensing; resource cost; timing indicative only.
-**Definition of done.** At least two vendor profiles have F2 reference cases calibrated against F4 runs; an optional subgraph emulation completes and is cleaned up with isolation verified.
-
----
-
-## Track O: Operations and security gates (continuous)
+## Track O: Operations and security gates
 
 | Gate | Content | Required before |
 |---|---|---|
-| O-1 | PostgreSQL RLS, role separation, cross-tenant test matrix | Any customer data (Phase 2 configs, or earlier pilots) |
-| O-2 | Config redaction per profile with canary tests | Any customer configs |
-| O-3 | Release provenance: one digest built, scanned, SBOM'd, signed, approved (audit P0.3) | First production pilot |
-| O-4 | Backup/restore of the platform DB with RPO/RTO measured; schema upgrade rehearsal | First production pilot |
-| O-5 | Performance envelope measured (NFR-02/03) on declared hardware, mixed load including analysis jobs | General availability |
-| O-6 | Platform SLIs and alerts (job lag, worker liveness, Batfish health, pool saturation, webhook failures, retention sweep) | General availability |
+| O-1 | RLS, role separation, cross-tenant matrix | Any customer data |
+| O-2 | Keyed redaction, key custody, canary and dictionary-resistance tests | Any customer configs |
+| O-3 | Release provenance (one digest built, scanned, SBOM'd, signed, approved) | First pilot |
+| O-4 | Platform DB backup/restore with measured RPO/RTO; upgrade rehearsal | First pilot |
+| O-5 | Measured performance envelope (NFR-02/03) incl. analysis and simulation jobs | GA |
+| O-6 | Platform SLIs and alerts (job lag, workers, Batfish, pool, webhooks, retention, KEK unwrap anomalies) | GA |
 | O-7 | Retire custom OS backports when vendor packages pass gates | When available |
-| O-8 | Emulation isolation probe on the target host | Phase 7 in production |
+| O-8 | Lab-tier isolation probe on the target host | Phase 8 in production |
+| O-9 | Licence review: GPL tooling in the lab tier; Sigma rule content (DRL) and pySigma (LGPL) | Phase 6 (Sigma) / Phase 8 customer release |

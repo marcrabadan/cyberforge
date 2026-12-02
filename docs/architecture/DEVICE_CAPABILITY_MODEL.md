@@ -1,46 +1,41 @@
 # Device capability model and vendor profiles
 
-**Status:** Approved (2026-12-02). **Related:** [INFRASTRUCTURE_DOMAIN_MODEL](INFRASTRUCTURE_DOMAIN_MODEL.md), [SIMULATION_FIDELITY](SIMULATION_FIDELITY.md), [NETWORK_SIMULATION](NETWORK_SIMULATION.md).
+**Status:** Proposed. Revised in the corrective review: capabilities mapped to engines through the registry (ADR-0014); L2/STP, services, capacity, inspection, endpoint and hardware capabilities added. **Related:** [INFRASTRUCTURE_DOMAIN_MODEL](INFRASTRUCTURE_DOMAIN_MODEL.md), [SIMULATION_FIDELITY](SIMULATION_FIDELITY.md), [NETWORK_SIMULATION](NETWORK_SIMULATION.md).
 
 ## 1. Problem
 
-Today the asset `type` affects only placement validation (`core.placement_errors`). A router and a server fail identically, and there is no way to say what a device *does* or which engine can evaluate it. The capability model makes behavior explicit, per device, with a fidelity per capability.
+Today the asset `type` affects only placement validation, so a router and a server fail identically. The capability model states what each device or workload *does* and which engines can evaluate it, at which fidelity. Through the engine registry it is also the mechanism that keeps the model stable when engines are added: a new engine registers coverage for existing capabilities and needs no model change.
 
 ## 2. Concepts
 
-- **Capability:** a named behavior a device or workload can have, with a schema of the attributes it needs and the engines that evaluate it.
-- **Vendor profile:** a data file describing a platform (vendor + OS family + version range). It declares supported capabilities, the fidelity achievable per capability, parser mapping, lifecycle state machine and default timing assumptions.
-- **Effective capabilities** of a device are the profile's capabilities, intersected with what the device's configuration actually enables (e.g. BGP configured), plus capabilities declared on the device. Each capability carries its provenance.
+- **Capability:** a named behaviour with an attribute schema. The engine registry maps each capability and question kind to engines.
+- **Vendor profile:** data describing a platform (vendor, OS family, version range): supported capabilities with fidelity and reference cases, extractors and renderers, lifecycle state machine, default assumptions.
+- **Hardware profile:** data describing a hardware model (ports, speeds, media, PSU redundancy) for replacement checks.
+- **Effective capabilities** = profile capabilities ∩ what the configuration enables, plus declared capabilities, each with provenance.
 
-Capabilities are **not** classes in code. They are data that engines query: `device.has("routing.bgp")`, `profile.fidelity("security.stateful_filter")`.
+## 3. Capability catalogue
 
-## 3. Capability catalogue (initial)
+| Capability | Evaluating engines (fidelity) | Phase |
+|---|---|---|
+| `forwarding.l3`, `routing.static/ospf/isis/bgp` | Batfish (F2); FRR/NOS lab (F4); BGP hygiene lint (F0) | 2 |
+| `security.acl`, `security.stateful_filter`, `security.nat` | Batfish (F2) | 2 |
+| `security.app_inspection` (App-ID, URL, IPS in policy) | none. Contributes `UNKNOWN` to affected flow verdicts | – |
+| `forwarding.l2` (VLANs, trunks, LAG) | L2 engine (F2); Linux bridge lab (F4) | 2 |
+| `l2.stp` (802.1D, RSTP, MSTP, PVST+) | L2 engine steady state (F2); Linux bridge/mstpd, NOS lab (F4) | 5 |
+| `lb.virtual_server` | Batfish where supported (F2); pool as k-of-n (F1) | 2 |
+| `ha.active_passive` / `ha.active_active` | Logical (F1), temporal (F3) | 1 |
+| `compute.host_workloads` (+ declared CPU/RAM) | Logical (F1); capacity (F2 declared) | 1 / 4 |
+| `lifecycle.reboot`, `lifecycle.firmware_upgrade`, `lifecycle.package_update` | Temporal (F3); microVM canary (F4) | 1 / 8 |
+| `service.dns`, `service.dhcp` | Logical + reachability (F1/F2, Ph 3); services engine (F2, Ph 5); real BIND/Unbound/Kea (F4, Ph 8) | 3–8 |
+| `service.ntp`, `service.idp`, `service.backup`, `service.pki` | Logical (F1); DR checks (F3, Ph 4) | 1 / 4 |
+| `host.listeners`, `host.firewall` | Services engine / Batfish host model where supported (F2) | 5 |
+| `inspection.ids`, `inspection.ips` | Sensor coverage over paths (F2); Sigma on synthetic telemetry (F3); Suricata in the lab (F4) | 6 / 8 |
+| `telemetry.source.<kind>` (edr, fw-log, auth-log, dns-log, netflow) | Security engine (F3 synthetic) | 6 |
+| `endpoint.group` | Logical, security, DHCP sizing | 5–6 |
 
-| Capability | Meaning | Evaluating engines (fidelity) | Required inputs |
-|---|---|---|---|
-| `forwarding.l2` | Bridges frames between interfaces by VLAN | NET (F2, adjacency only), F0 L2 lint | interfaces, VLANs, L1 links |
-| `forwarding.l3` | Routes packets using a FIB | NET (F2) | config |
-| `routing.static` | Static routes | NET (F2) | config |
-| `routing.ospf` / `routing.isis` | IGP | NET (F2) | config, L1 links |
-| `routing.bgp` | BGP speaker | NET (F2), F0 lint (existing BGP hygiene rules) | config or declared peers |
-| `security.acl` | Stateless packet filters | NET (F2) | config |
-| `security.stateful_filter` | Zone-based stateful firewall | NET (F2) | config, zone map |
-| `security.nat` | Address translation | NET (F2, supported forms) | config |
-| `security.app_inspection` | App-ID / URL / IPS | **none**. Always contributes `UNKNOWN` to dependent flow verdicts | – |
-| `lb.virtual_server` | VIP to pool | NET (F2 where supported), F1 (pool as k-of-n) | config or declared pool |
-| `ha.active_passive` / `ha.active_active` | Device redundancy | F1 (k-of-n), F3 (failover timer) | `HaGroup` |
-| `compute.host_workloads` | Hosts VMs/containers/apps | F1 | placement requirements |
-| `lifecycle.reboot` | Can be rebooted with an outage of `reboot_duration` | F3 | profile default or declared |
-| `lifecycle.firmware_upgrade` | Firmware upgrade state machine (§4) | F3 | profile |
-| `lifecycle.package_update` | OS/package update (with optional reboot) | F3, VLN | packages |
-| `service.dns`, `service.dhcp`, `service.ntp`, `service.idp`, `service.backup` | Infrastructure service roles | F1, SEC (log sources) | `InfraService` |
-| `telemetry.source.<kind>` | Emits security telemetry of a kind (edr, fw-log, auth-log, dns-log, netflow) | SEC (F3 synthetic) | `SecurityControl` |
+A capability without an engine at the required fidelity contributes `NOT_EVALUATED`, and therefore `INCOMPLETE` if gating.
 
-New capabilities require a schema, an evaluating engine and reference cases. A capability without an engine may be *declared* (for documentation) but contributes `NOT_EVALUATED`.
-
-## 4. Lifecycle state machines (F3)
-
-Profiles declare state machines used by the temporal engine. The common base:
+## 4. Lifecycle state machines (F3, Phase 1)
 
 ```mermaid
 stateDiagram-v2
@@ -56,70 +51,56 @@ stateDiagram-v2
   rebooting --> failed: boot_loop | hw_fault
   verifying --> failed: config_loss | checks_fail
   failed --> rebooting: rollback(rollback_duration)
-  failed --> replaced: rma
+  failed --> replaced: rma / replace_device
   replaced --> in_service
 ```
 
-- **Availability mapping:** `in_service` → up. `draining` → up for existing flows; new-connection semantics are declared per profile. All other states → down.
-- **Failure modes** (`boot_loop`, `config_loss`, `hw_fault`, `checks_fail`) are **never chosen randomly by default**. A scenario injects them explicitly. Optional Monte Carlo runs require a seed and declared probabilities, and are labeled as such.
-- `config_loss` reverts the device to the profile's `factory_config` behavior. At F2 that means the device forwards nothing until restored.
+`in_service` = up; `draining` = up for existing flows (new-connection semantics per profile); all other states = down. Failure modes are injected explicitly by scenarios. Optional Monte Carlo runs require a seed and declared probabilities, and are labelled as such. `config_loss` makes the device forward nothing at F2 until it is restored.
 
 ## 5. Vendor profile format
 
-Profiles live in `cyberforge/profiles/*.yaml` (shipped) and `workspace profiles` (admin-uploaded), validated by `schemas/vendor-profile.v1.json`.
-
 ```yaml
-id: paloalto.panos.10
-vendor: Palo Alto Networks
-os_family: PAN-OS
-versions: ">=10.0,<12.0"
-device_roles: [firewall]
-batfish:
-  config_format: PALO_ALTO          # passed through; Batfish infers format from content
-  min_engine_version: "2025.x"      # pinned per CyberForge release
+id: arista.eos.4
+vendor: Arista
+os_family: EOS
+versions: ">=4.28,<5.0"
+device_roles: [switch, router]
+engines:
+  batfish: {config_format: ARISTA}
+  l2: {extractor: eos-l2-v1}          # interface L2 config, STP settings (Phase 5)
 capabilities:
-  forwarding.l3:            {fidelity: F2, reference_cases: [pan-basic-routing]}
-  routing.static:           {fidelity: F2}
-  routing.bgp:              {fidelity: F2, notes: "Feature coverage per Batfish; see parse warnings"}
-  security.stateful_filter: {fidelity: F2, reference_cases: [pan-zone-policy]}
-  security.nat:             {fidelity: F2}
-  security.app_inspection:  {fidelity: none}
-  ha.active_passive:        {fidelity: F3}
+  forwarding.l3:   {fidelity: F2, reference_cases: [eos-basic-routing]}
+  routing.bgp:     {fidelity: F2, reference_cases: [eos-ebgp-pair]}
+  security.acl:    {fidelity: F2, reference_cases: [eos-acl-diff]}
+  forwarding.l2:   {fidelity: F2, reference_cases: [eos-vlan-trunk]}
+  l2.stp:          {fidelity: none}   # becomes F2 only when Phase 5 reference cases pass
+  ha.active_active: {fidelity: F3}
   lifecycle.firmware_upgrade: {fidelity: F3}
-assumptions:                       # defaults; every use is listed in the run envelope
-  reboot_duration: {value: PT8M,  source: "vendor-profile-default", confidence: low}
-  ha_failover_timer: {value: PT3S, source: "vendor-profile-default", confidence: low}
-  session_sync_default: false
-  upgrade_duration: {value: PT25M, source: "vendor-profile-default", confidence: low}
-lifecycle:
-  failure_modes: [boot_loop, config_loss, checks_fail]
-  rollback_duration: {value: PT20M, source: "vendor-profile-default", confidence: low}
-renderers: []                       # structured-op → config renderers (UC-03); empty = raw edits only
-known_unsupported:
-  - "App-ID / User-ID / URL filtering in security rules (treated as UNKNOWN)"
+assumptions:
+  reboot_duration:     {value: PT6M,  source: vendor-profile-default, confidence: low}
+  upgrade_duration:    {value: PT20M, source: vendor-profile-default, confidence: low}
+  stp_pathcost_method: {value: long,  source: vendor-documentation,  confidence: medium}
+lifecycle: {failure_modes: [boot_loop, config_loss, checks_fail], rollback_duration: {value: PT15M, confidence: low}}
+renderers: [vlan-membership-v1]
+known_unsupported: ["MLAG peer-link control plane (consistency lint only)"]
 ```
 
 **Rules.**
-1. A profile may claim `fidelity: F2` for a capability only if it names passing `reference_cases` ([SIMULATION_FIDELITY §7](SIMULATION_FIDELITY.md)). CI enforces this.
-2. Default assumptions carry `confidence: low` unless backed by cited vendor documentation or F5 evidence. Low-confidence defaults are highlighted in reports.
-3. A device whose configuration format Batfish cannot parse, or that has no matching profile, falls back to the `generic.<role>` profile: F0/F1 only, all F2 checks `NOT_EVALUATED`.
+1. A profile may claim a fidelity for a capability **only** with named, passing reference cases (CI-enforced).
+2. Default assumptions are `confidence: low` unless backed by cited documentation or F5 evidence, and are highlighted in reports.
+3. Unknown platforms fall back to `generic.<role>`: F0/F1/F3 only. F2 gating checks are `NOT_EVALUATED`, so preflight fails or the run is `INCOMPLETE`. Never `PASS`.
 
-## 6. Initial profile set (Phase 2–3)
+## 6. Initial profile set (subject to spike S1; decision D-03)
 
-Chosen by Batfish support strength and the availability of free images for F4 reference cases. The list is to be confirmed in the Phase 2 spike against the then-current Batfish `supported_devices` documentation:
-
-| Profile | Why | F4 reference image |
+| Profile | Reason | F4 calibration source |
 |---|---|---|
-| Cisco IOS/IOS-XE, NX-OS | Most common enterprise routing/switching | Licensed only, so reference cases come from documentation examples |
-| Arista EOS | Common in DC fabrics | cEOS (free registration) |
-| Juniper Junos (incl. SRX) | Routing and firewall | cRPD/vJunos (license terms to confirm) |
-| Palo Alto PAN-OS | Leading enterprise firewall | none (licensed). Reference cases from documentation plus customer pilot. |
-| Fortinet FortiOS | Common firewall; Batfish support is narrower, to be verified | none |
-| FRR / Cumulus / SONiC | Free, emulatable baselines for reference cases | FRR, SONiC-VS |
-| Linux server (generic) | Compute fleet lifecycle | n/a (F3 only) |
+| Cisco IOS/IOS-XE (+ NX-OS later) | Most common enterprise routing and switching | Documentation examples (images licensed) |
+| Arista EOS | Data-centre fabrics | cEOS under Arista's terms |
+| Palo Alto PAN-OS | Leading enterprise firewall | Documentation and customer pilot |
+| FRR / generic Linux router | Free baseline; calibration | FRR in CI harness |
+| Linux server (generic) | Fleet lifecycle (F3) | microVM in Phase 8 |
+| Juniper Junos/SRX, Fortinet FortiOS | After the spike confirms coverage | – |
 
 ## 7. Limitations
 
-- Profiles describe **what CyberForge can evaluate**, not vendor feature parity.
-- Hardware limits (TCAM, FIB size, port buffers), licensing state and software defects are not modeled.
-- Timing defaults are placeholders to be overridden. Reports must show them.
+Profiles describe what CyberForge can evaluate, not vendor feature parity. Hardware limits (TCAM, FIB size, buffers), licensing state and software defects are not modelled. Timing defaults are placeholders to be overridden, and reports show them.

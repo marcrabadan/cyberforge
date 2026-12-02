@@ -1,17 +1,18 @@
 # Target architecture
 
-**Status:** Approved (2026-12-02). **Related ADRs:** all of them (`adr/`). **Defers to:** [SIMULATION_FIDELITY](SIMULATION_FIDELITY.md).
+**Status:** Proposed. Revised in the corrective review. **Related ADRs:** all (`adr/`). **Defers to:** [SIMULATION_FIDELITY](SIMULATION_FIDELITY.md). **Product identity:** [MASTER_SPEC_RECONCILIATION §3](MASTER_SPEC_RECONCILIATION.md).
 
 ## 1. Architectural drivers
 
 | Driver | Consequence |
 |---|---|
-| Change validation is the primary workflow | Versioned model, change sets and differential analysis are the core abstractions, not snapshots of a document |
-| Credibility over breadth | Multi-fidelity engines with a mandatory result envelope; reuse proven engines (Batfish) instead of building a proprietary network simulator |
-| Self-hostable, modest footprint, regulated customers | Modular monolith, PostgreSQL, no message broker, no mandatory cloud services; air-gapped install possible |
-| Sensitive inputs (device configs, topology) | Redaction at ingest, encryption at rest, database-enforced tenancy, analysis engines on an internal network only |
-| Long-running analysis (seconds to minutes) | Asynchronous jobs with a durable queue; the API never blocks on engines |
-| Small team | Few deployables, one language for the product core (Python), one external engine image (Batfish, JVM) |
+| CyberForge is an infrastructure **simulation**, architecture **validation** and cyber **defence** platform | One unified model and one engine stack serve three pillars: Simulation Workbench, change and architecture validation, defence and training |
+| Credibility over breadth | Multi-fidelity engines behind one contract; mandatory result envelope; verdict aggregation that can never `PASS` unevaluated gating checks |
+| Extensibility without model replacement | Engine contract and capability registry ([ADR-0014](adr/0014-engine-contract-and-capability-registry.md)); engines read model views and never own facts |
+| Reuse proven engines where they exist | Batfish for L3 analysis; FRR, Linux bridges and namespaces, real services and microVMs in the lab tier; in-house only where nothing suitable exists (event kernel, L2/STP steady state, flow-level capacity) |
+| Self-hostable, modest footprint, regulated customers | Modular monolith, PostgreSQL, no broker, air-gapped install possible |
+| Sensitive inputs (device configs, topology) | Keyed redaction at ingest, separate key custody, encryption at rest, RLS, internal-only engines |
+| Long-running analysis and simulation | Asynchronous jobs; the API never blocks on engines; no external I/O inside DB transactions |
 
 ## 2. System context
 
@@ -21,195 +22,203 @@ flowchart LR
     NE[Network / platform engineers]
     SA[Security architects]
     CAB[Change managers / CAB]
-    SOC[SOC analysts]
+    RES[Resilience / DR leads]
+    SOC[SOC analysts / trainees / instructors]
   end
-  subgraph Sources[Customer sources - pushed or uploaded, never scanned]
+  subgraph Sources[Customer sources - imported, never actively scanned]
     CFG[Device config repos / backups]
-    NB[NetBox / Nautobot]
-    CMDB[CMDB CSV export]
+    NB[NetBox / Nautobot / CMDB]
     IAC[IaC: K8s, Terraform plan, Compose, Ansible]
-    SBOM[SBOM / installed software]
-    EVD[Restore tests, flow logs, hit counts]
+    SBOM[SBOM / installed software / Ansible facts]
+    EVD[Restore tests, flow logs, hit counts, CI test results]
   end
   CF[(CyberForge)]
   IDP[Enterprise IdP - OIDC / SCIM]
   CI[CI/CD and change tooling]
   SIEM[SIEM - optional synthetic event export]
-  ADV[Advisory feeds: NVD, KEV, EPSS, OSV - opt-in]
+  ADV[Advisory feeds - opt-in]
+  KMS[KMS / HSM - key custody]
   Users --> CF
   Sources --> CF
   IDP --> CF
   CI <-->|change set in, verdict out| CF
-  CF -->|webhooks, exports| CI
   CF -.-> SIEM
-  CF -.->|consented, public identifiers only| ADV
+  CF -.->|consented public identifiers| ADV
+  CF -->|wrap / unwrap keys| KMS
 ```
 
-CyberForge **never connects to customer production devices** in the target scope. Collection is the customer's tooling's job (Oxidized/RANCID/NetBox/SuzieQ/Ansible), and CyberForge imports its output.
+CyberForge never connects to customer production devices.
 
 ## 3. Containers and modules
 
 ```mermaid
 flowchart TB
-  UI[Web UI - TypeScript SPA + frozen legacy console]
-  CLI[cyberforge CLI - CI integration]
+  UI[Web UI - Simulation Workbench, Validation, Defence, Training]
+  CLI[cyberforge CLI]
   subgraph APP[cyberforge image - one codebase]
-    API[API role - FastAPI /api/v2 + /api legacy]
-    WRK[Worker role - job execution]
+    API[API role]
+    WRK[Worker role: ingest, analysis, simulation]
   end
   PG[(PostgreSQL - model, runs, jobs, audit; RLS)]
-  BLOB[(Blob store - encrypted configs, run artifacts; filesystem or S3 API)]
-  BF[Batfish service - internal only]
-  EMU[Emulation runner - Phase 7, optional, separate host/cluster]
+  BLOB[(Blob store - encrypted configs and artifacts)]
+  BF[Batfish - internal only]
+  LAB[Lab runner host - Phase 2 CI harness; Phase 8 opt-in tier]
+  EXT[External simulators - optional, e.g. ns-3 adapter]
   UI --> API
   CLI --> API
-  API --> PG
-  API --> BLOB
-  WRK --> PG
-  WRK --> BLOB
-  WRK --> BF
-  WRK -.-> EMU
+  API --> PG & BLOB
+  WRK --> PG & BLOB
+  WRK -->|service class| BF
+  WRK -.->|service class| EXT
+  WRK -.->|lab class| LAB
 ```
 
-| Container | Responsibility | Scaling | Notes |
-|---|---|---|---|
-| **API role** | Authentication, authorization, commands and queries, job submission, result retrieval, SSE progress | Horizontal, stateless | Same image as worker; `cyberforge serve` |
-| **Worker role** | Executes jobs: imports, validation, engine runs, reports, webhooks, retention | Horizontal; per-job-type concurrency | `cyberforge worker --queues=analysis,ingest,default` |
-| **PostgreSQL** | System of record; job queue; RLS for tenancy | Vertical, plus a read replica if needed | SQLite remains supported **only** for single-user development, without Batfish features |
-| **Blob store** | Raw (redacted) configs, Batfish snapshot bundles, large run artifacts, exported reports | Filesystem (single node) or any S3-compatible API | Envelope-encrypted per workspace |
-| **Batfish** | F2 network analysis | One or more instances; workers hold a lease per snapshot | Pinned image digest; no ingress except from workers ([ADR-0004](adr/0004-batfish-for-configuration-analysis.md)) |
-| **Emulation runner** | F4 subgraph emulation with containerlab | Dedicated host(s) | Optional; Phase 7 ([ADR-0007](adr/0007-emulation-tier-deferred.md)) |
+| Container | Responsibility | Notes |
+|---|---|---|
+| **API role** | Authn/authz, commands and queries, preflight, job submission, results, SSE | Stateless; **no access to redaction keys** |
+| **Worker role** | Ingest (incl. redaction), engine execution, scenarios, reports, webhooks, retention | Per-queue concurrency. The ingest queue is the only holder of unwrapped redaction keys. |
+| **PostgreSQL** | System of record, job queue, RLS | SQLite only for single-user development without F2 engines |
+| **Blob store** | Redacted configs, snapshot bundles, artifacts | Filesystem or S3 API; per-workspace envelope encryption |
+| **Batfish** | L3 configuration analysis (F2) | Pinned digest, internal-only, behind the engine contract ([ADR-0004](adr/0004-batfish-for-configuration-analysis.md)) |
+| **Lab runner** | F4 emulation and isolated execution: containerlab, FRR, Linux namespaces and bridges, real services, microVMs | Phase 2: CI calibration harness only. Phase 8: opt-in customer tier on a dedicated host ([ADR-0007](adr/0007-emulation-and-isolated-execution-tier.md)). |
+| **External simulators** | Optional adapters (e.g. packet-level) | EXTERNAL INTEGRATION; registered through the engine contract |
 
-### 3.1 Python package layout (modular monolith)
+### 3.1 Package layout (modular monolith)
 
 ```
 cyberforge/
-  platform/      auth (oidc, access, provisioning/SCIM), tenancy, audit, http guard, settings, telemetry
-  model/         entities, revision store, branches, whole-revision validation, diff
-  ingest/        adapters: csv, netbox, device_configs, neighbors, iac/{k8s,compose,terraform,ansible}, sbom, evidence
-  changes/       change-set ops, composition, conflict detection, application to revisions
+  platform/      auth (oidc, access, SCIM), tenancy/RLS, audit, http guard, settings, telemetry, keys (KEK/DEK, redaction keys)
+  model/         entities, manifests, revisions, branches, whole-revision validation, diff, ModelView
+  ingest/        adapters (csv, netbox, device_configs, neighbors, iac/*, sbom, facts, evidence) + redaction
+  changes/       change-set ops, composition, conflicts, materialization, risk acceptance
   engines/
-    logical/     F1 (from core.propagate), requirement evaluation, SPOF, common-mode
-    network/     F2 Batfish adapter: snapshot builder, question runners, result normalization
-    temporal/    F3 event kernel, plan executor, lifecycle state machines
-    security/    adversary playbooks, synthetic OCSF telemetry
-  vuln/          advisory store, univers matching, applicability, exposure
-  validation/    check registry, invariants, verdict aggregation, analysis profiles
-  scenarios/     scenario definitions and runs (failure, DR, security)
-  jobs/          queue, worker loop, leases, retries
-  reports/       report assembly, exports
-  api/v2/        routers per bounded context; api/legacy/ frozen v1 routes
-  exercises/     FROZEN legacy training (incidents, missions, learning)
+    contract.py  Engine protocol, normalized result types, registry
+    logical/     F1 requirements solver, SPOF, common-mode
+    temporal/    F3 event kernel, plan executor, lifecycle machines, scenario runtime
+    network/     F2 Batfish adapter (L3)
+    l2/          F2 in-house L2 domains (MVP), STP and loops (Phase 5)
+    services/    F2 DNS resolution, DHCP scopes, host listeners (Phase 5)
+    capacity/    F2 flow-level utilization, latency, compute N+1, declared cost (Phase 4)
+    security/    F3 adversary playbooks, synthetic OCSF telemetry (Phase 6)
+    lab/         F4 lab runner client and LabSpec builder
+  vuln/          advisories, univers matching, applicability, exposure
+  validation/    checks, profiles, preflight, invariants, aggregation
+  scenarios/     scenario DSL, runs, checkpoints, branching (Simulation Workbench backend)
+  training/      Phase 7: exercises on the scenario engine (reuses teams, learning, investigation)
+  jobs/  reports/  api/v2/  api/legacy/
+  exercises/     FROZEN legacy authored training
 ```
 
-**Dependency rule:** `engines/*` depend only on `model` read interfaces and their own libraries. They never import `api`, `jobs` or `platform`. `validation` orchestrates engines. `api` depends on everything but contains no domain logic. This rule is enforced with an import-linter contract in CI.
+**Dependency rule** (import-linter in CI): `engines/*` depend only on `engines/contract` and `model` read interfaces. `validation`, `scenarios` and `training` orchestrate engines through the registry only. `api` contains no domain logic.
 
-## 4. Data flow of a change validation
+## 4. Three workflows, one engine stack
+
+| Workflow | Entry | Orchestrator | Engines | Output |
+|---|---|---|---|---|
+| **Simulation Workbench** (Simulate) | Scenario on any revision | `scenarios` | Temporal kernel as conductor; F1/F2 engines on state changes; recorded F4/F5 observations as parameters | Event log, state intervals, service timelines, checkpoints, branches |
+| **Change and architecture validation** (Validate) | Change set + profile | `validation` | Any registered engines per profile; plan execution through the scenario runtime | Verdicts, witnesses, report |
+| **Defence and training** (Defend) | Security scenario, exposure analysis, exercise | `scenarios`, `vuln`, `training` | Security engine, network/L2 engines, temporal kernel | Adversary state, synthetic telemetry, exposure, exercise records |
+
+## 5. Data flow of a change validation
 
 ```mermaid
 sequenceDiagram
   participant U as User/CLI
   participant A as API
-  participant Q as Job queue (PG)
+  participant Q as Job queue
   participant W as Worker
-  participant B as Batfish
-  U->>A: POST /v2/workspaces/{w}/change-sets (base_revision, ops[])
-  A->>A: authorize, validate op schema
-  A->>Q: enqueue materialize(change_set)
-  W->>Q: claim (SKIP LOCKED, lease)
-  W->>W: apply ops → prospective revision; whole-revision validation
-  W->>Q: settle; enqueue validate(change_set, profile)
-  W->>B: init/fork snapshots (baseline cached by revision hash)
-  W->>B: questions (reachability diff, filters, sessions…)
-  W->>W: logical/temporal checks, invariants, verdict aggregation
-  W->>Q: settle; persist analysis run (immutable) + envelope
-  A-->>U: SSE progress / GET run → verdict + envelope
+  participant R as Engine registry
+  participant E as Engines (logical, temporal, Batfish, L2, ...)
+  U->>A: POST change-set (base_revision_id, ops)
+  A->>Q: enqueue materialize
+  W->>W: apply ops → prospective manifest; whole-revision validation; no-op rule
+  W->>W: create revision (ULID, manifest_id, parent, digest)
+  U->>A: POST validations (profile)
+  A->>R: preflight (capabilities × scope)
+  alt gating check not evaluable and allow_incomplete=false
+    A-->>U: 422 profile-not-runnable (missing engines/capabilities)
+  else
+    A->>Q: enqueue validate
+    W->>R: plan per engine
+    W->>E: execute (cached by manifest_id where possible)
+    W->>W: aggregate (FAIL > INCOMPLETE > UNKNOWN > PASS), persist immutable run
+    A-->>U: SSE progress / run with envelope
+  end
 ```
 
-Long external calls (Batfish) never run inside a database transaction (fixes audit A10).
-
-## 5. Persistence architecture
-
-See [ADR-0002](adr/0002-immutable-model-revisions-and-change-sets.md) and [INFRASTRUCTURE_DOMAIN_MODEL §5](INFRASTRUCTURE_DOMAIN_MODEL.md).
+## 6. Persistence architecture
 
 | Table group | Shape | Mutability |
 |---|---|---|
-| `workspaces`, `branches` | Rows; a branch points to a revision | Branch pointer updated with compare-and-swap on the expected head |
-| `revisions` | `(id = sha256 of canonical manifest, workspace_id, parent_ids[], created_by, created_at, manifest_digest)` | Immutable |
-| `entity_versions` | `(content_hash PK, kind, natural_key, body JSONB)`, content-addressed and deduplicated across revisions | Immutable |
-| `revision_entities` | `(revision_id, entity_id, content_hash)` | Immutable |
-| `change_sets` | Ops JSONB, base revision, state machine, author, approvals | Ops immutable once `submitted` |
-| `analysis_runs`, `check_results` | Envelope plus results; reference revisions | Immutable once `completed` |
-| `scenario_runs`, `sim_events` | Event log (append-only), checkpoints | Append-only |
+| `workspaces`, `branches` | Branch → `revision_id` | Pointer updated by compare-and-swap |
+| `entity_versions` | `(content_hash PK, kind, natural_key, body JSONB)` | Immutable, deduplicated |
+| `manifests` | `(manifest_id = sha256(canonical manifest) PK, entry count)` and `manifest_entries(manifest_id, entity_id, content_hash)` | Immutable, deduplicated |
+| `revisions` | `(revision_id ULID PK, workspace_id, manifest_id FK, parent_revision_ids[], change_set_id, author, created_at, revision_digest)` | Immutable; the runtime role has INSERT only |
+| `change_sets` | Ops, base revision, state, author, approvals, risk acceptances | Ops immutable once submitted |
+| `analysis_runs`, `check_results` | Envelope and results; reference `revision_id` and `manifest_id` | Immutable once completed |
+| `engine_cache` | Keyed by `(engine, version, manifest_id(s), parameters_digest)` | Derived; evictable |
+| `scenario_runs`, `sim_events`, `checkpoints` | Append-only event log and serialized kernel states | Append-only |
+| `observations` | F4/F5 evidence with provenance | Immutable |
 | `jobs` | Queue ([ADR-0006](adr/0006-postgres-job-queue.md)) | Lease-managed |
-| `audit_events` | Existing table, extended (request ID, entity/change IDs) | Append-only; the runtime role has no UPDATE/DELETE |
-| `blobs` | Metadata; content in the blob store | Immutable |
-| `legacy_projects` | Today's `projects` table, renamed | Frozen exercises only |
+| `audit_events` | Request ID, entity, change-set and revision IDs | Append-only; external export |
+| `workspace_keys` | Wrapped DEKs and **wrapped redaction keys** per epoch; KEK reference | Plaintext keys never stored |
+| `legacy_projects` | Former `projects` | Frozen |
 
 Every tenant-owned table has `tenant_id` and an RLS policy ([ADR-0011](adr/0011-tenant-isolation-and-config-redaction.md)).
 
-## 6. Frontend–backend contracts
+**Revision semantics** ([ADR-0002](adr/0002-revision-history-and-content-manifests.md)): content identity is `manifest_id`; history identity is `revision_id`. A → B → A yields three revisions and two manifests. A change set producing the base's manifest creates no revision.
 
-- **Versioned REST** under `/api/v2`, an OpenAPI 3.1 document generated from Pydantic models and checked into `docs/api/openapi-v2.json`. CI fails on any breaking diff without a version bump.
-- **Command/query separation:** state-changing endpoints return `202 Accepted` and a `job` or `run` resource whenever engine work is involved. Synchronous responses only for CRUD under 200 ms.
-- **Progress:** Server-Sent Events at `/api/v2/runs/{id}/events`. Polling is equivalent.
-- **Envelope:** every analytical response follows [SIMULATION_FIDELITY §4](SIMULATION_FIDELITY.md). The UI must not join results to *current* model state. It fetches the revision referenced by the envelope (closes A12).
-- **Optimistic concurrency:** branch heads and change-set states use `If-Match` with the revision/etag. A stale write returns `409` (closes the stale relationship-import issue).
-- **Pagination:** cursor-based, with `total` always present (closes D4's "Show all on a truncated list").
-- **Errors:** RFC 9457 problem details with a stable `type` URI per error class.
-- **Generated client:** the TypeScript client is generated from OpenAPI. The CLI uses the same API.
+## 7. Frontend–backend contracts
 
-## 7. Observability
+- Versioned REST under `/api/v2`, with an OpenAPI 3.1 file in `docs/api/openapi-v2.json` (created in Phase 1). CI fails on breaking diffs without a version bump.
+- Engine work returns `202` and a job or run resource. Progress over SSE.
+- Every analytical response carries the envelope. The UI fetches revisions by `revision_id` and never joins with current state.
+- Optimistic concurrency with `If-Match` on branch heads and change-set states → `409` on conflict.
+- Cursor pagination with `total`.
+- Errors as RFC 9457 problem details. Stable types include `profile-not-runnable`, `empty-change-set`, `stale-base`.
+- A generated TypeScript client. The CLI uses the same API (exit codes per SIMULATION_FIDELITY §5.4).
 
-Two strictly separated planes:
+## 8. Observability
 
-| Plane | Contents | Sink |
-|---|---|---|
-| **Platform telemetry** | Request metrics, job latency, queue depth, lease expiries, Batfish call duration and memory, error rates, audit volume | Prometheus `/metrics`, OTLP traces (existing `telemetry.py`), structured logs |
-| **Simulated telemetry** | Engine event logs and synthetic OCSF events, stored per run with `simulated:<run>` provenance | PostgreSQL `sim_events`; optional NDJSON export |
+Two separate planes. **Platform telemetry** (request metrics, job lag, queue depth, engine timings and memory, Batfish and lab health, KEK unwrap counts, retention sweep age) goes to Prometheus/OTLP. **Simulated telemetry and events** (engine event logs, synthetic OCSF) are stored per run with `simulated:` provenance. Neither plane ever feeds the other.
 
-Simulated data is never emitted to platform metrics or logs, and platform data is never shown as simulation output. Required platform SLIs and alerts (job lag, worker liveness, Batfish health, DB pool saturation, failed webhook deliveries, retention sweep age) are defined in Track O.
-
-## 8. Snapshot and rollback
+## 9. Snapshot and rollback
 
 | Object | Mechanism |
 |---|---|
-| Model | Immutable revisions. "Rollback" creates a new revision whose content equals a prior one (same manifest hash) and moves the branch pointer. History is never rewritten. |
-| Change set | `revert` produces an inverse change set, computed from the revision diff, that is itself validated. |
-| Analysis run | Immutable. Re-running creates a new run. Comparison between runs requires the same engine versions or is flagged. |
-| Temporal simulation | Event-sourced. Kernel state is serializable at any event boundary, and checkpoints are stored every N events. Branching a scenario from a checkpoint is supported ([SIMULATION_ENGINE §6](SIMULATION_ENGINE.md)). |
-| Batfish | Snapshots are derived caches keyed by revision hash and can be rebuilt from blobs. |
-| Platform DB | Backups and PITR of PostgreSQL (Track O). Unrelated to model rollback. |
+| Model | Rollback = a new revision referencing an earlier manifest, with the current head as parent. History is never rewritten. |
+| Change set | `revert` produces an inverse change set from the manifest diff, validated like any other |
+| Analysis run | Immutable; re-running creates a new run; comparisons across engine versions are flagged |
+| Scenario | Event-sourced; serialized kernel checkpoints; branch from a checkpoint with a recorded parent run |
+| Engine caches | Derived, keyed by `manifest_id`, rebuildable |
+| Lab | Ephemeral; observations persisted, labs destroyed after TTL |
+| Platform DB | PostgreSQL backups and PITR (Track O) |
 
-## 9. Deployment architecture
+## 10. Deployment architecture
 
-| Profile | Components | Target |
+| Profile | Components | Notes |
 |---|---|---|
-| **Developer** | `cyberforge serve` + SQLite, no Batfish (F2 checks report `NOT_EVALUATED`) | Laptop |
-| **Single node** | Docker Compose: app (API+worker), PostgreSQL, Batfish, filesystem blobs | Evaluation, small teams, air-gapped |
-| **Enterprise** | Helm: API ×2+, worker ×N, Batfish ×N (StatefulSet), managed or operator PostgreSQL, S3-compatible blobs, NetworkPolicies | Production |
-| **Emulation add-on** | Dedicated host(s) running containerlab with the emulation runner agent | Optional, Phase 7 |
+| Developer | `serve` + SQLite; no Batfish | F2 gating checks are `NOT_EVALUATED`, so preflight rejects network profiles or the aggregate is `INCOMPLETE`. Never `PASS`. |
+| Single node | Compose: app (API + worker), PostgreSQL, Batfish, filesystem blobs, file-based KEK on a separate volume | Evaluation, small teams, air-gapped |
+| Enterprise | Helm: API ×2+, workers, Batfish StatefulSet, PostgreSQL, S3-compatible blobs, KMS, NetworkPolicies | Production |
+| Lab tier (Phase 8) | Dedicated host(s) with the lab runner agent | Opt-in, isolated |
 
-**Sizing guidance (to be measured in Track O, not claimed):** Batfish memory scales with network size and question complexity. Plan 8–16 GiB per Batfish instance for networks of a few hundred devices, and validate with customer-sized reference sets before publishing an envelope.
+Sizing figures (Batfish memory, run times) are **not yet measured**. They come from spike S2 and Track O-5 before being published.
 
-## 10. Extension and integration mechanisms
+## 11. Extension and integration mechanisms
 
 | Mechanism | Form | Trust |
 |---|---|---|
-| **Import adapters** | Python entry points (`cyberforge.ingest`) implementing `Adapter.parse(bundle) → Fragment` | Code shipped or installed by the operator. No runtime upload of code. |
-| **Vendor profiles** | YAML data files validated by JSON Schema ([DEVICE_CAPABILITY_MODEL §5](DEVICE_CAPABILITY_MODEL.md)) | Data, uploadable by admins |
-| **Checks** | Python entry points (`cyberforge.checks`) implementing `Check.evaluate(ctx) → CheckResult` with declared fidelity | Operator-installed code |
-| **Invariants** | Declarative DSL ([CHANGE_VALIDATION §5](CHANGE_VALIDATION.md)) | Data, per workspace |
-| **Scenarios** | Declarative YAML (failure, DR, adversary playbooks) | Data, reviewed before publish (keeps existing authoring review flow) |
-| **Outbound** | Signed webhooks (existing outbox), report exports (JSON, PDF/HTML), OCSF NDJSON | – |
-| **CI** | `cyberforge validate --workspace W --change-set file.yaml --fail-on FAIL,UNKNOWN` | Token with `change:submit` scope |
+| Engines | `Engine` protocol + registry ([ADR-0014](adr/0014-engine-contract-and-capability-registry.md)); in-process, service or lab class | Operator-installed code; conformance suite required |
+| Import adapters | Entry points `cyberforge.ingest` | Operator-installed |
+| Vendor profiles | YAML + JSON Schema | Admin-uploaded data; fidelity claims require reference cases |
+| Checks | Entry points `cyberforge.checks` with declared fidelity and scope selector | Operator-installed |
+| Invariants, scenarios, playbooks, exercises | Declarative YAML | Reviewed workspace data |
+| Outbound | Signed webhooks, report exports, OCSF NDJSON | – |
+| CI | `cyberforge validate` | Scoped token |
 
-There is no in-product scripting runtime and no user-supplied code execution in the API or workers.
+No in-product scripting runtime. No user code execution in the API or workers. Customer-supplied images run only in the isolated lab tier.
 
-## 11. What is explicitly not in the architecture
+## 12. Not in the architecture
 
-- No message broker (Kafka/RabbitMQ/Redis). PostgreSQL queue is sufficient at the target scale ([ADR-0006](adr/0006-postgres-job-queue.md)).
-- No graph database. Model sizes (≤ 50k entities per revision, NFR-03) fit in-memory graph computation from relational storage.
-- No per-domain microservices ([ADR-0001](adr/0001-modular-monolith-with-workers.md)).
-- No synthetic per-asset Kubernetes workloads ([ADR-0007](adr/0007-emulation-tier-deferred.md)).
-- No live device access.
+No message broker, no graph database, no per-domain microservices, no synthetic per-asset Kubernetes workloads, no live device access, no wall-clock co-simulation between the kernel and emulation ([ADR-0005](adr/0005-in-house-deterministic-event-kernel.md)).

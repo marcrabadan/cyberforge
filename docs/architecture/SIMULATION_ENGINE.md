@@ -1,153 +1,125 @@
 # Simulation engine
 
-**Status:** Approved (2026-12-02). **ADRs:** [0003](adr/0003-multi-fidelity-engines-and-result-envelope.md), [0005](adr/0005-in-house-deterministic-event-kernel.md), [0008](adr/0008-typed-dependency-requirements.md), [0009](adr/0009-state-derived-synthetic-telemetry.md).
+**Status:** Proposed. Revised in the corrective review: engine contract, extended engine catalogue, technology complementarity, kernel in Phase 1. **ADRs:** [0003](adr/0003-multi-fidelity-engines-and-result-envelope.md), [0005](adr/0005-in-house-deterministic-event-kernel.md), [0007](adr/0007-emulation-and-isolated-execution-tier.md), [0008](adr/0008-typed-dependency-requirements.md), [0009](adr/0009-state-derived-synthetic-telemetry.md), [0014](adr/0014-engine-contract-and-capability-registry.md), [0015](adr/0015-in-house-layer2-engine.md).
 
-"Simulation engine" means the set of engines plus the orchestrator that composes them. There is no single monolithic simulator.
+"Simulation engine" is a set of engines behind one contract, coordinated by orchestrators (scenarios, validation, training). There is no monolithic simulator, and no engine owns model facts.
 
-## 1. Components
+## 1. Engine contract (summary of ADR-0014)
 
-| Engine | Fidelity | Input | Output | Origin |
-|---|---|---|---|---|
-| **Logical** (`engines/logical`) | F1 | Revision requirements, failure set, optional flow verdicts | Entity availability, failure paths, reduced-redundancy list, SPOFs | Evolved from `core.propagate` (kept) |
-| **Network** (`engines/network`) | F2 | Revision device configs, L1 topology, questions | Normalized results: reachability, filter decisions, sessions, routes, diffs | Adapter over Batfish ([NETWORK_SIMULATION](NETWORK_SIMULATION.md)) |
-| **Temporal** (`engines/temporal`) | F3 | Revision, plan or scenario, lifecycle machines, assumptions, seed | Event log, state intervals, service availability timelines | New, in-house kernel |
-| **Security** (`engines/security`) | F3 (synthetic) | Revision, playbook, network results, controls, identities, seed | Adversary state, synthetic OCSF events, ground truth | New (Phase 6) |
-| **Orchestrator** (`validation`, `scenarios`) | – | Analysis profile or scenario | Analysis run with envelope | New |
-
-## 2. Logical engine (F1)
-
-### 2.1 Semantics
-
-For each entity *e*, `up(e) = base_up(e) ∧ ⋀_{r ∈ requirements(e)} sat(r)`, where `sat(r) = |{p ∈ providers(r) : up(p) ∧ edge_ok(r,p)}| ≥ k(r)`.
-
-- `base_up(e)` is false iff *e* is in the failure set or is held down by the temporal engine.
-- `edge_ok(r,p)` is true for non-flow requirements. For `FlowRequirement` it is the F2 verdict that the flow from consumer to *p* is permitted and routed. If F2 is unavailable, the term is `true` with the assumption `A-LOG-FLOW-UNVERIFIED` recorded. If F2 returned `UNKNOWN`, the requirement's result is `UNKNOWN`, and so is its consumer's result (three-valued logic, §2.2).
-
-The solution is the **greatest fixpoint of "up"** starting from all-up minus failures, equivalent to the current least fixpoint of "down" (`core.propagate`). This preserves the audited semantics, including cycles that sustain each other only when nothing outside forces them down.
-
-### 2.2 Three-valued evaluation
-
-States are `UP`, `DOWN`, `UNKNOWN`, propagated with Kleene logic. A consumer with any mandatory `UNKNOWN` input and no `DOWN` input is `UNKNOWN`. This makes F2 uncertainty visible in business-service impact instead of being silently treated as healthy.
-
-### 2.3 Extensions over the current implementation
-
-| Extension | Phase |
+| Element | Meaning |
 |---|---|
-| k-of-n requirements (replaces any-of only) | 1 |
-| Three-valued states | 1 |
-| Flow requirement coupling | 3 |
-| Incremental re-evaluation for many failure sets (SPOF sweep) using the reverse index (`dependents_index`) and memoization per failure set | 1 |
-| Explanations: minimal cause set per down entity (first cause path, as today, plus all exhausted requirements) | 1 |
+| `descriptor()` | Name, version or digest, fidelity levels, determinism class, capability coverage `(capability_id, question_kind, profiles)`, required inputs, resource and isolation class, availability |
+| `plan(request, ModelView)` | Pure preflight: per question, answerable or `not_evaluated(reason)`; coverage and cost estimate |
+| `execute(plan, ctx)` | Normalized results and envelope fragments only |
+| `ModelView` | Read-only projection of a manifest; filtered by scope |
+| Observations | F4/F5 outputs; promoted into the model only via change sets |
+| Registry | `(capability, question_kind) → engines × fidelity`; the orchestrator selects per profile policy |
+| Conformance | Determinism per class, honest preflight, normalized types, reference cases |
 
-The capacity of surviving members is **not** modeled (assumption `A-LOG-REDUNDANCY-CAPACITY`, always listed).
+**Composition rule.** Engines communicate only through normalized result types, via the orchestrator. For example, the logical engine consumes `FlowVerdict`s produced by the network engine; it never calls Batfish.
 
-## 3. Temporal engine (F3)
+## 2. Engine catalogue
 
-### 3.1 Kernel
+| Engine | Fidelity | Class | Phase | Answers | Explicit limits |
+|---|---|---|---|---|---|
+| **Logical** | F1 | in-process | 1 | Availability under failure sets (k-of-n, three-valued), explanations, SPOF, common mode | Survivor capacity assumed (until capacity engine) |
+| **Temporal kernel + scenario runtime** | F3 | in-process | 1 | Scenarios, plans, lifecycle machines, availability intervals, checkpoints, branches | All durations declared |
+| **Network L3 (Batfish adapter)** | F2 | service | 2 | Routing steady state, ACL/NAT, reachability, differential, sessions, failure forks | No timing, no App-ID/IPS, coverage-gated |
+| **L2 (in-house)** | F2 | in-process | 2 (domains), 5 (STP, loops) | VLAN broadcast domains, trunk consistency, steady-state STP roles, loop witnesses | Learning assumed; no convergence timing; no storm magnitude |
+| **Services (in-house)** | F2 | in-process | 3 (relay paths via L3), 5 | DNS resolution from zone and resolver data; DHCP scope sizing and relay; host listeners | Implementation-specific resolver behaviour (caching, EDNS quirks) not modelled |
+| **Capacity (in-house)** | F2 *(declared inputs)* | in-process | 4 | Link utilization per declared demand over computed paths (normal and failure), static path latency, compute N+1, declared cost aggregation | No packet-level dynamics; ECMP split assumed even unless declared |
+| **Vulnerability** | F0 (+F2 exposure) | in-process | 0/3 | Applicability (univers), exposure via reachability, exposure deltas | Exploitability not simulated |
+| **Security** | F3 synthetic | in-process | 6 | Adversary playbooks gated by reachability, credentials and controls; synthetic OCSF; Sigma evaluation; sensor coverage | No real exploits; telemetry realism limited to schema and causality |
+| **Lab runner** | F4 | lab | 2 (CI calibration), 8 (opt-in) | Observed behaviour of bounded subgraphs | Indicative timing; licensed images required for commercial NOS |
+| **External packet-level simulator adapter** | F2/F3 *(declared traffic model)* | service | post-Phase 8, on demand | Packet-level performance under a supplied traffic model | EXTERNAL INTEGRATION; results labelled with their traffic-model inputs |
 
-A **deterministic discrete-event kernel** ([ADR-0005](adr/0005-in-house-deterministic-event-kernel.md)):
+## 3. How the technologies complement each other
 
-- Simulated time is an integer number of milliseconds since run start. There is no wall-clock coupling.
-- The event queue is a priority queue ordered by `(time, priority, sequence)`, where `sequence` is a monotonically increasing insertion counter. That makes ties deterministic.
-- **State is plain data:** entity lifecycle states, timers and plan cursor. There are no Python generators or closures in state, so state can be serialized at any event boundary (checkpoints, branching and rollback).
-- **Handlers** are pure functions `(state, event) → (state', [new events], [log records])`. Handlers are registered per event type, and each is versioned.
-- Randomness comes only from a seeded PCG64 generator held in state.
+Each technology covers a different question. None replaces the unified model, and all are reached through the contract.
 
-### 3.2 Event processing and state transitions
+| Technology | Role in CyberForge | Strength | Limitation | Fidelity |
+|---|---|---|---|---|
+| **Batfish** | L3 configuration analysis engine | Multi-vendor parsing; header-space reachability; differential and failure forks; seconds to minutes; no devices or licenses needed | Steady state only; vendor coverage varies; no L2/STP answers; no timing; JVM memory | F2 |
+| **FRRouting** | (a) calibration oracle for F2 L3 reference cases; (b) stub neighbours in emulated subgraphs; (c) a real routing stack for `generic-router` labs | Free, real protocol implementations (BGP, OSPF, IS-IS) | Not a vendor OS; vendor-specific defaults differ | F4 |
+| **Containerlab** | Orchestrates NOS containers, FRR and Linux nodes, and links for labs | Declarative topologies; broad NOS support | Images and licences; privileged host; resources per node | F4 |
+| **Network namespaces / veth / Linux bridge / mstpd** | Lightweight lab fabric: L2 domains, real STP (802.1D kernel, RSTP/MSTP via mstpd), MAC learning, loop and storm observation; host networking for services | Very light; deterministic setup; free | Linux semantics, not vendor ASIC behaviour | F4 |
+| **Linux infrastructure services** (BIND/Unbound, Kea/dnsmasq, nginx, PostgreSQL, Suricata) | Real service execution for calibration of the services engine and high-fidelity checks; IDS rule execution on generated traffic | Real implementations, free | Customer-specific products (e.g. Windows DNS, commercial IPS) not reproduced | F4 |
+| **Lightweight VMs** (Firecracker / QEMU microvm / Cloud Hypervisor) | Kernel-level behaviour: kernel update canaries on customer images, endpoint OS images, application test suites | Real kernel isolation; fast boot | Needs KVM host; customer images and tests required; no hardware emulation of servers | F4 |
+| **Discrete-event simulation (in-house kernel)** | The conductor: time, scenarios, plans, lifecycle, recovery, adversary sequencing; invokes other engines on state changes | Deterministic; checkpointable; cheap | Only as good as declared durations; no wall-clock coupling to labs | F3 |
+| **Real isolated service execution** (lab runner) | Evidence that a specific behaviour occurs with real software in a bounded setting | Ground-truth observation within the lab | Not production; bounded size; indicative timing | F4 |
+| **Customer evidence import** | Production-grounded facts: restore tests, flow logs, test results, performance measurements | Real-world grounding | Depends on customer processes | F5 |
 
-```mermaid
-flowchart LR
-  Q[(event queue)] -->|pop min| H[handler]
-  H --> S[state']
-  H --> N[new events] --> Q
-  H --> L[event log]
-  S -->|availability-affecting change?| R[re-evaluate F1 for affected subgraph]
-  R --> T[service availability intervals]
-```
+**Typical escalation path:** answer at F1/F2/F3 in seconds; for high-risk items, confirm a bounded subgraph at F4; ground parameters with F5 where available. Each level's result is reported separately, never blended into one number.
 
-1. Pop the next event.
-2. Apply its handler. Lifecycle transitions follow the profile state machines ([DEVICE_CAPABILITY_MODEL §4](DEVICE_CAPABILITY_MODEL.md)). Illegal transitions are errors, not silent no-ops.
-3. If a transition changes `base_up` of any entity, re-run the logical engine incrementally on the affected subgraph and close or open **availability intervals** for affected services.
-4. If a transition changes the *active configuration* of a network device (HA failover to a peer with different config, or `config_loss`), mark the F2 results for affected flows as stale. The orchestrator either evaluates the alternative config set in advance (pre-computed variants, preferred) or marks the dependent flows `UNKNOWN` for that interval.
-5. Append a log record: `{t, event, cause_event_id, entity, from_state, to_state, assumptions_used[]}`. Every record has a causal parent, so any outcome can be traced back to an input.
+## 4. Logical engine (F1)
 
-### 3.3 Event types (initial)
+For each entity *e*: `up(e) = base_up(e) ∧ ⋀_{r ∈ req(e)} sat(r)`, where `sat(r) = |{p ∈ providers(r) : up(p) ∧ edge_ok(r,p)}| ≥ k(r)`. Evaluation is three-valued (`UP/DOWN/UNKNOWN`, Kleene logic). `edge_ok` is `true` for non-flow requirements. For `FlowRequirement` it comes from F2 `FlowVerdict`s: if no F2 engine is available it is `true` with assumption `A-LOG-FLOW-UNVERIFIED`, and an F2 `UNKNOWN` makes it `UNKNOWN`. The solution is the greatest fixpoint of "up", equivalent to the audited least fixpoint of "down" in `core.propagate`, so legacy results are preserved. Extensions: k-of-n, three-valued states, incremental SPOF sweeps (reverse index, memoization), minimal cause explanations. Capacity of survivors comes from the capacity engine when present; otherwise it is assumption `A-LOG-REDUNDANCY-CAPACITY`.
 
-`fail(entity, mode)`, `restore(entity)`, `drain`, `reboot`, `firmware_upgrade`, `package_update`, `timer_expired(kind, entity)`, `ha_failover(group)`, `plan_step_start/complete`, `recovery_step_start/complete`, `adversary_step` (Phase 6), `inject_note` (prompt only; no state effect).
+## 5. Temporal kernel and scenario runtime (F3), Phase 1
 
-### 3.4 Plans
+- Integer-ms simulated clock; queue ordered by `(time, priority, sequence)`; plain-data state; pure versioned handlers; seeded PCG64; checkpoints at event boundaries.
+- **Per-event processing:** pop the event; apply the handler (lifecycle machines from vendor profiles); if `base_up` changes, incrementally re-solve F1 on the affected subgraph; if a device's *active configuration* changes (HA failover to a divergent peer, `config_loss`), request F2 results for that configuration variant (precomputed at plan time where possible, otherwise the dependent flows are `UNKNOWN` for the interval); append a causal log record.
+- **Event types:** `fail`, `restore`, `drain`, `reboot`, `firmware_upgrade`, `package_update`, `timer_expired`, `ha_failover`, `plan_step_*`, `recovery_step_*` (Ph 4), `adversary_step` (Ph 6), `exercise_inject` (Ph 7), `inject_note` (no state effect).
+- **Plans:** steps with prerequisites, declared durations and success conditions. Change plans, wave plans, recovery procedures and training timelines all use the same executor. The wave planner (Phase 3) is greedy with F1 verification; OR-Tools CP-SAT is optional if reference cases require it.
+- **Bounds:** max events (1,000,000), max simulated duration (30 days), wall-clock budget (120 s per job, configurable). Exceeding a bound ends the run `INCOMPLETE` with coverage stated.
 
-A **plan** is an ordered or partially ordered set of steps with explicit prerequisites, durations (assumption references) and success conditions. Change-set execution plans (UC-02, UC-05, UC-06), recovery procedures (UC-08) and wave plans (UC-05) are all plans executed by the same plan executor.
-
-**Wave planner (UC-05)** is a constraint solver, not a simulator. It builds waves greedily by criticality, then verifies each wave with F1 (no service below its requirement). Its output plan is then simulated in F3. If greedy search fails, a small CP-SAT model (OR-Tools, Apache 2.0) is used. This is an optional dependency, introduced only if greedy search proves insufficient on reference cases.
-
-### 3.5 Bounds
-
-Runs are bounded by max events (default 1,000,000), max simulated duration (default 30 days) and wall-clock budget (default 120 s per job). Exceeding a bound ends the run as `INCOMPLETE` with coverage stated.
-
-## 4. Failure propagation summary
-
-| Layer | Mechanism | Fidelity |
-|---|---|---|
-| Entity → dependents | Requirements (k-of-n), fixpoint | F1 |
-| Network element → flows | Batfish with deactivated nodes/interfaces (fork snapshots) → flow verdicts → `edge_ok` | F2 |
-| Over time | Lifecycle transitions → incremental F1 → availability intervals | F3 |
-| Common mode | Shared upstream prerequisite analysis (existing `common_mode`), plus shared `Location`/`Site`/power feed failure-domain tags | F1 |
-
-## 5. Vulnerability and exposure modeling
-
-| Stage | Computation | Fidelity |
-|---|---|---|
-| Applicability | `Package`/OS/firmware version against advisory ranges via `univers`. Statuses: `affected`, `fixed`, `not_affected` (VEX), `unknown`. Every observation is kept, and precedence is: exact package evidence > asset-level declared version > unknown (fixes A8). | F0 |
-| Exposure | For each affected finding with a network-facing component (`listening_ports` or a service flow), compute **reachable-from zones** using F2 reachability to the host's port. Without configs: declared zone trust plus declared flows, labeled F1. | F2 / F1 |
-| Change effect | Exposure diff between baseline and candidate (a firewall change newly exposing a vulnerable service). | F2 |
-| Not modeled | Exploitability, exploit reliability, compensating runtime protections beyond declared controls. | – |
-
-Prioritization ranks the **full** population before paging (fixes D4). The ranking formula is published and its inputs listed. There is no opaque composite score: rank keys are shown as separate columns.
-
-## 6. Scenario execution engine
-
-A **scenario** is declarative YAML: initial state modifications, injects on a timeline, optional adversary playbook, success/failure conditions, and the analysis profile to run at checkpoints.
+### 5.1 Scenario DSL (custom scenarios, core MVP)
 
 ```yaml
-id: dc1-loss
-kind: dr
-revision: rev_…            # or branch:main@head at start
+id: core-switch-maintenance
+kind: simulation            # simulation | change-plan | dr (Ph4) | security (Ph6) | exercise (Ph7)
+revision: rev_01J…          # or branch:main@head
 seed: 42
 injects:
   - at: PT0S
-    event: fail
-    target: {site: DC1}
-procedures: [payments-recovery]
+    event: drain
+    target: core-sw-1
+  - at: PT2M
+    event: firmware_upgrade
+    target: core-sw-1
+    args: {failure_mode: boot_loop}
+observe:
+  services: [payments, erp]
+  flows: [erp-db]           # F2 flow verdicts per interval when Batfish is available
 conditions:
-  - id: rto
-    check: service.restored_within
-    args: {service: payments, within: PT4H}
-  - id: rpo
-    check: datastore.data_loss_within
-    args: {datastore: ledger, within: PT15M}
+  - id: payments-up
+    check: service.available_throughout
+    args: {service: payments}
 ```
 
-Execution: the orchestrator creates a scenario run, the temporal kernel executes it, and conditions are evaluated against the event log and intervals. Results are wrapped in the envelope.
+Workbench operations: run, pause, step, checkpoint, branch from a checkpoint ("what if"), compare runs, export the event log.
 
-**Snapshot/rollback of simulation state:** checkpoints every N events (default 10,000) and at each inject. "Branch from checkpoint" creates a new run whose initial state is that checkpoint, with a recorded parent run. This supports "what if we had done X at minute 40".
+## 6. Failure propagation summary
 
-Legacy exercise runs (incidents, missions) are not executed by this engine. They stay in the frozen `exercises` module until Phase 6 replaces the custom incident with a scenario kind.
+| Layer | Mechanism | Fidelity |
+|---|---|---|
+| Entity → dependents | Requirements, three-valued fixpoint | F1 |
+| Network element → flows | Batfish fork snapshots (deactivated nodes/interfaces) → `FlowVerdict` → `edge_ok` | F2 |
+| L2 element → broadcast domains (→ attachments) | L2 engine recomputes domains, and STP roles from Phase 5 | F2 |
+| Capacity | Rerouted demand → link utilization; host failure → compute N+1 | F2 declared (Ph 4) |
+| Over time | Lifecycle transitions → incremental F1/F2 → intervals | F3 |
+| Common mode | Shared upstream prerequisites; failure-domain tags (site, location, power feed) | F1 |
 
-## 7. Observability of the engine itself
+## 7. Vulnerability and exposure
 
-Each run records engine timings, event counts, Batfish question timings, and memory high-water marks into platform telemetry (job metrics), never into the simulated event log.
+Applicability with `univers` ranges and evidence precedence (most specific wins; all observations kept). Exposure = affected network-facing components × reachable-from zones (F2 where configs exist, F1 declared flows otherwise, labelled). Exposure deltas per change set. Ranking over the full population with visible rank keys and no composite score. Exploitability is not simulated.
 
-## 8. Simulated vs emulated vs real execution
+## 8. Simulated vs emulated vs executed
 
-| Behavior | Simulated (F1/F3) | Computed from configs (F2) | Emulated (F4) | Real isolated software (F5 / Phase 7) |
+| Behaviour | F1/F3 simulated | F2 computed | F4 emulated / executed | F5 imported |
 |---|---|---|---|---|
-| Service dependency outage | ✔ | | | |
-| Routing/ACL/NAT steady state | | ✔ | ✔ (reference and optional) | |
-| Protocol session establishment | | ✔ (compatibility) | ✔ (observed) | |
-| Convergence timing | declared | | observed (indicative) | |
-| Reboot/upgrade sequencing | ✔ (declared durations) | | | VM canary (optional) |
-| Kernel/app compatibility | | | | ✔ only via customer image in VM |
-| DR data restore | plan consistency | | | evidence import |
-| Adversary behavior | ✔ synthetic | reachability | | ✘ (never real malware) |
-| Security telemetry | ✔ synthetic OCSF | | | ✘ |
+| Service dependency outage | ✔ | flow-coupled | – | – |
+| L3 routing/ACL/NAT steady state | – | ✔ Batfish | FRR/NOS | – |
+| VLAN domains / STP steady state | – | ✔ in-house L2 | Linux bridge/mstpd, NOS | – |
+| MAC learning, storms | – | assumed | ✔ observed | – |
+| Convergence timing | declared | – | indicative | measured if supplied |
+| DNS/DHCP behaviour | dependency | ✔ (Ph 5) | real BIND/Kea | – |
+| Capacity, latency | – | ✔ declared demands (Ph 4) | – | measurements |
+| Reboot/upgrade sequencing | ✔ | – | microVM canary | CI results |
+| Application compatibility | – | declared constraints | customer suites in microVM | customer test results |
+| Adversary behaviour, telemetry | ✔ synthetic | reachability | Suricata on generated traffic | – |
+| DR restore | plan consistency | – | – | restore evidence |
+
+## 9. Observability of engines
+
+Engine timings, event counts, cache hit rates and memory high-water marks go to platform telemetry (job metrics), never into simulated event logs.

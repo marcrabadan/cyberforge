@@ -1,6 +1,6 @@
 # Feature and subsystem decisions
 
-**Status:** Approved (2026-12-02). Every existing module and feature gets exactly one decision. Decision vocabulary:
+**Status:** Proposed. Revised in the corrective review (training reinstated as a Phase 7 product capability; phases renumbered). Every existing module and feature gets exactly one decision. Decision vocabulary:
 
 - **KEEP**: retained, with at most local fixes.
 - **REFACTOR**: retained behavior, restructured code or contract.
@@ -19,9 +19,9 @@ Evidence references point to [AUDIT_REVIEW](../architecture/AUDIT_REVIEW.md) (A#
 | Relationship normalization and placement rules (`core.normalize_relations`, `placement_errors`, Tarjan) | **REFACTOR** → whole-revision validator in `model/validation` | 0–1 | Correct rules, wrong boundary. The validator must run on the *prospective revision*. |
 | Propagation engine (`core.dependency_model`, `propagate`, `dependents_index`) | **KEEP** → F1 engine core; extend with k-of-n and flow terms | 1, 3 | Verified correct (A1). Rewriting would discard a tested asset. |
 | `core.impact` / `core.ASSUMPTIONS` | **REFACTOR** into result envelope | 0 | Assumptions move into the envelope ([SIMULATION_FIDELITY](../architecture/SIMULATION_FIDELITY.md) §4). |
-| Advisory matching (`core.findings`, `core.patched`, `build_number`) | **REPLACE** with `vuln/` using `univers` version ranges | 0 (precedence fix), 4 | Literal version compare is wrong for ranges (A8, [ADR-0010](../architecture/adr/0010-version-semantics-with-univers.md)). |
+| Advisory matching (`core.findings`, `core.patched`, `build_number`) | **REPLACE** with `vuln/` using `univers` version ranges | 0 (precedence fix), 3 | Literal version compare is wrong for ranges (A8, [ADR-0010](../architecture/adr/0010-version-semantics-with-univers.md)). |
 | Evidence file/email parsing (`core.evidence`, `evidence.py` behavior triage) | **REMOVE** | 0 | Off-core commodity function with extra parser attack surface (A22). |
-| Snapshots in project document (`api.py:361`) | **REPLACE** by model revisions | 1 | A3, A4, [ADR-0002](../architecture/adr/0002-immutable-model-revisions-and-change-sets.md). |
+| Snapshots in project document (`api.py:361`) | **REPLACE** by model revisions | 1 | A3, A4, [ADR-0002](../architecture/adr/0002-revision-history-and-content-manifests.md). |
 | Design editor save and revision hash (`designer.save`, `designer.revision`) | **REPLACE** by change-set commit on a branch | 1 | The revision hash covers layout, which is presentation, so moving a node "changes the model". |
 | Architecture review rules (`designer.validate`, `hardening`) | **REFACTOR** → F0 check plugins with rule IDs and provenance | 1 | Useful lint, kept as declared-fact checks. |
 | Common-mode analysis (`designer.common_mode`) | **KEEP** → SPOF analysis (F1) | 1 | Correct and bounded. Extended with network paths in Phase 3. |
@@ -33,8 +33,8 @@ Evidence references point to [AUDIT_REVIEW](../architecture/AUDIT_REVIEW.md) (A#
 | IaC import (`iac.py`) | **REFACTOR** → import adapters emitting change sets with deletions | 1 | A9. Parsers and their safety bounds are kept. |
 | SBOM / installed software import (`sbom.py`) | **KEEP** | – | Fully functional (FEATURE_INVENTORY). Feeds `Package` entities. |
 | Public advisory lookups (`intelligence.py`, `correlation.py` OSV) | **KEEP** (`correlation` precedence **REFACTOR**) | 0 | Consent and egress design is sound. |
-| Patch plan (`training.patch_plan`) | **REPLACE** by fleet maintenance planner (F3) | 0 (D4 fix), 4 | The current plan models maintenance as "asset offline forever" with no waves or time. |
-| Topology graph (`static/graph.js`, SVG, 150-node cap) | **REPLACE** in new UI (Cytoscape.js) | 1–2 | It needs revision-bound overlays, diffs and scale. |
+| Patch plan (`training.patch_plan`) | **REPLACE** by fleet maintenance planner (F3) | 0 (D4 fix), 3 | The current plan models maintenance as "asset offline forever" with no waves or time. |
+| Topology graph (`static/graph.js`, SVG, 150-node cap) | **REPLACE** in the new UI (Cytoscape.js) and the Simulation Workbench | 1–2 | It needs revision-bound overlays, diffs and scale. |
 
 ## 2. Labs, exercises and training
 
@@ -42,15 +42,15 @@ Evidence references point to [AUDIT_REVIEW](../architecture/AUDIT_REVIEW.md) (A#
 |---|---|---|---|
 | Quick drills (`labs.TEMPLATES`, `scenarios.py`, `/labs` routes) | **REMOVE** | 0 | SUPERFICIAL. One question with an obvious answer (A17). |
 | Kubernetes Job for drills (`labs.start/status/stop`) | **REMOVE** | 0 | UNNECESSARY. Its output is not used (A17). |
-| Recovery labs, logical (`training.scenario/evaluate`, recovery routes, checkpoints) | **FREEZE**, then **REPLACE** by DR validation | 5 | Rehearsal works. DR claims need Phase 5 (A28). |
+| Recovery labs, logical (`training.scenario/evaluate`, recovery routes, checkpoints) | **FREEZE**, then **REPLACE** by DR validation (Phase 4) and training exercises (Phase 7) | 4, 7 | Rehearsal works. DR claims need Phase 4 (A28). |
 | Recovery Kubernetes runtime (`recovery_runtime.py`, `range_runtime.py`, `service_lab.py`) | **REMOVE** | 0 | The cluster re-expresses a graph answer. Hostname-substring profile selection (A18). |
-| Controller process (`controller.py`) | **REMOVE** now. The pattern is reintroduced for the F4 emulation tier. | 0 / 7 | [ADR-0007](../architecture/adr/0007-emulation-tier-deferred.md). |
-| Protocol Compose exercise (`labs/protocols/`) | **KEEP** as integration test fixture, not a feature | 0 | A19. |
-| Decision missions (`training` missions, catalog) | **FREEZE** | – | Works. Off-core. |
-| Incident command (`incidents.py`, `sectors.py`, `extended_catalog.py`, `lab_quality.py`) | **FREEZE**. The "custom" scenario's scripted events are suppressed in Phase 0. Replaced by the scenario engine in Phase 6. | 0, 6 | A14, A15, A16. |
-| Teams, learning paths, competency (`collaboration.py`, `learning.py`) | **FREEZE** | – | Off-core. Retained for existing users. |
+| Controller process (`controller.py`) | **REMOVE**. Replaced by the lab runner contract (ADR-0007). | 0 / 8 | [ADR-0007](../architecture/adr/0007-emulation-and-isolated-execution-tier.md). |
+| Protocol Compose exercise (`labs/protocols/`) | **KEEP** as an integration test fixture; a seed for the Phase 2 calibration harness | 0 / 2 | A19. |
+| Decision missions (`training` missions, catalog) | **FREEZE** until rebuilt as Phase 7 exercises | 7 | Works. Off-core. |
+| Incident command (`incidents.py`, `sectors.py`, `extended_catalog.py`, `lab_quality.py`) | **FREEZE**. The "custom" scenario's scripted events are suppressed in Phase 0. Replaced by security scenarios (Phase 6) and training exercises (Phase 7). | 0, 6, 7 | A14, A15, A16. |
+| Teams, learning paths, competency (`collaboration.py`, `learning.py`) | **FREEZE**, then **CONSOLIDATE** into professional training | 7 | Training is a post-MVP product capability (MASTER_SPEC_RECONCILIATION §5 #14). |
 | Investigation workspace (`investigation.py`) | **KEEP** → evidence workspace for Phase 6 | 6 | Provenance model is correct. |
-| Scenario authoring and SDK (`authoring.py`, `lab_sdk.py`) | **CONSOLIDATE** into the scenario definition format | 6 | One scenario contract. |
+| Scenario authoring and SDK (`authoring.py`, `lab_sdk.py`) | **CONSOLIDATE** into the scenario DSL (custom scenarios, Phase 1) and exercise format (Phase 7) | 1, 7 | One scenario contract. |
 | AI mentor (`mentor.py`) | **REMOVE** | 0 | A20. |
 | AI provider registry (`ai_providers.py`) | **FREEZE** behind a flag, off by default | – | D-06 (approved): off by default. |
 
@@ -78,4 +78,4 @@ Evidence references point to [AUDIT_REVIEW](../architecture/AUDIT_REVIEW.md) (A#
 
 ## 4. Net effect
 
-Roughly 1,000 lines of Python (labs, runtime, service fixtures, mentor, evidence triage, framework views, drills) and their routes, tests and UI panels are removed. About 1,300 lines of authored-training code are frozen. The retained core (propagation, validation rules, import parsers, SBOM, intelligence, identity and platform) is roughly 2,000 lines, and the new architecture builds on it.
+Roughly 1,000 lines of Python (labs, runtime, service fixtures, mentor, evidence triage, framework views, drills) and their routes, tests and UI panels are removed. About 1,300 lines of authored-training code are frozen until professional training is rebuilt on the scenario engine in Phase 7. No capability in MASTER_SPEC_RECONCILIATION §5 is permanently dropped except the items in its §5.1. The retained core (propagation, validation rules, import parsers, SBOM, intelligence, identity and platform) is roughly 2,000 lines, and the new architecture builds on it.

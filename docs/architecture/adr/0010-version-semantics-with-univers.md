@@ -1,6 +1,6 @@
 # ADR-0010: Ecosystem-aware version semantics with `univers`
 
-**Status:** Accepted (2026-12-02) · **Date:** 2026-12-02
+**Status:** Proposed · **Date:** 2026-12-02
 
 ## Context
 `core.findings` compares versions as literal strings. Ranges such as `<2.0` are accepted but never match (audit A8), and the advisory schema lacks an ecosystem discriminator. Fleet patching (UC-05) depends on correct deb/rpm/semver comparison.

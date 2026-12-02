@@ -1,6 +1,6 @@
 # ADR-0008: Typed dependency requirements coupling logical and network layers
 
-**Status:** Accepted (2026-12-02) · **Date:** 2026-12-02
+**Status:** Proposed · **Date:** 2026-12-02
 
 ## Context
 Current relations (`depends_on`, `runs_on`, `attached_to` propagate; `connects_to`, `hosts` do not), with any-of groups. Quorum (2-of-3) cannot be expressed (audit P1), and a network change cannot affect a business service because dependencies carry no traffic semantics (AUDIT_REVIEW §3).

@@ -1,6 +1,6 @@
 # ADR-0001: Modular monolith with API and worker roles
 
-**Status:** Accepted (2026-12-02) · **Date:** 2026-12-02
+**Status:** Proposed · **Date:** 2026-12-02
 
 ## Context
 CyberForge is ~4,200 lines of Python in one FastAPI application. The audit found no workload that justifies separate services (ARCHITECTURE_ASSESSMENT: "Route count alone does not justify splitting deployments"). The target adds long-running analysis (Batfish, temporal runs) that must not block API requests or run inside database transactions (audit A10).

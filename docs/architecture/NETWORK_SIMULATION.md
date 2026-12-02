@@ -1,111 +1,92 @@
 # Network simulation
 
-**Status:** Approved (2026-12-02). **ADRs:** [0004](adr/0004-batfish-for-configuration-analysis.md), [0007](adr/0007-emulation-tier-deferred.md).
+**Status:** Proposed. Revised in the corrective review: Batfish is one engine among several; L2, services, capacity and lab tier added. **ADRs:** [0004](adr/0004-batfish-for-configuration-analysis.md), [0007](adr/0007-emulation-and-isolated-execution-tier.md), [0014](adr/0014-engine-contract-and-capability-registry.md), [0015](adr/0015-in-house-layer2-engine.md).
 
-## 1. Scope
+## 1. Scope and layering
 
-The network layer answers **steady-state, configuration-derived** questions (F2) and, optionally, observes real protocol behavior for selected subgraphs (F4). It does not predict timing, load or performance.
+Network simulation in CyberForge is a set of engines over one model, each with a stated boundary:
+
+| Concern | Engine | Fidelity | Phase / class |
+|---|---|---|---|
+| L3 control and data plane, ACL/NAT, reachability, differential | Batfish adapter | F2 | 2, core MVP |
+| VLANs, trunks, L2 broadcast domains | In-house L2 engine | F2 | 2, core MVP |
+| Spanning-tree steady state, loop detection | In-house L2 engine | F2 | 5, post-MVP |
+| DNS/DHCP as dependencies and relay reachability | Logical + Batfish | F1/F2 | 3, core MVP |
+| DNS resolution, DHCP scope semantics | Services engine | F2 | 5, post-MVP |
+| Link utilization, static latency, failure-induced congestion (flow level, declared demands) | Capacity engine | F2 declared | 4, post-MVP |
+| Time (failover timers, convergence parameters, maintenance) | Temporal kernel | F3 | 1, core MVP |
+| Real behaviour of bounded subgraphs (protocol sessions, STP, MAC learning, storms, real DNS/DHCP, IDS) | Lab runner | F4 | 2 CI calibration; 8 advanced optional |
+| Packet-level queueing, loss, jitter | External simulator adapter | declared traffic model | external integration |
 
 ## 2. Technology evaluation
 
-| Option | Type | License | Fidelity | Resource cost | Fit for change validation | Decision |
-|---|---|---|---|---|---|---|
-| **Batfish** | Config analysis: builds control and data plane models from vendor configs; reachability, filter search, differential analysis, failure forks | Apache 2.0 | F2, multi-vendor, coverage varies by vendor | JVM; GBs of RAM for large networks | **High.** Built for pre-change validation; no devices or licenses needed | **Adopt** as F2 engine |
-| **Containerlab** | Orchestrates containerized NOS labs | BSD-3 | F4, real software | High per node (hundreds of MB to several GB); privileged Docker | Medium: real behavior, but needs images and licenses, and is slow to set up | **Adopt later** (Phase 7) for selected subgraphs and reference cases |
-| **KNE** (Kubernetes Network Emulation) | Like containerlab, on Kubernetes | Apache 2.0 | F4 | High | Medium | Alternative to containerlab if emulation must run on Kubernetes. Re-evaluate in Phase 7. |
-| GNS3 / EVE-NG | VM-oriented emulators with GUI | GPL / commercial (Pro) | F4 | Very high | Low for automated pipelines | Reject |
-| ns-3 | Packet-level discrete-event simulator | GPLv2 | Packet-level, model-dependent | Medium to high; requires traffic models | Low: not config-driven, and calibration data unavailable | Reject (out of scope: latency and throughput) |
-| OMNeT++/INET | Packet-level DES | Academic license; commercial use needs OMNEST | as ns-3 | as ns-3 | Low | Reject |
-| Mininet | Linux-namespace emulation (SDN focus) | BSD | Linux forwarding, not vendor OS | Low to medium | Low for multi-vendor enterprise | Reject |
-| Proprietary reachability engine | In-house | – | Whatever is built | – | Would re-implement years of Batfish vendor parsing | Reject. Build only thin checks Batfish lacks (§5). |
-
-**Key risks of Batfish**, recorded in ADR-0004: maintenance cadence after the 2022 AWS acquisition of Intentionet must be verified at adoption; per-vendor coverage gaps; JVM memory footprint; and no built-in authentication. Mitigations: pin and vendor the image; gate on parse coverage; isolate it on an internal network; keep the adapter thin so an alternative engine can implement the same normalized result types.
-
-## 3. Batfish integration design
-
-### 3.1 Snapshot construction
-
-For each revision that needs F2:
-
-```
-snapshot/
-  configs/<hostname>.cfg            # redacted device configs (blob store)
-  batfish/layer1_topology.json      # from Link entities (neighbors / NetBox cables / declared)
-  batfish/isp_config.json           # optional: model ISP peers as border (from declared edge peers)
-  hosts/<host>.json                 # optional: host models for servers whose reachability matters
-  iptables/…                        # optional: Linux host filters if supplied
-```
-
-- **Snapshot key** = `sha256(revision_id + adapter_version)`. Snapshots are caches and are rebuilt on demand.
-- **Candidate snapshots** for a change set reuse unchanged files. A Batfish "fork" is used for failure analysis (`deactivate_nodes`, `deactivate_interfaces`).
-- **Layer-1 topology is optional but strongly recommended.** Without it, Batfish infers L3 adjacency from IP subnets, and L2/VLAN-based adjacency is not inferred. The envelope records `A-NET-L1-INFERRED`.
-
-### 3.2 Parse coverage gate
-
-After initialization, the adapter queries file parse status, parse warnings and init issues, and maps each unrecognized or partially recognized line to:
-- the device, and
-- the **stanza category** (routing, ACL/security policy, NAT, interfaces, management, other) via profile-specific line classifiers.
-
-Unrecognized lines in **routing, security policy, NAT or interface** stanzas make dependent checks `UNKNOWN` for flows through that device. Management/other stanzas generate an informational unknown only. This gate is what makes F2 claims honest.
-
-### 3.3 Questions used
-
-| Check (CHANGE_VALIDATION) | Batfish capability used |
-|---|---|
-| Declared-flow reachability, base and candidate | `reachability` / `traceroute` with headers from `FlowRequirement` |
-| Differential reachability | `differentialReachability` (base vs candidate) |
-| Newly permitted / denied flows across zone pairs | `searchFilters` in differential mode per filter, plus `reachability` between zone prefixes |
-| Invariants (`deny from zone A to zone B`) | `reachability` with `actions=SUCCESS` and header constraints → a witness flow means FAIL |
-| Unreachable rules (shadowed) | `filterLineReachability` |
-| BGP/OSPF session health | `bgpSessionStatus`, `bgpSessionCompatibility`, `ospfSessionCompatibility` |
-| Route diff for critical prefixes | `routes` against a reference snapshot |
-| Undefined references, unused structures | `undefinedReferences`, `unusedStructures` (F0-style lint from configs) |
-| Network SPOF | Fork with deactivated node/interface, then `reachability` for declared flows |
-
-Question names follow pybatfish at the pinned version. The adapter normalizes answers into CyberForge result types (`FlowVerdict`, `FilterDiff`, `SessionStatus`, `RouteDiff`) so no Batfish types leak into the domain or API.
-
-### 3.4 Flow requirement → Batfish headers
-
-`FlowRequirement(consumer, provider, proto, dst_ports)` is expanded into concrete source and destination IPs, using each consumer instance's IP addresses (or prefix when instances are unknown) and each provider instance's service address (VIP if load-balanced). Ephemeral source ports are any. Return traffic is checked with bidirectional reachability where the path traverses stateful devices.
-
-### 3.5 Performance controls
-
-- Base snapshots are cached per revision. Candidate snapshots share files.
-- Questions are batched per run. Differential questions are restricted by header space (declared flows, zone pairs) before any all-pairs exploration.
-- Per-workspace concurrency limit (default 1 Batfish job). Global Batfish pool size is set by deployment.
-- Each Batfish call has a timeout. On timeout the dependent check is `UNKNOWN`, with reason `engine-timeout`.
-
-## 4. What is computed vs. not
-
-| Computed (F2) | Not computed |
-|---|---|
-| RIB/FIB from connected, static, OSPF, IS-IS, BGP (supported features) | Convergence timing, route flap, dampening dynamics |
-| ACL and zone-policy decisions, NAT (supported forms) | App-ID, user-ID, URL categories, IPS signatures, dynamic objects (FQDN/EDL resolution) |
-| End-to-end reachability, traceroute paths, multipath | Latency, bandwidth, congestion, QoS treatment |
-| Differential results between two snapshots | Traffic volumes and load redistribution after failure |
-| Behavior with deactivated nodes/interfaces | Partial failures (gray failure, packet loss), link flaps |
-| Session compatibility and establishment for BGP/OSPF | Session establishment *timing*; BFD |
-| L3 adjacency from VLAN/switchport config with an L1 topology | Spanning tree, MAC learning, L2 loops, storm control |
-
-## 5. Proprietary network checks (thin, justified)
-
-Only checks that Batfish does not provide and that use cases need:
-
-| Check | Purpose (use case) | Fidelity | Method |
+| Option | Type | License | Decision |
 |---|---|---|---|
-| `l2.vlan_path_consistency` | UC-03: VLAN allowed on all trunks between members | F0 over extracted interface data + L1 links | Graph search over trunk links per VLAN |
-| `l2.native_vlan_mismatch` | UC-03 | F0 | Compare both ends of each trunk link |
-| `l2.svi_without_members` | UC-03 | F0 | – |
-| `interface_map.completeness` | UC-02/04: device replacement | F0 | Every addressed/linked old interface is mapped or retired |
-| `ha.config_divergence` | UC-06: HA peers with differing policy | F0 / F2 | Structured diff of security/NAT stanzas between HA members |
-| Existing BGP hygiene lint (`designer.hardening`) | Kept | F0 | Unchanged rules, re-homed as check plugins |
+| **Batfish** | Config analysis (L3, ACL, NAT, reachability, differential) | Apache 2.0 | **Adopt** as the L3 F2 engine, pending spike S1–S4 (not yet performed) |
+| **In-house L2 engine** | Deterministic L2 domains and steady-state STP | – | **Build** (small, well-defined algorithms; ADR-0015) |
+| **FRRouting** | Real routing daemons | GPL-2.0 (run as separate processes or containers, not linked) | **Adopt** for calibration and lab stubs |
+| **Containerlab** | Lab orchestration | BSD-3 | **Adopt** in the lab tier |
+| **Linux namespaces, veth, bridge, mstpd** | Lightweight emulation fabric | GPL (kernel/userspace tools, used as-is) | **Adopt** for L2/STP calibration and service labs |
+| **KNE** | K8s-based emulation | Apache 2.0 | Alternative to containerlab; re-evaluate in Phase 8 |
+| **ns-3** | Packet-level DES | GPLv2 | **External integration** only (separate process, user-supplied traffic model), on demand post-Phase 8 |
+| **OMNeT++/INET** | Packet-level DES | Academic; commercial needs OMNEST | Reject (licensing) |
+| **GNS3 / EVE-NG** | VM emulators | GPL / commercial | Reject (GUI-oriented, heavy) |
+| **Mininet** | SDN emulation | BSD | Not needed; namespaces plus containerlab cover it |
 
-Spanning tree is not modeled. Under **D-05** (approved) it is reported as `NOT_EVALUATED` and re-evaluated after Phase 3.
+Licensing note: GPL tools are executed as separate programs in the lab tier or CI, not linked into CyberForge. The distribution and licence review is a Track O item before the lab tier ships to customers.
 
-## 6. Emulation tier (F4, Phase 7)
+## 3. Batfish integration (L3)
 
-- **Purpose:** (a) produce reference cases that calibrate F2 per vendor profile; (b) optionally validate a high-risk change on a bounded subgraph (≤ 20 nodes) with real NOS images.
-- **Mechanism:** the emulation runner agent receives a lab spec generated from a revision subgraph (nodes, images, configs, links). Neighbors outside the subgraph are replaced by FRR stubs that originate the routes recorded at F2. The runner starts containerlab, waits for readiness, runs probes (show commands via gNMI/CLI, ping and TCP probes between namespaces), collects observations as F5-style evidence tagged `emulated`, then destroys the lab.
-- **Isolation:** dedicated host or cluster, no route to customer networks, no egress, per-lab network namespaces, hard TTL ([SECURITY_AND_ISOLATION §6](SECURITY_AND_ISOLATION.md)).
-- **Licensing:** CyberForge ships no vendor images. Customers supply images they are licensed to run. Free images (SR Linux, FRR, SONiC-VS, cEOS under Arista's terms) are used for CyberForge's own reference cases.
-- **Limits:** emulation timing is indicative only (virtual hardware). Results are stated as observed in emulation, never as a production prediction.
+- **Snapshot** per `manifest_id` (cache key `sha256(manifest_id + adapter_version)`): redacted configs, `layer1_topology.json` from `Link`s, optional ISP and host models. Candidates reuse unchanged files. Forks are used for failure analysis.
+- **Parse-coverage gate:** unrecognized lines in routing, security-policy, NAT or interface stanzas make dependent checks `UNKNOWN`. Management or other stanzas produce informational unknowns only.
+- **Questions:** reachability/traceroute (declared flows), differentialReachability, searchFilters (differential), filterLineReachability, bgpSessionStatus/Compatibility, ospfSessionCompatibility, routes (with reference snapshot), undefinedReferences/unusedStructures, fork with deactivated nodes or interfaces. Names follow pybatfish at the pinned version, and S1 verifies availability.
+- **Normalization:** `FlowVerdict`, `PathTrace`, `FilterDiff`, `SessionStatus`, `RouteDiff`. No Batfish types leak.
+- **Performance:** cache by manifest; batch questions; restrict header space before any all-pairs search; per-workspace concurrency; timeouts produce `UNKNOWN (engine-timeout)`. No sizing figures are published until S2 and Track O-5 measure them.
+- **Without L1 topology:** adjacency is inferred from subnets (assumption `A-NET-L1-INFERRED`), and the L2 engine reports `NOT_EVALUATED` for domain checks.
+
+## 4. Layer 2 (in-house engine, ADR-0015)
+
+**MVP (Phase 2): VLAN configuration and broadcast domains.** Inputs: per-interface L2 configuration (from Batfish-parsed structures where exposed, otherwise profile extractors; spike S3 verifies this), `Link`s and LAGs. Outputs: `L2Domain` per VLAN (member interfaces, SVIs, devices), plus checks:
+
+| Check | Meaning |
+|---|---|
+| `l2.vlan_path_consistency` | VLAN carried on every trunk on the paths between its members |
+| `l2.native_vlan_mismatch` | Different native VLANs on the two ends of a trunk |
+| `l2.svi_without_members` | SVI with no active member ports in its VLAN |
+| `l2.domain_split` | A change splits a VLAN's broadcast domain (witness: the cut link or trunk) |
+
+MAC learning is assumed complete (`A-L2-LEARNED`).
+
+**Post-MVP (Phase 5): spanning tree and loops.** Compute steady-state root bridge and port roles and states per STP instance (802.1D, RSTP, MSTP per region and instance, PVST+ per VLAN) from configured priorities and costs (pathcost-method defaults per profile). Loop detection: a cycle in a VLAN's active forwarding topology after STP and LAG; "if STP is disabled or misconfigured on X" variants; BPDU guard / root guard / portfast configuration lint. Calibrated against Linux bridge and `mstpd` in namespaces, with vendor deviations from documentation.
+
+**Not modelled:** convergence timing (declared F3 parameter or F4 observation), TCN dynamics, MAC table capacity, storm magnitude, flooding load.
+
+## 5. DNS and DHCP
+
+| Level | Content | Phase |
+|---|---|---|
+| Dependency | `InfraService(dns|dhcp)` with k-of-n requirements; consumers fail when the requirement fails | 1 |
+| Reachability | UDP/53 from client zones to resolvers; DHCP relay (helper address) path from client VLAN SVIs to DHCP servers (Batfish) | 3 |
+| Resolution | From imported zone data and resolver configuration: does name N resolve for clients in zone Z, through which resolvers and forwarders, and what changes under failures or changes (e.g. a forwarder unreachable after a firewall change) | 5 |
+| DHCP scope | Scope size vs endpoint-group counts; overlapping scopes; relay targets; failover pair consistency | 5 |
+| Real execution | BIND/Unbound/Kea in namespaces with the imported data, for calibration and opt-in high-fidelity checks | 8 |
+
+Not modelled: resolver caching timing, negative-cache effects, vendor-specific resolver quirks.
+
+## 6. Capacity, latency and congestion (Phase 4)
+
+- **Inputs (declared):** `TrafficDemand` rates per flow requirement or zone pair; `Link.capacity_bps`; `Link.latency_us`; per-device forwarding latency (profile default, low confidence).
+- **Computation:** route demands over F2 paths (equal-cost split unless weights are declared), under normal conditions and per failure case; report utilization per link, oversubscription (> 100% or a configured threshold) and the failures that cause it. Static path latency is the sum along computed paths.
+- **Compute capacity:** `RunsOn` placement with declared CPU/RAM. After host or site failure, can surviving hosts absorb the displaced workloads (N+1 / N+k)?
+- **Not modelled:** queueing, loss, jitter, TCP dynamics, burstiness. These are external integrations (ns-3 adapter with a user-supplied traffic model, or F5 measurements), labelled with their inputs.
+
+## 7. Thin proprietary checks (retained)
+
+`interface_map.completeness` (device replacement), `ha.config_divergence` (HA peers with differing policy), the existing BGP hygiene lint (`designer.hardening`, re-homed as F0 checks), and `hardware.port_fit` (Phase 3: the replacement hardware profile accommodates mapped interfaces, speeds and media).
+
+## 8. Lab tier (F4)
+
+- **Phase 2 (internal):** an FRR and `linux-ns` calibration harness runs in CI and produces reference results for F2 L3 and L2 cases. It is not exposed to customers.
+- **Phase 8 (advanced optional):** a customer-facing lab runner with backends `nos-container`, `frr`, `linux-ns`, `linux-service` and `microvm`. A `LabSpec` is a bounded subgraph (≤ 20 nodes by default), with outside neighbours replaced by FRR stubs originating F2-computed routes. Probes cover show-state via gNMI/CLI, ping/TCP/DNS/DHCP probes and STP state. Results are observations (`emulated:`), and labs are destroyed after the TTL.
+- **Isolation:** SECURITY_AND_ISOLATION §6.
+- **Limits:** timing is indicative; behaviour is that of the emulated software, not the customer's hardware; commercial NOS images are customer-licensed.

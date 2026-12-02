@@ -1,6 +1,6 @@
 # Enterprise use cases and architecture traces
 
-**Status:** Approved (2026-12-02). Each use case is traced through the target components ([TARGET_ARCHITECTURE](../architecture/TARGET_ARCHITECTURE.md) §3), with the fidelity reached ([SIMULATION_FIDELITY](../architecture/SIMULATION_FIDELITY.md)), the explicit unknowns, and the gaps or design risks the trace exposed. Identifiers UC-01…UC-11 are used throughout the specification.
+**Status:** Proposed. Revised in the corrective review (phases renumbered; L2/STP path; MVP marking; workbench and training use cases added). Each use case is traced through the target components ([TARGET_ARCHITECTURE](../architecture/TARGET_ARCHITECTURE.md) §3), with the fidelity reached ([SIMULATION_FIDELITY](../architecture/SIMULATION_FIDELITY.md)), the explicit unknowns, and the gaps or design risks the trace exposed. Identifiers UC-01…UC-11 are used throughout the specification.
 
 Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, branches) · **CHG** change sets · **VAL** validation orchestrator · **LOG** logical engine (F1) · **NET** network engine (Batfish adapter, F2) · **TMP** temporal engine (F3) · **SEC** security scenario engine · **VLN** vulnerability service · **EMU** emulation tier (F4) · **EVD** evidence import (F5) · **JOB** job queue/workers · **RPT** reporting.
 
@@ -28,7 +28,7 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
 
 ## UC-02 Replace a core router
 
-**Phase:** 2 (F2), 4 (cutover window F3). **Example:** replace `core-rtr-1` (vendor A) with a vendor-B device carrying a translated config.
+**Phase:** 2 (F2 checks and cutover window F3; MVP). **Example:** replace `core-rtr-1` (vendor A) with a vendor-B device carrying a translated config.
 
 **Trace.**
 1. CHG op `replace_device(core-rtr-1, profile=vendorB.platformX, config=<new>, interface_map={…})`. The interface map is mandatory and validated: every old interface with a `Link` or an IP must map, or be explicitly retired.
@@ -39,11 +39,11 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
    - `differentialReachability` restricted to declared flows, plus zone-pair sampling.
    - `searchFilters` differential on any ACL bound to the device's interfaces.
 4. LOG/flow coupling (Phase 3+): every `FlowRequirement` whose verdict changed marks its consuming services impacted.
-5. TMP (Phase 4): the cutover plan (`drain → power off → cable move → boot → verify`) with declared durations produces the outage window. Services without redundancy across the window are reported.
+5. TMP (kernel available from Phase 1): the cutover plan (`drain → power off → cable move → boot → verify`) with declared durations produces the outage window. Services without redundancy across the window are reported.
 6. RPT: verdict per check, with fidelity F2 or F3.
 
 **Unknowns (explicit):** convergence duration, packet loss during convergence, vendor-specific features Batfish does not model (reported per line from parse warnings), hardware forwarding limits (TCAM, FIB size).
-**Optional F4:** if the vendor image is licensed and the workspace enables emulation, the affected subgraph (router plus BGP/OSPF neighbors replaced by FRR stubs) runs in EMU to observe actual session establishment.
+**Optional F4 (Phase 8, advanced optional):** if the vendor image is licensed and the workspace enables the lab tier, the affected subgraph (router plus BGP/OSPF neighbors replaced by FRR stubs) runs in EMU to observe actual session establishment.
 
 **Design risks.** Vendor config translation is not CyberForge's job; the user supplies the new config. Batfish's per-vendor completeness varies, so the coverage gate (no `UNKNOWN` lines in routing or ACL stanzas, or an explicit waiver) is what keeps this honest.
 
@@ -51,21 +51,21 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
 
 ## UC-03 Migrate switch configurations and VLANs
 
-**Phase:** 3. **Example:** move VLAN 120 from access switches `as-1..4` to a new distribution pair. Change trunk allowed lists and SVIs.
+**Phase:** 2 (L2 domains and consistency checks), 3 (structured VLAN ops, flow coupling), 5 (STP and loops). MVP for VLAN migration without STP analysis. **Example:** move VLAN 120 from access switches `as-1..4` to a new distribution pair. Change trunk allowed lists and SVIs.
 
 **Trace.**
 1. CHG ops: `edit_config` per switch, or structured ops (`set_vlan_membership`, `move_svi`) rendered to config by the vendor profile's renderer (Phase 3 supports only profiles that have a renderer; others need raw config edits).
 2. NET: Batfish computes L3 adjacency from switchport/VLAN configuration combined with the layer-1 topology, so moved SVIs and trunk changes affect reachability.
-3. **Proprietary L2 consistency checks** (F0/F2-lint, [NETWORK_SIMULATION](../architecture/NETWORK_SIMULATION.md) §5): VLAN allowed on every trunk along each L2 path between members; native-VLAN mismatch; VLAN defined but unused; SVI without member ports.
+3. **In-house L2 engine** ([ADR-0015](../architecture/adr/0015-in-house-layer2-engine.md), [NETWORK_SIMULATION §4](../architecture/NETWORK_SIMULATION.md)): per-VLAN broadcast domains over L1 links and LAGs; VLAN allowed on every trunk along each path between members; native-VLAN mismatch; SVI without members; broadcast-domain splits caused by the change.
 4. Flow coupling: hosts in VLAN 120 (attached via `Interface` → `Vlan`) and their flows are re-evaluated.
 
-**Not modeled (reported as `NOT_EVALUATED`):** spanning-tree topology and root placement, loops created during the migration, MAC learning, MLAG/vPC control-plane behavior beyond configuration consistency. **This is the largest fidelity gap in the network use cases.** Spanning-tree validation would require either a proprietary STP model or F4 emulation. Decision D-05 (approved): reported as `NOT_EVALUATED`, re-evaluated after Phase 3.
+**Not in the MVP (reported as `NOT_EVALUATED` until Phase 5):** spanning-tree root placement and port roles, and loops created during the migration. **Phase 5** adds steady-state STP and loop detection (calibrated against Linux bridge/mstpd). MAC learning, storm dynamics and convergence timing are observable only in the Phase 8 lab tier. MLAG/vPC control-plane behaviour is limited to configuration-consistency lint.
 
 ---
 
 ## UC-04 Replace a firewall without introducing security regressions
 
-**Phase:** 2 (first vertical slice). **Example:** vendor-C firewall replaced by vendor-D with a migrated rulebase.
+**Phase:** 2 (first network vertical slice; MVP). **Example:** vendor-C firewall replaced by vendor-D with a migrated rulebase.
 
 **Trace.**
 1. CHG `replace_device(fw-1, profile=vendorD, config=<new>, interface_map, zone_map)`.
@@ -84,7 +84,7 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
 
 ## UC-05 Apply critical kernel updates across a server fleet
 
-**Phase:** 4. **Example:** CVE-driven kernel update for 300 Linux hosts across 40 services.
+**Phase:** 3 (MVP). **Example:** CVE-driven kernel update for 300 Linux hosts across 40 services.
 
 **Trace.**
 1. VLN: `Package` inventory (from SBOM/installed-software/Ansible facts) matched against advisories with distro version semantics (`univers` deb/rpm). Output: the affected host set with an applicability basis.
@@ -95,13 +95,13 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
 
 **Unknowns:** application compatibility with the new kernel, real reboot duration (declared default per profile, overridable), live-patch applicability.
 
-**Gap:** containers cannot test kernel updates (shared kernel). The optional real-execution path needs VMs (QEMU/KVM or Firecracker) in Phase 7, not containers.
+**Gap:** containers cannot test kernel updates (shared kernel). The optional real-execution path uses lightweight VMs (Firecracker or QEMU microvm) in the Phase 8 lab tier, not containers. Declared compatibility constraints (Phase 4) and imported customer test results (F5) are the other evidence paths.
 
 ---
 
 ## UC-06 Simulate a failed firmware upgrade
 
-**Phase:** 4. **Example:** firmware upgrade on one member of an HA firewall pair fails into boot loop.
+**Phase:** 1 (lifecycle and HA failover simulation, F3), 2 (HA config divergence at F2). MVP. **Example:** firmware upgrade on one member of an HA firewall pair fails into boot loop.
 
 **Trace.**
 1. CHG `firmware_upgrade(fw-1a, to=X.Y)`. The scenario injects failure mode `boot_loop` from the vendor profile's lifecycle state machine ([DEVICE_CAPABILITY_MODEL](../architecture/DEVICE_CAPABILITY_MODEL.md) §4).
@@ -115,7 +115,7 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
 
 ## UC-07 Investigate a compromised workstation using synthetic security events
 
-**Phase:** 6. **Example:** workstation `ws-042` in the finance VLAN runs a malicious payload.
+**Phase:** 6 (post-MVP). **Example:** workstation `ws-042` in the finance VLAN runs a malicious payload.
 
 **Trace.**
 1. Scenario definition: initial foothold `ws-042`, an adversary playbook of ATT&CK technique steps with preconditions (e.g. `T1021.002 SMB lateral movement` requires TCP/445 reachability and valid credentials).
@@ -132,7 +132,7 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
 
 ## UC-08 Validate disaster recovery procedures
 
-**Phase:** 5. **Example:** primary data center loss. Business service "Payments" has RTO 4 h and RPO 15 min.
+**Phase:** 4 (post-MVP; candidate MVP pull-in, decision D-10). **Example:** primary data center loss. Business service "Payments" has RTO 4 h and RPO 15 min.
 
 **Trace.**
 1. Model: `BusinessService` with targets; `DataStore` with `ProtectionPolicy` (backup interval, replication mode and declared lag, copy location, immutability); `RecoveryProcedure` with ordered steps (duration, prerequisites on other services, e.g. "IdP must be up").
@@ -163,17 +163,17 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
 
 ## UC-10 Compare alternative infrastructure architectures
 
-**Phase:** 3.
+**Phase:** 3 (MVP; declared cost comparison in Phase 4).
 
 **Trace.** Branches `proposal/a` and `proposal/b` from a common base. VAL runs the same **analysis profile** (SPOF, invariants, declared-flow reachability, DR checks) on each. RPT produces a comparison. Metrics are compared only when comparable (same business services and weights). Otherwise the report says "not comparable" and why, extending the existing `resilience.compare` comparability rule.
 
-**Gap:** cost and capacity comparison are not modeled. Users can attach declared cost attributes, which are reported as declared and never computed.
+**Extension (Phase 4):** capacity comparison (link utilization under failure for declared demands, compute N+1) and declared cost totals per branch, labelled declared.
 
 ---
 
 ## UC-11 Evaluate the impact of simultaneous infrastructure changes
 
-**Phase:** 4.
+**Phase:** 3 (MVP).
 
 **Trace.**
 1. Several change sets on the same base. CHG **composes** them into a combined candidate. Conflicts (two sets touching the same entity or config stanza) stop composition until resolved.
@@ -184,6 +184,26 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
 
 ---
 
+## UC-S Simulation Workbench: custom infrastructure scenario
+
+**Phase:** 1 (logical and temporal), extended by every later engine. MVP. **Example:** an architect simulates a planned core-switch maintenance with a firmware failure on one member and observes services over time.
+
+**Trace.** A scenario (SIMULATION_ENGINE §5.1) on revision R. The kernel executes injects; lifecycle machines move devices through states; F1 is re-solved incrementally; with configs (Phase 2+), F2 flow verdicts are evaluated for the configuration variants in play; the Workbench shows the timeline, service intervals and causal chains. The user checkpoints at minute 12, branches "fail over manually", and compares both runs.
+
+**Unknowns:** all durations are declared (profile defaults are low confidence); capacity of survivors is assumed until Phase 4.
+
+---
+
+## UC-T Practical professional training
+
+**Phase:** 7 (post-MVP). **Example:** an instructor runs an outage-and-intrusion exercise for a NOC/SOC team on a template estate (or a redacted copy of the customer's revision).
+
+**Trace.** The exercise references a scenario plus objectives expressed as checks on simulation state (e.g. "payments restored within 30 simulated minutes", "lateral movement contained before reaching srv-fin"). Trainees act through change-set operations and investigation actions; the kernel advances; scoring compares outcomes with run ground truth. Debrief from the causal event log. Competency records are reused from the frozen modules. Phase 8 adds hands-on tasks in lab-tier subgraphs.
+
+**Limits:** training realism equals the fidelity of the engines in use, which is shown to trainees.
+
+---
+
 ## Cross-cutting findings from the traces
 
 | ID | Finding | Resolution in specification |
@@ -191,6 +211,6 @@ Component shorthand: **ING** ingest adapters · **MOD** model store (revisions, 
 | X-1 | Every network use case depends on a layer-1 topology that configs do not contain | First-class neighbor import (G-01). Without it, an explicit assumption is recorded in the envelope. |
 | X-2 | Business-service impact from network changes requires flow requirements, which customers rarely have | Phase 3 flow suggestion from observed evidence. Zone-level invariants work without flow requirements. |
 | X-3 | Several checks need data that will often be missing (reboot durations, failover timers) | Vendor-profile defaults are explicit assumptions, overridable, and listed in the envelope ([DEVICE_CAPABILITY_MODEL](../architecture/DEVICE_CAPABILITY_MODEL.md) §5) |
-| X-4 | L2 control-plane behavior (STP) is unsupported | `NOT_EVALUATED` (D-05) |
+| X-4 | L2 control-plane behaviour (STP) is not in the MVP | L2 domains in the MVP; steady-state STP and loops in Phase 5 via the in-house L2 engine (ADR-0015); dynamics in the Phase 8 lab tier |
 | X-5 | F2 analysis is CPU/memory heavy | Job queue, Batfish sizing, per-workspace concurrency limits ([TARGET_ARCHITECTURE](../architecture/TARGET_ARCHITECTURE.md) §9) |
 | X-6 | The identity model is needed for realistic UC-07 | Minimal identity entities in Phase 6 |

@@ -1,151 +1,153 @@
 # Infrastructure domain model
 
-**Status:** Approved (2026-12-02). **ADRs:** [0002](adr/0002-immutable-model-revisions-and-change-sets.md), [0008](adr/0008-typed-dependency-requirements.md).
+**Status:** Proposed. Revised in the corrective review: revision/manifest separation and the entities needed by the reclassified capabilities. **ADRs:** [0002](adr/0002-revision-history-and-content-manifests.md), [0008](adr/0008-typed-dependency-requirements.md), [0014](adr/0014-engine-contract-and-capability-registry.md), [0015](adr/0015-in-house-layer2-engine.md).
 
 ## 1. Design rules
 
-1. **One model, several engines.** The same entities serve F0–F3 engines. Engines may derive data (e.g. Batfish derives RIBs from configs) but never own facts. Derived data lives in analysis runs, not in the model.
-2. **Configuration is a first-class artifact, structure is extracted.** For devices with a supported vendor profile, the raw (redacted) configuration is authoritative for L3/security behavior. Structured entities (`Interface`, `Vlan`, `Prefix`) are *extracted* from it, with provenance `inferred:config-extract`, for display, linking and F1 analysis. On conflict, the config wins for F2 and the conflict is reported.
-3. **Every fact has provenance.** `declared | imported:<adapter>:<source>@<digest> | inferred:<rule> | observed:<source>@<time>`. Provenance is stored per attribute group, not per entity only.
-4. **Stable identity.** Entities have a workspace-unique `entity_id` (ULID) and a **natural key** per kind (below) used to match imports. IDs survive renames; natural keys detect duplicates.
-5. **Immutable versions.** Entity bodies are content-addressed. A revision is a manifest of `(entity_id → content_hash)`.
-6. **Presentation is not model.** Layout and colors live in a separate `views` table keyed by workspace and are not part of revision hashes. Today's `designer.revision` includes layout, which this rule corrects.
+1. **One unified model, many engines.** All engines (F0–F4) read the same model through `ModelView`. Engines derive results (RIBs, L2 domains, timelines) that live in runs, never in the model. Adding an engine never requires replacing the model; at most it adds entity kinds or attributes through versioned schemas.
+2. **Configuration is a first-class artifact; structure is extracted.** For devices with a supported profile, the redacted configuration is authoritative for F2. Extracted entities (`Interface`, `Vlan`, `Prefix`, STP settings) carry provenance `inferred:config-extract`. On conflict, the config wins and the conflict is reported.
+3. **Every fact has provenance:** `declared | imported:<adapter>:<source>@<digest> | inferred:<rule> | observed:<source>@<time> | emulated:<lab>`, stored per attribute group.
+4. **Stable identity.** `entity_id` (ULID) plus a natural key per kind for import matching.
+5. **Immutable content, immutable history, kept separate** (§4).
+6. **Presentation is not model.** Layout lives in `views` and is excluded from manifests.
+7. **Declared parameters are explicit.** Durations, demands, capacities and costs are attributes with `source` and `confidence`. Engines list each one they use in the envelope.
 
 ## 2. Entity overview
 
 ```mermaid
 classDiagram
-  Site "1" o-- "*" Location
-  Location "1" o-- "*" Device
-  Device "1" *-- "*" Interface
-  Interface "*" -- "*" Link : endpoints (2)
-  Interface "*" --> "0..1" Vlan : access/trunk
-  Interface "*" --> "*" IpAddress
-  IpAddress "*" --> "1" Prefix
-  Prefix "*" --> "0..1" Vrf
-  Device "1" --> "0..1" DeviceConfig
-  Device "1" --> "1" VendorProfileRef
+  Site o-- Location
+  Location o-- Device
+  Device *-- Interface
+  Interface -- Link : 2 endpoints
+  Interface --> Vlan
+  Interface --> IpAddress
+  IpAddress --> Prefix
+  Prefix --> Vrf
+  Device --> DeviceConfig
+  Device --> VendorProfileRef
+  Device --> HardwareProfileRef
   Device <|-- NetworkDevice
   Device <|-- ComputeHost
-  ComputeHost "1" o-- "*" Workload : runs_on
-  Workload <|-- VirtualMachine
-  Workload <|-- Container
-  ComputeHost "1" o-- "*" Package
-  Workload "1" o-- "*" Package
-  InfraService "*" --> "*" Workload : realized_by
-  Application "*" --> "*" Workload : realized_by
-  BusinessService "*" --> "*" Application : realized_by
-  Requirement "*" --> "1" Consumer
-  Requirement "*" --> "*" Provider
+  ComputeHost o-- Workload
+  ComputeHost o-- Package
+  Workload o-- Package
+  EndpointGroup --> Vlan
+  InfraService --> Workload : realized_by
+  Application --> Workload : realized_by
+  BusinessService --> Application : realized_by
+  Requirement --> Provider
   FlowRequirement --|> Requirement
-  SecurityControl "*" --> "*" Device : applies_to
-  DataStore "1" --> "*" ProtectionPolicy
-  RecoveryProcedure "1" o-- "*" RecoveryStep
-  Zone "1" o-- "*" Prefix
+  TrafficDemand --> FlowRequirement
+  SecurityControl --> Device : applies_to
+  InspectionPoint --> Interface
+  DnsZone --> InfraService
+  DhcpScope --> Vlan
+  DataStore --> ProtectionPolicy
+  RecoveryProcedure o-- RecoveryStep
+  Zone o-- Prefix
 ```
 
-## 3. Entities
+## 3. Entities by phase
 
-Natural keys are in **bold**. "Src" lists where the entity normally comes from.
+Natural keys are in **bold**. "Ph" is the phase in which the entity becomes available.
 
-### 3.1 Physical and logical topology
+### 3.1 Topology (network)
 
-| Entity | Key attributes | Natural key | Src |
+| Entity | Key attributes | Natural key | Ph |
 |---|---|---|---|
-| `Site` | name, region, failure_domain tags | **name** | declared, NetBox |
-| `Location` | site, rack/room, power_feed, failure_domain tags | **site+name** | declared, NetBox |
-| `Device` (abstract) | hostname, role, vendor_profile, serial, location, lifecycle_state, criticality(1–5), environment, owner | **hostname** (fallback serial) | all |
-| `NetworkDevice` | + config_ref, management_plane attrs, ha_group | – | configs, NetBox |
-| `ComputeHost` | + kind (physical/hypervisor/k8s-node), os, os_version, kernel, firmware | – | CMDB, Ansible facts |
-| `Interface` | device, name, kind (physical/lag/svi/loopback/tunnel), admin_state, mode (access/trunk/routed), access_vlan, allowed_vlans, lag_parent, vrf | **device+name** | configs (inferred), NetBox |
-| `Link` | two interface endpoints, kind (physical/logical), capacity (declared, informational) | **sorted endpoint pair** | neighbors (LLDP/CDP), NetBox cables, declared |
-| `Vlan` | vid, name, scope (site/domain) | **scope+vid** | configs, NetBox |
-| `Vrf` | name, route distinguisher | **device-scope+name** or global | configs |
-| `Prefix` | cidr, vrf, zone, role | **vrf+cidr** | configs, IPAM |
-| `IpAddress` | address/len, interface, prefix | **vrf+address** | configs, IPAM |
-| `Zone` | name, trust_level (untrusted/dmz/internal/restricted), member prefixes and/or firewall zone names | **name** | declared, firewall configs |
-| `HaGroup` | members, mode (active_passive/active_active/k_of_n), failover_timer (declared), session_sync | **name** | configs, declared |
+| `Site`, `Location` | name, region, failure-domain tags, power feeds | **name** / **site+name** | 1 |
+| `Device` (abstract) | hostname, role, vendor_profile, hardware_profile, serial, location, lifecycle_state, criticality, environment, owner | **hostname** (fallback serial) | 1 |
+| `NetworkDevice` | + config_ref, ha_group, management attrs | – | 1 (configs: 2) |
+| `Interface` | device, name, kind (physical/lag/svi/loopback/tunnel), admin_state, L2 mode, access/native/allowed VLANs, lag_parent, vrf, speed (declared), STP port cost/priority (extracted, Ph 5) | **device+name** | 2 |
+| `Link` | two endpoints, kind, capacity_bps (declared), latency_us (declared) | **sorted endpoint pair** | 2 |
+| `Vlan` | vid, name, scope | **scope+vid** | 2 |
+| `StpDomain` | mode (stp/rstp/mstp/pvst+), per-bridge priority, MST regions and instances | **scope** | 5 |
+| `Vrf`, `Prefix`, `IpAddress`, `Zone` | as named; zone trust level | **vrf+cidr** etc. | 2 |
+| `HaGroup` | members, mode, failover_timer (declared), session_sync | **name** | 1 |
+| `HardwareProfile` | model, port inventory (count, speeds, media), supported optics, PSU redundancy | **vendor+model** | 3 |
+| `InspectionPoint` | IDS/IPS sensor or inline inspection on interfaces/links; mode (tap/inline); policy ref | **device+name** | 6 |
 
-### 3.2 Compute and workloads
+### 3.2 Compute, endpoints and software
 
-| Entity | Key attributes | Natural key |
+| Entity | Key attributes | Ph |
 |---|---|---|
-| `Workload` (abstract) | name, host placement (`runs_on` requirement), criticality, environment | **platform+name** |
-| `VirtualMachine` | + hypervisor/cluster, vcpu/ram (informational) | |
-| `Container` / `K8sWorkload` | + namespace, kind, replicas (declared), image + digest | **cluster/ns/kind/name** |
-| `Package` | ecosystem (deb/rpm/pypi/npm/maven/…), name, version, purl, installed_on | **owner+purl** |
+| `ComputeHost` | kind (physical/hypervisor/k8s-node/endpoint), os, os_version, kernel, firmware, cpu/ram capacity (declared) | 1 (capacity: 4) |
+| `Workload` / `VirtualMachine` / `K8sWorkload` | placement, cpu/ram demand (declared), replicas, image digest | 1 |
+| `Package` | ecosystem, name, version, purl, installed_on | 1 |
+| `EndpointGroup` | count, OS profile, VLAN/zone placement, controls, telemetry sources, user population | 6 (DHCP sizing: 5) |
+| `HostListener` | host, proto, port, process/service (declared or imported) | 5 |
+| `CompatibilityConstraint` | subject (application/workload), constraint (e.g. `kernel>=5.15`, `libssl in vers:...`), source | 4 |
 
 ### 3.3 Services
 
-| Entity | Key attributes |
-|---|---|
-| `InfraService` | kind (dns, dhcp, ntp, idp, pki, backup, monitoring, storage, lb, proxy), realized_by workloads/devices |
-| `Application` | name, owner, tier, realized_by |
-| `BusinessService` | name, owner, criticality, `rto_target`, `rpo_target`, consumers (user populations as zones) |
-
-### 3.4 Requirements (dependencies)
-
-The existing five relation types are replaced by **typed requirements** ([ADR-0008](adr/0008-typed-dependency-requirements.md)):
-
-| Requirement | Semantics (F1) | F2 coupling |
+| Entity | Key attributes | Ph |
 |---|---|---|
-| `RunsOn(consumer, host_set, k=1)` | Consumer is up iff ≥ k hosts in the set are up (replaces `runs_on`, redundancy group) | – |
-| `AttachedTo(consumer, segment/vlan)` | Consumer is up only if the attachment segment is up (replaces `attached_to`) | VLAN/L3 reachability from configs |
-| `Requires(consumer, providers, k)` | Up iff ≥ k providers up. k = |providers| → mandatory (all), k = 1 → any-of. Replaces `depends_on` + group. | – |
-| `FlowRequirement(consumer, provider, proto, dst_ports, direction, k)` | As `Requires`, **and** additionally the flow must be permitted and routed between at least k (consumer instance, provider instance) pairs | Evaluated by NET reachability; result is fed into the F1 solver as an edge availability term |
-| `ContextLink(a, b)` | No failure semantics (replaces `connects_to`, `hosts`) | – |
+| `InfraService` | kind (dns, dhcp, ntp, idp, pki, backup, monitoring, storage, lb, proxy), realized_by | 1 |
+| `DnsZone`, `DnsRecordSet`, `ResolverConfig` | Imported zone data (BIND/Windows export), forwarders, conditional forwarding, client resolver assignment | 5 |
+| `DhcpScope` | vlan/prefix, range size, reservations, relay (helper) addresses, servers (k-of-n) | 3 (relay paths), 5 (scope semantics) |
+| `Application`, `BusinessService` | owner, tier, criticality, rto_target, rpo_target | 1 |
 
-Each requirement carries a `criticality` (`required` / `degraded-if-missing`), so partial degradation is expressible. Capacity-based degradation is out of scope (F-matrix).
+### 3.4 Requirements
 
-### 3.5 Security and exposure
+| Requirement | F1 semantics | Coupling | Ph |
+|---|---|---|---|
+| `RunsOn(consumer, hosts, k=1)` | up iff ≥ k hosts up | compute capacity (Ph 4) | 1 |
+| `AttachedTo(consumer, vlan/segment)` | up iff the attachment is up | L2 domain (Ph 2) | 1 |
+| `Requires(consumer, providers, k)` | up iff ≥ k providers up | – | 1 |
+| `FlowRequirement(consumer, provider, proto, ports, k)` | as `Requires`, gated by flow verdicts | F2 reachability (Ph 3) | 3 |
+| `TrafficDemand(flow requirement or zone pair, rate_bps)` | – | capacity engine (Ph 4) | 4 |
+| `ContextLink(a, b)` | none | – | 1 |
 
-| Entity | Key attributes |
-|---|---|
-| `SecurityControl` | kind (edr, mfa, firewall_policy, segmentation, backup_immutability, logging, waf, pam), applies_to, state (`present`/`absent`/`unknown`), evidence refs. Replaces the `controls` map and framework views. |
-| `Advisory` | id, aliases, affected ranges per ecosystem (`univers` VERS strings), fixed versions, severity, KEV, EPSS, source, retrieved_at |
-| `Finding` (derived, run-scoped) | package/asset, advisory, applicability status (`affected`/`not_affected`/`fixed`/`unknown`), basis, provenance of each observation |
-| `Exposure` (derived, run-scoped) | finding + reachable-from zones (from F2) |
+### 3.5 Security, exposure and identity
 
-### 3.6 Identity (Phase 6, minimal)
+`SecurityControl` (Ph 1), `Advisory` (Ph 0/3), derived `Finding` and `Exposure` (run-scoped, Ph 3), `Account`/`Group`/`Privilege`/`Session` (Ph 6), `InspectionPoint` (Ph 6).
 
-`Account` (directory, name, kind: user/service/admin), `Group`, `Privilege(account|group → host|service, level)`, `Session(account → host, declared)`. These enable credential-based adversary step preconditions. Full AD/Entra modeling is out of scope.
+### 3.6 Continuity and cost
 
-### 3.7 Continuity (Phase 5)
+`DataStore`, `ProtectionPolicy`, `RecoveryProcedure`, `RecoveryStep`, `RestoreEvidence` (Ph 4). `CostAttribute(entity, kind: capex|opex|license, amount, currency, period, source)` (Ph 4, always declared).
 
-| Entity | Key attributes |
-|---|---|
-| `DataStore` | name, kind, realized_by, data_classification |
-| `ProtectionPolicy` | datastore, method (snapshot/backup/sync-replication/async-replication), interval, declared_lag, retention, copy_location (site/failure domain), immutable flag |
-| `RecoveryProcedure` | business_service, steps |
-| `RecoveryStep` | action, target entity, duration (declared), prerequisites (requirements that must be up), parallel_group |
-| `RestoreEvidence` (F5) | datastore, performed_at, marker_verified, duration, actor, attachment |
+### 3.7 Training (Phase 7)
 
-## 4. Revisions, branches and change sets
+`Exercise` (scenario ref, objectives as checks on simulation state, roles, injects), `ExerciseRun`, `CompetencyRecord`. These reuse the frozen `collaboration`/`learning` structures, migrated to workspace scope.
 
-- `Revision`: manifest of `entity_id → content_hash`, plus `parents` (one for linear history, two for a merge). `id = sha256(canonical manifest)`, so identical content gives an identical revision ID.
-- `Branch`: `main` is the "accepted current estate". Proposal branches hold candidate designs.
-- `ChangeSet`: typed operations ([CHANGE_VALIDATION §2](CHANGE_VALIDATION.md)). Applying one to its base yields a candidate revision.
-- **Whole-revision validation** runs on every prospective revision before it can be referenced: referential integrity, placement rules (the existing `placement_errors` and Tarjan cycle detection), requirement arity, interface/link consistency, VLAN range, and vendor-profile schema. This single validator closes audit A5 (D1) by construction.
+## 4. Manifests, revisions, branches, change sets
+
+Corrected per the Codex review and [ADR-0002](adr/0002-revision-history-and-content-manifests.md):
+
+| Concept | Identity | Content | Mutability |
+|---|---|---|---|
+| **Entity version** | `content_hash = sha256(canonical body)` | One entity's body | Immutable, deduplicated |
+| **Manifest** | `manifest_id = sha256(canonical sorted list of (entity_id, content_hash))` | The whole model's content | Immutable, deduplicated |
+| **Revision** | `revision_id` (ULID) and `revision_digest = sha256(manifest_id ‖ sorted parent digests ‖ change_set_id ‖ author ‖ created_at)` | Pointer to one manifest, plus parents, author, time, change set | Immutable; parents always pre-exist (acyclic) |
+| **Branch** | name | Pointer to a `revision_id` | CAS updates |
+| **Change set** | `change_set_id` | Typed ops against a base `revision_id` | Ops immutable once submitted |
+
+**Rules.**
+- The **no-op rule**: if the materialized manifest equals the base revision's manifest, no revision is created (`empty-change-set`).
+- **Return to earlier content** creates a new revision pointing to the earlier manifest. Example: A → B → A gives revisions r1(mA), r2(mB, parent r1), r3(mA, parent r2). There are two manifests, and the history is linear and acyclic.
+- **Equality questions** ("is this the same model?") compare `manifest_id`. **History questions** ("what was approved, by whom, after what?") use `revision_id` and `revision_digest`.
+- **Whole-revision validation** runs on every prospective manifest before a revision can be created: referential integrity, placement rules (existing `placement_errors`, Tarjan), requirement arity, interface/link consistency, VLAN ranges, schema versions.
 
 ## 5. Persistence mapping
 
-See [TARGET_ARCHITECTURE §5](TARGET_ARCHITECTURE.md). Entity bodies are JSONB validated by versioned JSON Schemas (`schemas/entities/<kind>.v<N>.json`). Schema evolution: a new schema version plus an **upcaster** applied at read for older bodies. Bodies are never rewritten in place.
+See [TARGET_ARCHITECTURE §6](TARGET_ARCHITECTURE.md). Bodies are JSONB validated by versioned JSON Schemas (`schemas/entities/<kind>.v<N>.json`), with upcasters applied at read.
 
-**Size envelope (NFR-03, to be validated in Track O):** 50,000 entities and 200,000 requirements per revision. 2,000 devices with configs per revision for F2.
+**Size envelope (targets, not measured; validation in Track O-5):** 50,000 entities and 200,000 requirements per manifest; 2,000 config-bearing devices for F2; endpoint populations modelled as groups (no per-seat entities).
 
 ## 6. Mapping from the current model
 
 | Current | Target |
 |---|---|
-| `asset` (21 types) | `Device` subtype, `Workload` subtype, `InfraService`, `Application` or `DataStore` by type: `firewall/router/switch/load_balancer` → `NetworkDevice`; `server/hypervisor/kubernetes_node` → `ComputeHost`; `virtual_machine` → `VirtualMachine`; `kubernetes_cluster` → `InfraService(kind=k8s-platform)` + hosts; `database/message_queue/cache/identity/dns/storage` → `InfraService` (+ `DataStore` for database/storage); `application/service` → `Application`; `pc` → `ComputeHost(role=endpoint)`; `ot_device` → `Device(role=ot)`; `network_segment` → `Vlan` + `Prefix`; `other` → `Device(role=other)` |
-| `asset.ip_address`, `vlan` | `Interface` (synthetic `eth0` when unknown) + `IpAddress` + `Vlan`, provenance `inferred:legacy-migration` |
-| `asset.attributes` | Attributes on the new entity. `bgp_peers` stay as declared attributes (F0 lint) until configs exist. |
-| `depends_on` (no group) | `Requires(k=all)`, one requirement per (consumer, provider) |
-| `depends_on`/`runs_on`/`attached_to` + group | `Requires`/`RunsOn` with providers = group members, k=1 |
+| `asset` types | `firewall/router/switch/load_balancer` → `NetworkDevice`; `server/hypervisor/kubernetes_node` → `ComputeHost`; `virtual_machine` → `VirtualMachine`; `kubernetes_cluster` → `InfraService(k8s-platform)`; `database/message_queue/cache/identity/dns/storage` → `InfraService` (+ `DataStore` for database/storage); `application/service` → `Application`; `pc` → `ComputeHost(kind=endpoint)` (or `EndpointGroup` count 1 from Ph 6); `ot_device` → `Device(role=ot)`; `network_segment` → `Vlan` + `Prefix`; `other` → `Device(role=other)` |
+| `ip_address`, `vlan` | Synthetic `Interface` + `IpAddress` + `Vlan`, provenance `inferred:legacy-migration` |
+| `attributes` | Attributes on the new entity (`bgp_peers` stays a declared attribute until configs exist) |
+| `depends_on` (no group) | `Requires(k=all)` |
+| relation + group | `Requires`/`RunsOn` with group members as providers, k=1 |
 | `connects_to`, `hosts` | `ContextLink` |
-| `controls[asset][key]` | `SecurityControl(kind=key, state)` |
-| `snapshots[id]` | `Revision` (legacy snapshot ID kept as alias) |
+| `controls` | `SecurityControl` |
+| `snapshots[id]` | One **revision** per snapshot (linear chain in creation order), each pointing to a deduplicated **manifest**; legacy ID kept as alias |
 | `components` | `Package` |
-| `advisories` | `Advisory` with `affected_version` converted to `vers:<ecosystem>/=<v>`; unconvertible strings flagged |
+| `advisories` | `Advisory` with exact `vers:` ranges; unconvertible entries flagged |
 
-The mapping preserves F1 semantics exactly. Legacy graphs evaluated before and after migration must produce identical affected sets ([MIGRATION_STRATEGY §3](../roadmap/MIGRATION_STRATEGY.md)).
+F1 semantics are preserved exactly (equivalence check in [MIGRATION_STRATEGY §3](../roadmap/MIGRATION_STRATEGY.md)).
