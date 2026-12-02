@@ -1,34 +1,44 @@
 # ADR-0004: Batfish as the L3 configuration-analysis engine (one engine among several)
 
-**Status:** Proposed. **Pending the Phase 2 spike, which has NOT been performed.** · **Date:** 2026-12-02
+**Status:** Proposed. **Conditional on spike S1–S5, which has NOT been performed.** · **Date:** 2026-12-02 · **Revised:** Project Phase 2 finalization (verified project-activity facts; spike specification) · **Owner:** Architecture + Network engineering
 
 ## Context
-UC-02/03/04 require routing, ACL/firewall, NAT and reachability computed from real vendor configurations, plus differential analysis between baseline and candidate. CyberForge has no network model (audit A2). Building multi-vendor configuration parsers and a data-plane model is a multi-year effort.
+UC-02/03/04 require routing, ACL/firewall, NAT and reachability computed from vendor configurations, plus base-vs-candidate differential analysis. CyberForge has no network model (audit A2). The corrective review required that CyberForge not become "a frontend around Batfish".
 
-The corrective review requires that CyberForge not become "a change-validation interface built around Batfish". Batfish must be a replaceable engine within a broader simulation architecture.
+## Problem statement
+Which engine should compute steady-state L3 behaviour from multi-vendor configurations, and how is it integrated so that it stays replaceable?
 
 ## Decision
-Use **Batfish** (Apache 2.0) as the **L3 configuration-analysis engine** (F2), integrated **only** through the engine contract (ADR-0014). The adapter:
-- builds snapshots from redacted configurations and a layer-1 topology, keyed by `manifest_id`;
-- enforces a parse-coverage gate (unrecognized relevant stanzas → `UNKNOWN`);
-- answers a defined set of question kinds (reachability, differential reachability, filter search, session status, routes, undefined references, failure forks), exposed as registry capabilities;
-- returns normalized result types only.
+Use Batfish (Apache 2.0) as the **L3 configuration-analysis engine**, only through the engine contract (ADR-0014) and normalized result types. Snapshots are per tenant and manifest, coverage-gated (unrecognized relevant stanzas → `UNKNOWN`), with a fixed question set. Batfish does not own L2/STP (ADR-0015), services, capacity, time (ADR-0005) or real behaviour (ADR-0007).
 
-Batfish does **not** own: L2 broadcast domains or STP (ADR-0015), service semantics (DNS/DHCP engines), capacity (capacity engine), time (ADR-0005), or real behaviour (lab runner, ADR-0007). Each of those is a separate engine on the same model.
+## Alternatives considered
+- Proprietary parsers and data-plane model: multi-year cost, high accuracy risk.
+- Containerlab-only emulation: licences, resources, no header-space differential queries (kept as F4).
+- Commercial verification platforms (Forward Networks, IP Fabric): licensing and self-hosting constraints.
+- ns-3/OMNeT++: a different question (packet-level performance).
 
-## Spike (go/no-go), Phase 2 tasks S1–S4, not yet performed
-- S1: pinned image; reference topologies for Cisco IOS, Arista EOS, PAN-OS and FRR; ACL diff, reachability, BGP sessions and fork deactivation produce the expected results (compared with the FRR/namespace calibration harness where applicable).
-- S2: measured memory and time on a 300-device synthetic topology, recorded as a baseline.
-- S3: availability of the parsed L2/STP configuration structures needed by ADR-0015, per profile.
-- S4: project maintenance evidence: release cadence, open critical issues and responsiveness over the preceding 12 months, recorded with links.
+## Technical justification
+Batfish implements multi-vendor parsing and header-space reachability, including differential and failure-fork analysis, without devices or licences. Verified on 2026-12-02 from primary sources:
+- PyPI `pybatfish` releases 2026.8.19.3660 and 2026.9.17.3748;
+- Docker Hub `batfish/allinone`: `latest` updated 2026-08-27 (digest `sha256:54cb0ed94fd9a3c1…`), release tag `2025.07.07.2423`, and daily `test-` builds (latest 2026-12-02).
 
-**Until S1–S4 have recorded results linked from this ADR, no document may describe Batfish suitability as verified.** If the spike fails, the fallback is to narrow the initial vendor set, or to evaluate an alternative L3 engine behind the same contract. Phases 0–1 do not depend on Batfish.
-
-## Alternatives
-Proprietary parsers and simulator (cost, accuracy risk); containerlab-only emulation (licensing, resources, no header-space differential queries; kept as the F4 tier); commercial verification platforms (Forward, IP Fabric: licensing and self-hosting constraints); ns-3/OMNeT++ (packet-level performance, a different question).
-
-## Risks
-Maintenance cadence after the 2022 acquisition of Intentionet by AWS (to be assessed in S4); uneven vendor coverage; no support for App-ID and similar features; JVM memory footprint; no authentication on the service.
+The project is active. GitHub "Releases" are not its current release channel, and newer client versions have no same-named image tag, which complicates version pairing.
 
 ## Consequences
-+ Credible L3 F2 without building parsers. + Replaceable behind the contract. − External dependency to pin, size and isolate.
++ Credible L3 F2 without building parsers; replaceable behind the contract.
+− An external JVM service to size, pin by digest, isolate and upgrade deliberately.
+
+## Dependencies
+ADR-0014, ADR-0011 (redacted configs only, tenant-scoped snapshots), the spike (TECHNICAL_FEASIBILITY_PLAN).
+
+## Risks
+Irregular release tagging and client/server version pairing; uneven vendor coverage; App-ID and similar features unsupported; memory footprint; no authentication on the service; cloud (AWS) support assumed from documentation only.
+
+## Limitations
+Steady state only (no timing); no L2/STP answers; parse coverage varies by vendor and feature.
+
+## Verification criteria
+Spike go/no-go (TECHNICAL_FEASIBILITY_PLAN §2); AC-2.1 – AC-2.6, AC-2.8, AC-2.17, AC-2.18, AC-2.22; AC-5.7 (cloud, conditional).
+
+## Reconsideration triggers
+Spike failure on any mandatory criterion; no release-tagged or digest-pinnable image for 12 months; a critical unpatched security issue in the service; vendor coverage below the D-03 set; a viable alternative engine implementing the same normalized types.

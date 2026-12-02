@@ -1,6 +1,6 @@
 # Simulation engine
 
-**Status:** Proposed. Revised in the corrective review: engine contract, extended engine catalogue, technology complementarity, kernel in Phase 1. **ADRs:** [0003](adr/0003-multi-fidelity-engines-and-result-envelope.md), [0005](adr/0005-in-house-deterministic-event-kernel.md), [0007](adr/0007-emulation-and-isolated-execution-tier.md), [0008](adr/0008-typed-dependency-requirements.md), [0009](adr/0009-state-derived-synthetic-telemetry.md), [0014](adr/0014-engine-contract-and-capability-registry.md), [0015](adr/0015-in-house-layer2-engine.md).
+**Status:** Proposed. Revised in the corrective review: engine contract, extended engine catalogue, technology complementarity, kernel in Increment 1. **ADRs:** [0003](adr/0003-multi-fidelity-engines-and-result-envelope.md), [0005](adr/0005-in-house-deterministic-event-kernel.md), [0007](adr/0007-emulation-and-isolated-execution-tier.md), [0008](adr/0008-typed-dependency-requirements.md), [0009](adr/0009-state-derived-synthetic-telemetry.md), [0014](adr/0014-engine-contract-and-capability-registry.md), [0015](adr/0015-in-house-layer2-engine.md).
 
 "Simulation engine" is a set of engines behind one contract, coordinated by orchestrators (scenarios, validation, training). There is no monolithic simulator, and no engine owns model facts.
 
@@ -11,6 +11,7 @@
 | `descriptor()` | Name, version or digest, fidelity levels, determinism class, capability coverage `(capability_id, question_kind, profiles)`, required inputs, resource and isolation class, availability |
 | `plan(request, ModelView)` | Pure preflight: per question, answerable or `not_evaluated(reason)`; coverage and cost estimate |
 | `execute(plan, ctx)` | Normalized results and envelope fragments only |
+| `ctx` limits | Wall-clock budget, memory class, max questions/events; a cooperative `ctx.cancelled()` flag checked at safe points. Engines return partial results with exact coverage; they never claim completeness they did not reach. |
 | `ModelView` | Read-only projection of a manifest; filtered by scope |
 | Observations | F4/F5 outputs; promoted into the model only via change sets |
 | Registry | `(capability, question_kind) → engines × fidelity`; the orchestrator selects per profile policy |
@@ -20,7 +21,7 @@
 
 ## 2. Engine catalogue
 
-| Engine | Fidelity | Class | Phase | Answers | Explicit limits |
+| Engine | Fidelity | Class | Increment | Answers | Explicit limits |
 |---|---|---|---|---|---|
 | **Logical** | F1 | in-process | 1 | Availability under failure sets (k-of-n, three-valued), explanations, SPOF, common mode | Survivor capacity assumed (until capacity engine) |
 | **Temporal kernel + scenario runtime** | F3 | in-process | 1 | Scenarios, plans, lifecycle machines, availability intervals, checkpoints, branches | All durations declared |
@@ -31,7 +32,7 @@
 | **Vulnerability** | F0 (+F2 exposure) | in-process | 0/3 | Applicability (univers), exposure via reachability, exposure deltas | Exploitability not simulated |
 | **Security** | F3 synthetic | in-process | 6 | Adversary playbooks gated by reachability, credentials and controls; synthetic OCSF; Sigma evaluation; sensor coverage | No real exploits; telemetry realism limited to schema and causality |
 | **Lab runner** | F4 | lab | 2 (CI calibration), 8 (opt-in) | Observed behaviour of bounded subgraphs | Indicative timing; licensed images required for commercial NOS |
-| **External packet-level simulator adapter** | F2/F3 *(declared traffic model)* | service | post-Phase 8, on demand | Packet-level performance under a supplied traffic model | EXTERNAL INTEGRATION; results labelled with their traffic-model inputs |
+| **External packet-level simulator adapter** | F2/F3 *(declared traffic model)* | service | post-Increment 8, on demand | Packet-level performance under a supplied traffic model | EXTERNAL INTEGRATION; results labelled with their traffic-model inputs |
 
 ## 3. How the technologies complement each other
 
@@ -55,12 +56,12 @@ Each technology covers a different question. None replaces the unified model, an
 
 For each entity *e*: `up(e) = base_up(e) ∧ ⋀_{r ∈ req(e)} sat(r)`, where `sat(r) = |{p ∈ providers(r) : up(p) ∧ edge_ok(r,p)}| ≥ k(r)`. Evaluation is three-valued (`UP/DOWN/UNKNOWN`, Kleene logic). `edge_ok` is `true` for non-flow requirements. For `FlowRequirement` it comes from F2 `FlowVerdict`s: if no F2 engine is available it is `true` with assumption `A-LOG-FLOW-UNVERIFIED`, and an F2 `UNKNOWN` makes it `UNKNOWN`. The solution is the greatest fixpoint of "up", equivalent to the audited least fixpoint of "down" in `core.propagate`, so legacy results are preserved. Extensions: k-of-n, three-valued states, incremental SPOF sweeps (reverse index, memoization), minimal cause explanations. Capacity of survivors comes from the capacity engine when present; otherwise it is assumption `A-LOG-REDUNDANCY-CAPACITY`.
 
-## 5. Temporal kernel and scenario runtime (F3), Phase 1
+## 5. Temporal kernel and scenario runtime (F3), Increment 1
 
 - Integer-ms simulated clock; queue ordered by `(time, priority, sequence)`; plain-data state; pure versioned handlers; seeded PCG64; checkpoints at event boundaries.
 - **Per-event processing:** pop the event; apply the handler (lifecycle machines from vendor profiles); if `base_up` changes, incrementally re-solve F1 on the affected subgraph; if a device's *active configuration* changes (HA failover to a divergent peer, `config_loss`), request F2 results for that configuration variant (precomputed at plan time where possible, otherwise the dependent flows are `UNKNOWN` for the interval); append a causal log record.
-- **Event types:** `fail`, `restore`, `drain`, `reboot`, `firmware_upgrade`, `package_update`, `timer_expired`, `ha_failover`, `plan_step_*`, `recovery_step_*` (Ph 4), `adversary_step` (Ph 6), `exercise_inject` (Ph 7), `inject_note` (no state effect).
-- **Plans:** steps with prerequisites, declared durations and success conditions. Change plans, wave plans, recovery procedures and training timelines all use the same executor. The wave planner (Phase 3) is greedy with F1 verification; OR-Tools CP-SAT is optional if reference cases require it.
+- **Event types:** `fail`, `restore`, `degrade`, `link_down`/`link_up`, `apply_change_set` (Inc 2), `drain`, `reboot`, `firmware_upgrade`, `package_update`, `timer_expired`, `ha_failover`, `plan_step_*`, `recovery_step_*` (Inc 4), `adversary_step` (Inc 6), `exercise_inject` (Inc 7), `inject_note` (no state effect).
+- **Plans:** steps with prerequisites, declared durations and success conditions. Change plans, wave plans, recovery procedures and training timelines all use the same executor. The wave planner (Increment 3) is greedy with F1 verification; OR-Tools CP-SAT is optional if reference cases require it.
 - **Bounds:** max events (1,000,000), max simulated duration (30 days), wall-clock budget (120 s per job, configurable). Exceeding a bound ends the run `INCOMPLETE` with coverage stated.
 
 ### 5.1 Scenario DSL (custom scenarios, core MVP)
@@ -95,8 +96,8 @@ Workbench operations: run, pause, step, checkpoint, branch from a checkpoint ("w
 |---|---|---|
 | Entity → dependents | Requirements, three-valued fixpoint | F1 |
 | Network element → flows | Batfish fork snapshots (deactivated nodes/interfaces) → `FlowVerdict` → `edge_ok` | F2 |
-| L2 element → broadcast domains (→ attachments) | L2 engine recomputes domains, and STP roles from Phase 5 | F2 |
-| Capacity | Rerouted demand → link utilization; host failure → compute N+1 | F2 declared (Ph 4) |
+| L2 element → broadcast domains (→ attachments) | L2 engine recomputes domains, and STP roles from Increment 5 | F2 |
+| Capacity | Rerouted demand → link utilization; host failure → compute N+1 | F2 declared (Inc 4) |
 | Over time | Lifecycle transitions → incremental F1/F2 → intervals | F3 |
 | Common mode | Shared upstream prerequisites; failure-domain tags (site, location, power feed) | F1 |
 
@@ -113,8 +114,8 @@ Applicability with `univers` ranges and evidence precedence (most specific wins;
 | VLAN domains / STP steady state | – | ✔ in-house L2 | Linux bridge/mstpd, NOS | – |
 | MAC learning, storms | – | assumed | ✔ observed | – |
 | Convergence timing | declared | – | indicative | measured if supplied |
-| DNS/DHCP behaviour | dependency | ✔ (Ph 5) | real BIND/Kea | – |
-| Capacity, latency | – | ✔ declared demands (Ph 4) | – | measurements |
+| DNS/DHCP behaviour | dependency | ✔ (Inc 5) | real BIND/Kea | – |
+| Capacity, latency | – | ✔ declared demands (Inc 4) | – | measurements |
 | Reboot/upgrade sequencing | ✔ | – | microVM canary | CI results |
 | Application compatibility | – | declared constraints | customer suites in microVM | customer test results |
 | Adversary behaviour, telemetry | ✔ synthetic | reachability | Suricata on generated traffic | – |
@@ -123,3 +124,43 @@ Applicability with `univers` ranges and evidence precedence (most specific wins;
 ## 9. Observability of engines
 
 Engine timings, event counts, cache hit rates and memory high-water marks go to platform telemetry (job metrics), never into simulated event logs.
+
+## 10. Simulation Workbench (first-class product workflow)
+
+The Workbench is the **Simulate** pillar's primary interface. It is not a debugging view for validation. Every capability below operates on the same model, revisions and engines as validation.
+
+| Capability | How it works | Model / engine mechanism | Increment |
+|---|---|---|---|
+| Manual infrastructure creation | Typed entity editor and topology canvas producing a draft change set; whole-revision validation feedback as you edit | Change sets (CHANGE_VALIDATION §2) | 1 |
+| Imported enterprise infrastructure | Import adapters produce change sets; Workbench opens the resulting revision | `ingest/` | 1–2 |
+| Interactive device configuration | Config editor per device; edits become `edit_config` ops in a draft; on save, parse coverage and F2 feedback (if Batfish is deployed) or `NOT_EVALUATED` (if not) | Vendor profiles, Batfish adapter | 2 |
+| Free experimentation | Drafts and proposal branches are cheap (manifest dedup); nothing touches `main` until committed | Branches (ADR-0002) | 1 |
+| Reproducible scenarios | Scenario DSL + pinned run inputs (SIMULATION_FIDELITY §5.2.2) + seed | Temporal kernel | 1 |
+| Fault injection | Scenario injects: fail/restore/degrade, lifecycle failure modes, link/interface down, (Inc 6) adversary steps | Kernel event types (§5) | 1 |
+| Configuration changes during a scenario | `apply_change_set` inject: materializes a candidate revision at simulated time *t*; engines re-evaluate the affected subgraph | Kernel + change sets | 2 |
+| Snapshots and checkpoints | Model: revisions. Scenario: kernel checkpoints. These are distinct concepts with distinct IDs. | ADR-0002, ADR-0005 | 1 |
+| Rollback | Model rollback = new revision pointing to an earlier manifest. Scenario rollback = branch from an earlier checkpoint. Neither mutates history. | §5, ADR-0002 | 1 |
+| Scenario replay | Re-run with identical pinned inputs; byte-identical result is required for deterministic engines. If a pinned engine version is no longer installed, replay is refused with that reason (no silent substitution). | NFR-01 | 1 |
+| Alternative branches | Proposal branches; scenario branches from checkpoints | ADR-0002, ADR-0005 | 1 |
+| Before/after comparison | Diff of two revisions (structure) and of two runs (verdicts, intervals, flows, events); comparability rules apply | CHANGE_VALIDATION §7 | 1–3 |
+| Dependency and blast-radius analysis | F1 failure sets with cause chains; F2 flow coupling from Inc 3 | Logical engine | 1, 3 |
+| Evidence-based troubleshooting | Every state, verdict and event links to its cause chain, inputs (entity versions, config lines with provenance), assumptions and engine; path traces for flows | Envelope, causal event log | 1–2 |
+| Fidelity transparency | Each panel labels the fidelity level of what it shows: modelled (F0/F1), configuration-derived (F2), temporal (F3), executed in isolation (F4), imported operational evidence (F5) | SIMULATION_FIDELITY §2 | 1 |
+
+## 11. Run lifecycle
+
+`created → running → (completed | cancelled | budget_exhausted | engine_failure)`. Every state is terminal except `running`, and every terminal state persists partial results with coverage. Cancellation is cooperative: the orchestrator sets the flag, engines stop at safe points, and the kernel stops at the next event boundary and writes a final checkpoint. Lab runs (F4) are additionally torn down. A run is never resumed in place. "Resume" means a new run branched from the last checkpoint, recording its parent run.
+
+## 12. Extensibility check: adding an engine without changing identity or persistence
+
+Worked example (the Increment 5 services engine), showing what changes and what does not:
+
+| Concern | Change required? |
+|---|---|
+| Revision, manifest, branch and change-set model | **No** |
+| Persistence tables | **No** (results stored as normalized types in `check_results` / `sim_events`; caches keyed per TARGET_ARCHITECTURE §6.3) |
+| API routes | **No** (checks and scenario conditions are data; capability shows up via the registry) |
+| Entity schemas | **Additive only**: new entity kinds (`DnsZone`, `ResolverConfig`) as new versioned schemas; existing kinds unchanged |
+| Engine registration, normalized result type `ResolutionResult`, checks, conformance suite, reference cases | Yes, and that is the whole change |
+
+**Deliberately not built (avoid speculative extensibility):** no out-of-process plugin RPC, no engine marketplace, no dynamic loading of user code, no generic rules language for engines. Engines are operator-installed Python packages behind one protocol. An RPC boundary is introduced only when a concrete engine needs process isolation (Batfish and lab are already separate services behind thin adapters).

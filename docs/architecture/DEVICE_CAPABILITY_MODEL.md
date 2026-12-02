@@ -15,7 +15,7 @@ Today the asset `type` affects only placement validation, so a router and a serv
 
 ## 3. Capability catalogue
 
-| Capability | Evaluating engines (fidelity) | Phase |
+| Capability | Evaluating engines (fidelity) | Increment |
 |---|---|---|
 | `forwarding.l3`, `routing.static/ospf/isis/bgp` | Batfish (F2); FRR/NOS lab (F4); BGP hygiene lint (F0) | 2 |
 | `security.acl`, `security.stateful_filter`, `security.nat` | Batfish (F2) | 2 |
@@ -26,16 +26,20 @@ Today the asset `type` affects only placement validation, so a router and a serv
 | `ha.active_passive` / `ha.active_active` | Logical (F1), temporal (F3) | 1 |
 | `compute.host_workloads` (+ declared CPU/RAM) | Logical (F1); capacity (F2 declared) | 1 / 4 |
 | `lifecycle.reboot`, `lifecycle.firmware_upgrade`, `lifecycle.package_update` | Temporal (F3); microVM canary (F4) | 1 / 8 |
-| `service.dns`, `service.dhcp` | Logical + reachability (F1/F2, Ph 3); services engine (F2, Ph 5); real BIND/Unbound/Kea (F4, Ph 8) | 3–8 |
-| `service.ntp`, `service.idp`, `service.backup`, `service.pki` | Logical (F1); DR checks (F3, Ph 4) | 1 / 4 |
+| `service.dns`, `service.dhcp` | Logical + reachability (F1/F2, Inc 3); services engine (F2, Inc 5); real BIND/Unbound/Kea (F4, Inc 8) | 3–8 |
+| `service.ntp`, `service.idp`, `service.backup`, `service.pki` | Logical (F1); DR checks (F3, Inc 4) | 1 / 4 |
 | `host.listeners`, `host.firewall` | Services engine / Batfish host model where supported (F2) | 5 |
 | `inspection.ids`, `inspection.ips` | Sensor coverage over paths (F2); Sigma on synthetic telemetry (F3); Suricata in the lab (F4) | 6 / 8 |
 | `telemetry.source.<kind>` (edr, fw-log, auth-log, dns-log, netflow) | Security engine (F3 synthetic) | 6 |
 | `endpoint.group` | Logical, security, DHCP sizing | 5–6 |
+| `cloud.vpc_routing`, `cloud.security_group` | Logical (F1); Batfish for supported cloud configurations (F2, post-MVP, after spike S5) | 3 / post-MVP |
+| `ipam.prefix_management` | F0 checks (overlap, duplicate, utilization) | 2 |
+| `ot.protocol_endpoint` (Modbus, DNP3, IEC-104, OPC UA by port) | F2 reachability by port; no protocol semantics | 2 |
+| `identity.directory` | Logical (F1); security engine (Inc 6) | 1 / 6 |
 
 A capability without an engine at the required fidelity contributes `NOT_EVALUATED`, and therefore `INCOMPLETE` if gating.
 
-## 4. Lifecycle state machines (F3, Phase 1)
+## 4. Lifecycle state machines (F3, Increment 1)
 
 ```mermaid
 stateDiagram-v2
@@ -67,13 +71,13 @@ versions: ">=4.28,<5.0"
 device_roles: [switch, router]
 engines:
   batfish: {config_format: ARISTA}
-  l2: {extractor: eos-l2-v1}          # interface L2 config, STP settings (Phase 5)
+  l2: {extractor: eos-l2-v1}          # interface L2 config, STP settings (Increment 5)
 capabilities:
   forwarding.l3:   {fidelity: F2, reference_cases: [eos-basic-routing]}
   routing.bgp:     {fidelity: F2, reference_cases: [eos-ebgp-pair]}
   security.acl:    {fidelity: F2, reference_cases: [eos-acl-diff]}
   forwarding.l2:   {fidelity: F2, reference_cases: [eos-vlan-trunk]}
-  l2.stp:          {fidelity: none}   # becomes F2 only when Phase 5 reference cases pass
+  l2.stp:          {fidelity: none}   # becomes F2 only when Increment 5 reference cases pass
   ha.active_active: {fidelity: F3}
   lifecycle.firmware_upgrade: {fidelity: F3}
 assumptions:
@@ -98,7 +102,7 @@ known_unsupported: ["MLAG peer-link control plane (consistency lint only)"]
 | Arista EOS | Data-centre fabrics | cEOS under Arista's terms |
 | Palo Alto PAN-OS | Leading enterprise firewall | Documentation and customer pilot |
 | FRR / generic Linux router | Free baseline; calibration | FRR in CI harness |
-| Linux server (generic) | Fleet lifecycle (F3) | microVM in Phase 8 |
+| Linux server (generic) | Fleet lifecycle (F3) | microVM in Increment 8 |
 | Juniper Junos/SRX, Fortinet FortiOS | After the spike confirms coverage | – |
 
 ## 7. Limitations

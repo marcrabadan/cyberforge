@@ -4,7 +4,7 @@
 
 ## 1. What changes the threat model
 
-Ingesting device configurations makes CyberForge a store of highly sensitive infrastructure data: credential hashes, SNMP communities, PSKs, AAA secrets, addressing and policy. The opt-in lab tier (Phase 8) additionally executes customer-supplied software images. Security requirements rise accordingly.
+Ingesting device configurations makes CyberForge a store of highly sensitive infrastructure data: credential hashes, SNMP communities, PSKs, AAA secrets, addressing and policy. The opt-in lab tier (Increment 8) additionally executes customer-supplied software images. Security requirements rise accordingly.
 
 ## 2. Assets and trust boundaries
 
@@ -15,9 +15,9 @@ Ingesting device configurations makes CyberForge a store of highly sensitive inf
 | Data-encryption keys (DEKs) | High | Wrapped by the data KEK (separate from the redaction KEK) |
 | Model, results, synthetic telemetry | High / Medium | PostgreSQL (RLS) |
 | Audit log | Integrity-critical | Append-only, plus external export |
-| Customer lab images (Phase 8) | Customer-licensed, possibly sensitive | Operator-approved registry reachable only from the lab host |
+| Customer lab images (Increment 8) | Customer-licensed, possibly sensitive | Operator-approved registry reachable only from the lab host |
 
-Boundaries: browser ↔ API (OIDC); API/worker ↔ PostgreSQL (roles, RLS); ingest worker ↔ KMS/KEK; worker ↔ Batfish (internal only); worker ↔ lab runner (mTLS, Phase 2 CI / Phase 8 customer tier); egress to advisory feeds, webhooks and optional AI (allow-listed).
+Boundaries: browser ↔ API (OIDC); API/worker ↔ PostgreSQL (roles, RLS); ingest worker ↔ KMS/KEK; worker ↔ Batfish (internal only); worker ↔ lab runner (mTLS, Increment 2 CI / Increment 8 customer tier); egress to advisory feeds, webhooks and optional AI (allow-listed).
 
 ## 3. Tenant isolation
 
@@ -27,6 +27,19 @@ Boundaries: browser ↔ API (OIDC); API/worker ↔ PostgreSQL (roles, RLS); inge
 4. Batfish: worker-only network access, random snapshot names, deletion after use unless cached by `manifest_id`, optional per-tenant instance. It never receives unredacted secrets or keys.
 5. Blobs: tenant/workspace key prefixes; per-workspace DEKs wrapped by the data KEK.
 6. Cross-tenant test matrix (AC-O.1) is a release gate.
+7. **Shared-resource leakage review (Project Phase 2 finalization).** Every shared component was checked for a cross-tenant channel:
+
+| Shared component | Leakage channel | Control | Verification |
+|---|---|---|---|
+| Content-addressed storage | Global dedup → existence oracle; shared rows break RLS (F-01) | Tenant-scoped keys `(tenant_id, hash)`; no cross-tenant conflict path (TARGET_ARCHITECTURE §6.1) | AC-1.31 |
+| Engine caches | Cross-tenant reuse; stale reuse after profile/assumption change (F-02) | Tenant-scoped, complete input digest (§6.3) | AC-1.32 |
+| Batfish | Snapshots visible to any client of the service; snapshot reuse across tenants (F-03) | Worker-only network; random per-tenant snapshot names; no cross-tenant reuse; deletion after run or cache eviction; optional per-tenant instance | AC-2.8, AC-2.22 |
+| Job queue / workers | A job processed under the wrong tenant; a payload referencing another tenant's objects (F-11) | `jobs.tenant_id` immutable (set by the API from the authenticated principal); the worker sets `cyberforge.tenant` from the job row before any query; all referenced IDs are resolved under RLS (another tenant's ID resolves to "not found"); maintenance jobs iterate tenants, setting each in turn. No runtime role has `BYPASSRLS`. | AC-O.11 |
+| Logs and traces | Config fragments, tokens or model data in logs (F-12) | Structured logs carry IDs only (existing `httpguard` omits payloads); engine adapters log question names and timings, never answers or config text; Batfish container logs are not shipped off-host by default | AC-2.23 |
+| Reports and exports | Report links shared outside the tenant (F-12) | Reports are tenant-scoped resources behind normal authorization; downloadable exports use short-lived (≤ 15 min), single-tenant signed URLs; webhooks carry IDs and verdicts, not topology | AC-2.23 |
+| Metrics | Tenant-identifying label values | Metrics labels contain no tenant names or model identifiers (route templates and engine names only) | AC-2.23 |
+| Backups | Deleted workspace data persisting | Crypto-shredding of workspace DEKs and redaction keys; backup retention bounded (TARGET_ARCHITECTURE §6.5) | AC-O.12 |
+
 
 ## 4. Configuration redaction (keyed tokens)
 
@@ -62,7 +75,7 @@ Boundaries: browser ↔ API (OIDC); API/worker ↔ PostgreSQL (roles, RLS); inge
 ## 5. Application security
 
 Retained (audit-verified): OIDC/JWKS, PKCE browser SSO, SCIM, rate limits, request size and deadline guard, CSP and security headers, consent-gated advisory egress, redirect-free outbound HTTP, signed webhooks.
-Extended: audit with request, entity, change-set and revision IDs; INSERT-only audit and revisions for the runtime role; separate permissions `change:approve` and `change:accept-risk`; parser limits for configs, YAML, CSV, SBOM, zone files and NDJSON (existing YAML alias and depth guards retained).
+Extended: audit with request, entity, change-set and revision IDs; INSERT-only audit and revisions for the runtime role; a **per-tenant hash chain** over audit events (each event stores the digest of its predecessor), verified by a scheduled job and on export, so deletion or edits by a privileged DB user are detectable (F-14); separate permissions `change:approve` and `change:accept-risk`; parser limits for configs, YAML, CSV, SBOM, zone files and NDJSON (existing YAML alias and depth guards retained). **Untrusted-input resource limits (F-15):** upload bundles are bounded in compressed size, uncompressed size, file count and per-file size, with the compression ratio checked (zip-bomb protection); archives may not contain links, absolute paths or `..`; each Batfish snapshot init and question runs under per-job time and memory limits, so a pathological config yields `NOT_EVALUATED (engine-failure)` without affecting other tenants; per-workspace concurrency limits apply to all engine jobs.
 Removed attack surface: email/MIME parsing, behaviour triage, AI mentor.
 
 ## 6. Execution isolation
@@ -71,14 +84,14 @@ Removed attack surface: email/MIME parsing, behaviour triage, AI mentor.
 |---|---|---|
 | API / workers | CyberForge code and parsers | Non-root, read-only rootfs, no Kubernetes token, egress allow-list |
 | Batfish | Batfish over redacted configs | Internal network only, no egress, resource limits |
-| CI calibration harness (Phase 2) | FRR, Linux bridges, mstpd, BIND/Kea in namespaces with **fixture data only** | CI runners; no customer data |
-| Lab tier (Phase 8, opt-in) | Customer NOS images, FRR, Linux services, microVMs with customer images and test suites | **Dedicated host or cluster**, separate from the platform; no route to platform, customer or internet networks; per-lab namespaces and bridges; microVMs for kernel-level isolation where customer images run; hard TTL (default 2 h); images only from an operator-approved registry; redacted configs only; verified teardown (resource counts back to baseline) |
+| CI calibration harness (Increment 2) | FRR, Linux bridges, mstpd, BIND/Kea in namespaces with **fixture data only** | CI runners; no customer data |
+| Lab tier (Increment 8, opt-in) | Customer NOS images, FRR, Linux services, microVMs with customer images and test suites | **Dedicated host or cluster**, separate from the platform; no route to platform, customer or internet networks; per-lab namespaces and bridges; microVMs for kernel-level isolation where customer images run; hard TTL (default 2 h); images only from an operator-approved registry; redacted configs only; verified teardown (resource counts back to baseline) |
 
 **Never executed anywhere:** malware or exploits, user scripts in the API or workers, commands against customer production systems.
 
 ## 7. Synthetic security content
 
-Synthetic OCSF events carry `metadata.product.name = "CyberForge Simulation"`, `labels: ["simulated", "run:<id>"]`, and model or documentation-range addresses. SIEM export requires explicit confirmation naming the target index, and is audited. Generated traffic for IDS rule execution (Phase 8) stays inside the lab tier.
+Synthetic OCSF events carry `metadata.product.name = "CyberForge Simulation"`, `labels: ["simulated", "run:<id>"]`, and model or documentation-range addresses. SIEM export requires explicit confirmation naming the target index, and is audited. Generated traffic for IDS rule execution (Increment 8) stays inside the lab tier.
 
 ## 8. Optional AI providers
 

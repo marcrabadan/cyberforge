@@ -62,7 +62,7 @@ flowchart TB
   PG[(PostgreSQL - model, runs, jobs, audit; RLS)]
   BLOB[(Blob store - encrypted configs and artifacts)]
   BF[Batfish - internal only]
-  LAB[Lab runner host - Phase 2 CI harness; Phase 8 opt-in tier]
+  LAB[Lab runner host - Increment 2 CI harness; Increment 8 opt-in tier]
   EXT[External simulators - optional, e.g. ns-3 adapter]
   UI --> API
   CLI --> API
@@ -80,7 +80,7 @@ flowchart TB
 | **PostgreSQL** | System of record, job queue, RLS | SQLite only for single-user development without F2 engines |
 | **Blob store** | Redacted configs, snapshot bundles, artifacts | Filesystem or S3 API; per-workspace envelope encryption |
 | **Batfish** | L3 configuration analysis (F2) | Pinned digest, internal-only, behind the engine contract ([ADR-0004](adr/0004-batfish-for-configuration-analysis.md)) |
-| **Lab runner** | F4 emulation and isolated execution: containerlab, FRR, Linux namespaces and bridges, real services, microVMs | Phase 2: CI calibration harness only. Phase 8: opt-in customer tier on a dedicated host ([ADR-0007](adr/0007-emulation-and-isolated-execution-tier.md)). |
+| **Lab runner** | F4 emulation and isolated execution: containerlab, FRR, Linux namespaces and bridges, real services, microVMs | Increment 2: CI calibration harness only. Increment 8: opt-in customer tier on a dedicated host ([ADR-0007](adr/0007-emulation-and-isolated-execution-tier.md)). |
 | **External simulators** | Optional adapters (e.g. packet-level) | EXTERNAL INTEGRATION; registered through the engine contract |
 
 ### 3.1 Package layout (modular monolith)
@@ -96,15 +96,15 @@ cyberforge/
     logical/     F1 requirements solver, SPOF, common-mode
     temporal/    F3 event kernel, plan executor, lifecycle machines, scenario runtime
     network/     F2 Batfish adapter (L3)
-    l2/          F2 in-house L2 domains (MVP), STP and loops (Phase 5)
-    services/    F2 DNS resolution, DHCP scopes, host listeners (Phase 5)
-    capacity/    F2 flow-level utilization, latency, compute N+1, declared cost (Phase 4)
-    security/    F3 adversary playbooks, synthetic OCSF telemetry (Phase 6)
+    l2/          F2 in-house L2 domains (MVP), STP and loops (Increment 5)
+    services/    F2 DNS resolution, DHCP scopes, host listeners (Increment 5)
+    capacity/    F2 flow-level utilization, latency, compute N+1, declared cost (Increment 4)
+    security/    F3 adversary playbooks, synthetic OCSF telemetry (Increment 6)
     lab/         F4 lab runner client and LabSpec builder
   vuln/          advisories, univers matching, applicability, exposure
   validation/    checks, profiles, preflight, invariants, aggregation
   scenarios/     scenario DSL, runs, checkpoints, branching (Simulation Workbench backend)
-  training/      Phase 7: exercises on the scenario engine (reuses teams, learning, investigation)
+  training/      Increment 7: exercises on the scenario engine (reuses teams, learning, investigation)
   jobs/  reports/  api/v2/  api/legacy/
   exercises/     FROZEN legacy authored training
 ```
@@ -151,12 +151,12 @@ sequenceDiagram
 | Table group | Shape | Mutability |
 |---|---|---|
 | `workspaces`, `branches` | Branch → `revision_id` | Pointer updated by compare-and-swap |
-| `entity_versions` | `(content_hash PK, kind, natural_key, body JSONB)` | Immutable, deduplicated |
-| `manifests` | `(manifest_id = sha256(canonical manifest) PK, entry count)` and `manifest_entries(manifest_id, entity_id, content_hash)` | Immutable, deduplicated |
-| `revisions` | `(revision_id ULID PK, workspace_id, manifest_id FK, parent_revision_ids[], change_set_id, author, created_at, revision_digest)` | Immutable; the runtime role has INSERT only |
+| `entity_versions` | `PK (tenant_id, content_hash)`, kind, natural_key, body JSONB | Immutable; deduplicated **within a tenant only** |
+| `manifests` | `PK (tenant_id, manifest_id)` with `manifest_id = sha256(canonical manifest)`, entry count; `manifest_entries(tenant_id, manifest_id, entity_id, content_hash)` | Immutable; deduplicated **within a tenant only** |
+| `revisions` | `revision_id` ULID PK, tenant_id, workspace_id, `(tenant_id, manifest_id)` FK, parent_revision_ids[] (same workspace), change_set_id, author, created_at, revision_digest | Immutable; the runtime role has INSERT only |
 | `change_sets` | Ops, base revision, state, author, approvals, risk acceptances | Ops immutable once submitted |
 | `analysis_runs`, `check_results` | Envelope and results; reference `revision_id` and `manifest_id` | Immutable once completed |
-| `engine_cache` | Keyed by `(engine, version, manifest_id(s), parameters_digest)` | Derived; evictable |
+| `engine_cache` | Keyed by `(tenant_id, engine, engine_version_or_digest, manifest_id(s), inputs_digest)` (§6.3) | Derived; evictable; never shared across tenants |
 | `scenario_runs`, `sim_events`, `checkpoints` | Append-only event log and serialized kernel states | Append-only |
 | `observations` | F4/F5 evidence with provenance | Immutable |
 | `jobs` | Queue ([ADR-0006](adr/0006-postgres-job-queue.md)) | Lease-managed |
@@ -168,9 +168,48 @@ Every tenant-owned table has `tenant_id` and an RLS policy ([ADR-0011](adr/0011-
 
 **Revision semantics** ([ADR-0002](adr/0002-revision-history-and-content-manifests.md)): content identity is `manifest_id`; history identity is `revision_id`. A → B → A yields three revisions and two manifests. A change set producing the base's manifest creates no revision.
 
+### 6.1 Identity scoping (corrected in Project Phase 2 finalization, finding F-01)
+
+Content addressing is **tenant-scoped**. The same content in two tenants produces two rows with the same hash but different `tenant_id`. Insert paths use `INSERT … ON CONFLICT (tenant_id, content_hash) DO NOTHING`, so one tenant's writes can neither collide with nor reveal another tenant's content. There is no unique-violation, timing or existence path across tenants. Deduplication saves less storage than global deduplication; that cost is accepted, because global dedup is incompatible with RLS and leaks existence information. Hashes are plain SHA-256 of canonical content (not secret). They are never used as access tokens, and every lookup is also filtered by tenant under RLS.
+
+### 6.2 Transaction boundaries and concurrency (F-05)
+
+| Operation | Boundary |
+|---|---|
+| Blob upload (configs, attachments) | Before the DB transaction; blobs are content-addressed per tenant and unreferenced blobs are collected by GC (§6.4) |
+| **Materialization** | One transaction: insert entity versions and manifest entries (idempotent), insert the revision, and, if the change set targets a branch head, compare-and-swap the branch. All or nothing. Keyed by the change set's idempotency key, so a retried job returns the existing revision. |
+| Branch update | `UPDATE branches SET head=$new WHERE id=$b AND head=$expected`; zero rows means `409 stale-base` |
+| Change-set composition | Composition produces a new change set (ops copied, provenance recorded); materialized like any other. Inputs are never mutated. |
+| Analysis/scenario run | Short transactions only: create the run (pins manifests, engine versions and profile versions), append results/events in batches, and finalize. Engine calls happen **outside** DB transactions. |
+| Job claim/settle | ADR-0006 lease protocol; settle is conditional on the lease token |
+
+### 6.3 Cache correctness (F-02)
+
+A cached engine result may be reused only if **every input that can change the result** is identical. The cache key is:
+
+`(tenant_id, engine, engine_version_or_image_digest, manifest_id(s), inputs_digest)`
+
+`inputs_digest = sha256(canonical JSON of {question/check ids and parameters, profile id@version, vendor-profile ids@versions in scope, hardware-profile versions, assumption overrides and their values, seed, redaction epochs of configs in scope, engine configuration})`.
+
+Rules: no cross-tenant reuse, even for identical manifests; a vendor-profile or assumption change invalidates by construction; cache entries record the run that produced them; a cache hit is noted in the envelope (`coverage.cache_hits`).
+
+### 6.4 Garbage collection (F-04)
+
+Mark-and-sweep **per tenant**, as a maintenance job that sets the tenant for its transaction:
+1. **Roots:** branch heads, all revisions (history is never collected), change sets in non-terminal states, runs and checkpoints within retention, pinned evidence.
+2. **Mark:** manifests referenced by roots → entity versions and blobs referenced by those manifests or runs.
+3. **Sweep:** delete unmarked objects **older than a grace period** (default 24 h).
+4. **Race protection:** materialization takes a per-workspace advisory lock in shared mode and the GC sweep takes it in exclusive mode. Combined with the grace period, an object that a concurrent materialization is about to reference can never be swept.
+
+Revisions are retained (history). Retention policy may archive runs and checkpoints; it never deletes a revision referenced by a branch, run, change set or audit record.
+
+### 6.5 Workspace deletion (F-13)
+
+Deletion is a tracked job that removes all tenant-scoped rows for the workspace (revisions, manifests, entity versions not referenced by another workspace of the same tenant, runs, events, caches, jobs, observations), deletes blobs, Batfish snapshots and lab artifacts, and destroys the workspace DEKs and redaction keys (crypto-shredding: residual copies in backups become unreadable). Audit records are retained per the audit retention policy, with identifiers only. Completion is recorded and verifiable (AC-O.12).
+
 ## 7. Frontend–backend contracts
 
-- Versioned REST under `/api/v2`, with an OpenAPI 3.1 file in `docs/api/openapi-v2.json` (created in Phase 1). CI fails on breaking diffs without a version bump.
+- Versioned REST under `/api/v2`, with an OpenAPI 3.1 file in `docs/api/openapi-v2.json` (created in Increment 1). CI fails on breaking diffs without a version bump.
 - Engine work returns `202` and a job or run resource. Progress over SSE.
 - Every analytical response carries the envelope. The UI fetches revisions by `revision_id` and never joins with current state.
 - Optimistic concurrency with `If-Match` on branch heads and change-set states → `409` on conflict.
@@ -190,7 +229,7 @@ Two separate planes. **Platform telemetry** (request metrics, job lag, queue dep
 | Change set | `revert` produces an inverse change set from the manifest diff, validated like any other |
 | Analysis run | Immutable; re-running creates a new run; comparisons across engine versions are flagged |
 | Scenario | Event-sourced; serialized kernel checkpoints; branch from a checkpoint with a recorded parent run |
-| Engine caches | Derived, keyed by `manifest_id`, rebuildable |
+| Engine caches | Derived, keyed per §6.3 (tenant-scoped), rebuildable |
 | Lab | Ephemeral; observations persisted, labs destroyed after TTL |
 | Platform DB | PostgreSQL backups and PITR (Track O) |
 
@@ -201,7 +240,7 @@ Two separate planes. **Platform telemetry** (request metrics, job lag, queue dep
 | Developer | `serve` + SQLite; no Batfish | F2 gating checks are `NOT_EVALUATED`, so preflight rejects network profiles or the aggregate is `INCOMPLETE`. Never `PASS`. |
 | Single node | Compose: app (API + worker), PostgreSQL, Batfish, filesystem blobs, file-based KEK on a separate volume | Evaluation, small teams, air-gapped |
 | Enterprise | Helm: API ×2+, workers, Batfish StatefulSet, PostgreSQL, S3-compatible blobs, KMS, NetworkPolicies | Production |
-| Lab tier (Phase 8) | Dedicated host(s) with the lab runner agent | Opt-in, isolated |
+| Lab tier (Increment 8) | Dedicated host(s) with the lab runner agent | Opt-in, isolated |
 
 Sizing figures (Batfish memory, run times) are **not yet measured**. They come from spike S2 and Track O-5 before being published.
 

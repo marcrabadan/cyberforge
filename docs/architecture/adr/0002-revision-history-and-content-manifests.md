@@ -1,33 +1,47 @@
-# ADR-0002: Revision history separated from content-addressed manifests; change sets as the only write path
+# ADR-0002: Revision history separated from tenant-scoped content manifests; change sets as the only write path
 
-**Status:** Proposed (revised in the corrective review) · **Date:** 2026-12-02
+**Status:** Proposed · **Date:** 2026-12-02 · **Revised:** corrective review (Codex CX-2), Project Phase 2 finalization (F-01, F-04, F-05) · **Owner:** Architecture
 
 ## Context
-Today each project is one JSON document holding topology, history, exercises and runs, rewritten on every mutation (`store.change`). Snapshots copy the whole model, are capped at 25 (D3), and cannot be diffed at entity level. There is no representation of an intended change. Writers validate inconsistently (D1), and imports cannot delete (D5).
+Today each project is one JSON document holding topology, history, exercises and runs, rewritten on every mutation (`store.change`). Snapshots are capped at 25 (D3). There is no representation of an intended change, writers validate inconsistently (D1), and imports cannot delete (D5). The first draft of this ADR conflated content identity with history (Codex CX-2). Project Phase 2 finalization found that globally deduplicated content rows are incompatible with per-tenant RLS and leak existence across tenants (F-01), and that GC and transaction boundaries were unspecified (F-04, F-05).
 
-The first draft of this ADR made the revision ID equal to the SHA-256 of its content manifest while also giving revisions parents, author and time. The Codex review showed this is inconsistent. For a history A → B → A, the third revision has the same content hash as the first but a different parent, author and time. One immutable row cannot represent both occurrences: reusing it loses the history edge, and updating its parents breaks immutability and can create a cycle. The migration strategy (linear chain plus deduplication) inherited the same contradiction.
+## Problem statement
+How should the model be stored so that history is immutable and acyclic, identical content is cheap, changes are explicit and validated, concurrent edits are safe, and tenants cannot observe each other's content?
 
 ## Decision
-1. **Manifests (content identity).** `manifest_id = sha256(canonical manifest)`, where a manifest maps `entity_id → entity_version content hash`. Manifests and entity versions are immutable and deduplicated. Identical content always shares one manifest.
-2. **Revisions (history identity).** A revision is a history node: `revision_id` (ULID, opaque, unique), `manifest_id`, `parent_revision_ids` (0 for root, 1 linear, 2 merge), `change_set_id`, `author`, `created_at`, and `revision_digest = sha256(manifest_id ‖ sorted parent revision_digests ‖ change_set_id ‖ author ‖ created_at)`. The digest chains ancestry (tamper-evident). Revisions are immutable. Parents are always earlier revisions, so the history is acyclic by construction.
-3. **No-op rule.** Materializing a change set whose resulting manifest equals the base revision's manifest creates **no** revision; the change set is reported as empty. Saving an unchanged model or moving layout creates nothing.
-4. **Return to earlier content** (A → B → A, rollback, revert) creates a **new revision** that references the earlier manifest, with the current head as parent.
-5. **Branches** are mutable pointers to revision IDs, updated by compare-and-swap on the expected head revision.
-6. **Runs** reference `revision_id` (what was analysed) and record `manifest_id`. Engine result caches (e.g. Batfish snapshots, F1 sweeps) are keyed by `manifest_id + engine version + parameters`, because computation depends only on content.
-7. **Change sets are the only write path** for model data, from every entry point.
-8. Exercise data stays in the legacy document table (frozen) and is outside manifests.
+1. **Entity versions** and **manifests** are immutable and content-addressed (`sha256` of canonical form), with primary keys `(tenant_id, hash)`. They are deduplicated **within a tenant only**.
+2. **Revisions** are immutable history nodes: ULID `revision_id`, `(tenant_id, manifest_id)`, parents (earlier revisions in the same workspace), change set, author, time, and `revision_digest` chaining ancestry. A → B → A gives three revisions and two manifests.
+3. **No-op rule:** a change set yielding the base manifest creates no revision.
+4. **Branches** are pointers, updated by compare-and-swap on the expected head.
+5. **Change sets** are the only write path. Materialization is one transaction (entity versions, manifest, revision, branch CAS), keyed by an idempotency key; blobs are uploaded before it.
+6. **Runs** reference revisions and record manifests. Caches use tenant-scoped, complete input keys (TARGET_ARCHITECTURE §6.3).
+7. **GC** is per-tenant mark-and-sweep with a grace period and an advisory lock shared with materialization. Revisions are never collected.
 
-## Alternatives
-- *Revision ID = content hash (first draft):* rejected (above).
-- *Revision ID = hash including ancestry (Git-commit style), with no separate manifest table:* works for history, but loses cheap content-equality queries and cache reuse. The chosen design keeps both properties, and `revision_digest` provides the Git-style integrity anyway.
-- *Keep the document and split histories into tables (audit recommendation):* fixes contention, but not entity-level diff, branching or change semantics.
-- *Event-sourced model:* harder to query; change sets already form an operation log.
+## Alternatives considered
+- Revision ID = content hash (first draft): cannot represent A → B → A.
+- Git-style commit hash without separate manifests: loses cheap content equality and cache reuse.
+- Global (cross-tenant) content dedup: larger savings, but it breaks RLS and creates an existence oracle.
+- Keep the document and split histories into tables (audit): no entity-level diff or branching.
+- Event-sourced model: harder to query; change sets already form an operation log.
+
+## Technical justification
+Separating content from history keeps both invariants (immutability, acyclicity) without mutation. Tenant scoping makes every row RLS-assignable and removes cross-tenant timing and conflict channels. Single-transaction materialization with CAS gives serializable branch semantics on PostgreSQL without long locks.
 
 ## Consequences
-+ A → B → A is representable without mutation; history stays acyclic; content deduplication and cache reuse are preserved.
-+ Migration builds a linear chain of revisions while sharing manifests (MIGRATION_STRATEGY §3).
-− Two identifiers appear in APIs and envelopes. Documentation and UI must explain revision vs content.
-− Garbage collection of unreferenced manifests and entity versions is needed (only after no revision references them).
++ Reproducible analysis, cheap branches, explicit changes, safe concurrency, no cross-tenant channel.
+− Two identifiers in APIs; less storage saving than global dedup; GC and retention jobs to operate.
 
-## Verification
-AC-1.1, AC-1.2, AC-1.11, AC-1.12, AC-1.13 (ACCEPTANCE_CRITERIA).
+## Dependencies
+ADR-0006 (jobs for materialization and GC), ADR-0011 (RLS), ADR-0003 (envelope carries both IDs).
+
+## Risks
+GC bugs could delete referenced content (mitigated by grace period, lock and AC-1.33). Large manifests could make materialization slow (mitigated by entry-level dedup and an NFR-03 envelope measurement).
+
+## Limitations
+No cross-workspace merge semantics beyond branch merges within a workspace. Model size bounded by NFR-03 (unmeasured).
+
+## Verification criteria
+AC-1.1, AC-1.2, AC-1.5, AC-1.11 – AC-1.13, AC-1.31, AC-1.33, AC-1.34.
+
+## Reconsideration triggers
+Manifest sizes beyond the envelope; storage growth showing the need for cross-workspace dedup within a tenant; a requirement for cross-workspace merges.

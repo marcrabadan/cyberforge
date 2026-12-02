@@ -61,9 +61,9 @@ change_set:
     - {step: replace, target: fw-1, duration: {assumption: replace_duration}}
 ```
 
-### 2.1 Operations by phase
+### 2.1 Operations by increment
 
-| Operations | Phase |
+| Operations | Increment |
 |---|---|
 | `create/update/delete_entity`, `set/remove_requirement`, `import(bundle)` (with deletions within declared authority), `revert` | 1 |
 | `firmware_upgrade`, `reboot`, `set_lifecycle` (simulated in F3) | 1 |
@@ -121,9 +121,9 @@ Order: F0 → F2 snapshot and coverage → F2 questions (L3, L2) → F1 with flo
                 "base": "DENIED by fw-1 'default-deny'", "candidate": "PERMITTED by fw-1 'allow-legacy-app'"}]}
 ```
 
-### 4.5 Check catalogue by phase
+### 4.5 Check catalogue by increment
 
-| Phase | Checks |
+| Increment | Checks |
 |---|---|
 | 1 | `model.integrity`, `invariants` (F0/F1), `service.impact` (F1), `spof.delta` (F1), F0 lint plugins, `declared_effects.match`, `plan.outage_window` (F3), `plan.redundancy_preserved` (F3), `lifecycle.ha_failover` (F3) |
 | 2 | `config.parse_coverage`, `reachability.declared_flows`, `reachability.differential`, `policy.newly_permitted`, `policy.newly_denied_required`, `policy.shadowed_rules`, `routing.sessions`, `routing.critical_prefixes`, `config.undefined_references`, `interface_map.completeness`, `ha.config_divergence`, `l2.vlan_path_consistency`, `l2.native_vlan_mismatch`, `l2.svi_without_members`, `l2.domain_split` |
@@ -141,19 +141,19 @@ invariants:
   - {id: no-internet-to-db, severity: critical, assert: deny, from: {zone: internet}, to: {zone: db}, services: any}
   - {id: payments-single-failure, assert: service_survives, service: payments, failures: any_single}
   - {id: dns-k2, assert: requirement_min_providers, requirement: {provider_role: dns}, min_up: 2}
-  - {id: core-root-bridge, assert: stp_root, vlan: any, root: {tag: core}}          # Phase 5
-  - {id: wan-headroom, assert: max_utilization, links: {tag: wan}, max: 0.7, failures: any_single}  # Phase 4
+  - {id: core-root-bridge, assert: stp_root, vlan: any, root: {tag: core}}          # Increment 5
+  - {id: wan-headroom, assert: max_utilization, links: {tag: wan}, max: 0.7, failures: any_single}  # Increment 4
 ```
 
 Each invariant compiles to the highest-fidelity available engine and reports the fidelity achieved. If no engine can evaluate a gating invariant, it is `NOT_EVALUATED`, so the aggregate is `INCOMPLETE`.
 
-## 6. Composition of simultaneous changes (Phase 3)
+## 6. Composition of simultaneous changes (Increment 3)
 
 Compose onto a common base in a declared order. Conflicts (same attribute or config stanza) block composition. Each set is validated individually and combined; interaction findings are reported (combined verdict worse than all individual verdicts). Overlapping schedules are simulated together in F3. Pairwise combinations are run on request, or automatically when fewer than 8 sets are involved.
 
-## 7. Architecture comparison (Phase 3)
+## 7. Architecture comparison (Increment 3)
 
-Branches are compared using one profile. A metric delta is shown only when the denominator sets match; otherwise the report says "not comparable" and why. Declared cost (Phase 4) is compared as declared totals.
+Branches are compared using one profile. A metric delta is shown only when the denominator sets match; otherwise the report says "not comparable" and why. Declared cost (Increment 4) is compared as declared totals.
 
 ## 8. Report
 

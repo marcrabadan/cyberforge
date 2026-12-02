@@ -1,39 +1,42 @@
 # ADR-0014: Engine contract and capability registry
 
-**Status:** Proposed (new in the corrective review) · **Date:** 2026-12-02
+**Status:** Proposed · **Date:** 2026-12-02 · **Revised:** Project Phase 2 finalization (limits, cancellation, failure mapping, anti-speculation) · **Owner:** Architecture
 
 ## Context
-The architecture must support additional simulation and emulation engines (L2, service configuration, capacity, packet-level external simulators, lab backends) **without replacing the unified infrastructure model**, and without leaking engine-specific types into the domain or API. The first draft wired Batfish directly into validation checks.
+The architecture must support additional engines (L2, services, capacity, security, lab, external simulators) without replacing the unified model, and without leaking engine types into the domain or API.
+
+## Problem statement
+What is the minimal contract that lets engines evolve independently, compose through shared result types, and report honestly what they could not evaluate?
 
 ## Decision
-Every engine implements one contract (Python protocol in `engines/contract.py`):
+`Engine` protocol with:
+- `descriptor()`: version or digest, fidelity, determinism class, capability coverage, inputs, resource and isolation class, availability.
+- `plan(request, ModelView)`: pure preflight.
+- `execute(plan, ctx)`: normalized results and envelope fragments; `ctx` carries budgets and cooperative cancellation; partial results report exact coverage.
 
-```python
-class Engine(Protocol):
-    def descriptor(self) -> EngineDescriptor: ...
-        # name, version (or image digest), fidelity levels, determinism class
-        # (deterministic | seeded | observational), capability coverage
-        # [(capability_id, question_kind, vendor_profiles | "*")], required inputs,
-        # resource class, isolation class, availability (configured / healthy)
-    def plan(self, request: EngineRequest, view: ModelView) -> EnginePlan: ...
-        # pure preflight: per question → answerable | not_evaluated(reason); coverage; cost estimate
-    def execute(self, plan: EnginePlan, ctx: ExecutionContext) -> EngineResult: ...
-        # normalized result types only, plus envelope fragments
-        # (assumptions, unknowns, coverage, engine version)
-```
+`ModelView` is a read-only projection of a pinned manifest. Engines never write the model, and F4/F5 observations reach the model only via change sets. A capability registry maps `(capability, question_kind)` to engines and fidelity. Execution classes are in-process, service and lab. Every engine ships conformance tests and reference cases. **Not built:** plugin RPC, a marketplace, dynamic user code, a generic rules language.
 
-- **ModelView** is a read-only projection of a manifest. Engines never write the model. F4/F5 engines return **Observations**, which a user may promote into the model only through a change set with provenance `observed:` or `emulated:`.
-- **Normalized result types** (`FlowVerdict`, `PathTrace`, `FilterDiff`, `SessionStatus`, `RouteDiff`, `L2Domain`, `StpState`, `ResolutionResult`, `LinkUtilization`, `EntityState`, `Interval`, `SimEvent`, `Observation`) are the only cross-engine currency.
-- **Capability registry:** maps `(capability_id, question_kind)` to the engines that can answer it, with fidelity. The orchestrator selects per profile policy (`min_fidelity`, `prefer`). Missing coverage becomes `NOT_EVALUATED` at preflight (SIMULATION_FIDELITY §5.3).
-- **Execution classes:** `in-process` (F0/F1/F3, in-house F2 engines); `service` (Batfish, external simulators); `lab` (lab runner backends, ADR-0007). The worker dispatches by class. The API never calls engines.
-- **Contract tests:** every engine ships a conformance suite (determinism for its class, normalized types, envelope fragments, preflight honesty), plus its reference cases.
+## Alternatives considered
+Direct per-engine integration (first draft: every engine touches validation and API); gRPC plugin protocol for all engines (premature).
 
-## Alternatives
-Direct integration per engine (first draft): fast initially, but each new engine touches validation and API. A plugin RPC protocol (gRPC) for all engines: premature. In-process plus service adapters suffice; out-of-process plugins are possible later behind the same protocol.
+## Technical justification
+Preflight via the registry makes `NOT_EVALUATED` systematic. Normalized types decouple engines. The worked example in SIMULATION_ENGINE §12 shows that a new engine needs no identity, persistence or API change.
 
 ## Consequences
-+ New engines (L2, services, capacity, ns-3 adapter, lab backends) are added by registration, with no model or API change. + Preflight honesty is systematic.
-− An upfront contract design in Phase 1. − Normalized types must evolve carefully (versioned schemas).
++ Engines added by registration. + Honest preflight.
+− Upfront contract design; normalized types need versioned evolution.
 
-## Verification
-AC-1.21 (a fake engine registered without model or API change), AC-1.16 (preflight), per-engine conformance suites.
+## Dependencies
+ADR-0002 (ModelView over manifests), ADR-0003 (verdict mapping).
+
+## Risks
+Contract too narrow for a future engine class (mitigated by versioned contract evolution).
+
+## Limitations
+In-process engines share the worker's fault domain (resource limits per job).
+
+## Verification criteria
+AC-1.16, AC-1.21, AC-1.37, AC-1.38; per-engine conformance suites.
+
+## Reconsideration triggers
+An engine requiring process isolation that service-class adapters cannot provide; repeated breaking changes to normalized types.

@@ -8,7 +8,7 @@ Format: context, decision, alternatives, consequences, verification. **All recor
 | [0002](0002-revision-history-and-content-manifests.md) | Revision history separated from content-addressed manifests; change sets as only write path | Proposed (revised) |
 | [0003](0003-multi-fidelity-engines-and-result-envelope.md) | Multi-fidelity engines, result envelope, non-bypassable verdict aggregation | Proposed (revised) |
 | [0004](0004-batfish-for-configuration-analysis.md) | Batfish as the L3 configuration-analysis engine | Proposed; spike not performed |
-| [0005](0005-in-house-deterministic-event-kernel.md) | In-house deterministic event kernel, Phase 1 | Proposed (revised) |
+| [0005](0005-in-house-deterministic-event-kernel.md) | In-house deterministic event kernel, Increment 1 | Proposed (revised) |
 | [0006](0006-postgres-job-queue.md) | PostgreSQL-backed job queue, no message broker | Proposed |
 | [0007](0007-emulation-and-isolated-execution-tier.md) | Remove synthetic K8s workloads; lab runner for emulation and isolated execution | Proposed (revised) |
 | [0008](0008-typed-dependency-requirements.md) | Typed dependency requirements (k-of-n, flow) | Proposed |
@@ -22,20 +22,25 @@ Format: context, decision, alternatives, consequences, verification. **All recor
 
 ## Decision register
 
-**History.** On 2026-12-02 the product owner replied "Approve all" in the authoring session, and the first revision of this PR then marked everything Accepted and Approved. That was premature: the PR had no independent review, Codex findings were unresolved, the master specification had not been reviewed, and no spike had run. The corrective review the same day reverted every status to Proposed. The in-session approval is recorded here as *the product owner's provisional preference*, not as acceptance.
+**History.** On 2026-12-02 the product owner replied "Approve all" in the authoring session, and the first PR revision then marked everything Accepted/Approved. That was premature (no independent review, unresolved findings, master specification unseen, no spike), and the corrective review reverted all statuses to Proposed. That reply is recorded as a provisional preference only. **No decision below is approved.** Approval is recorded in `docs/reviews/PRODUCT_OWNER_DECISIONS.md` by the product owner, not by the author.
 
-| ID | Question | Recommendation | Status |
-|---|---|---|---|
-| D-01 | Reconcile the master product specification | Supply the text; map it in REQUIREMENTS_TRACEABILITY §1 | **Open.** Text not available to either review. |
-| D-02 | Removals in ADR-0013 | Approve as revised (training is no longer frozen permanently) | Open (provisional preference: approve) |
-| D-03 | Initial vendor profiles | Cisco IOS/IOS-XE, Arista EOS, PAN-OS, FRR; confirm in spike S1 | Open (provisional preference: approve) |
-| D-04 | Frontend stack | TypeScript SPA (ADR-0012) | Open (provisional preference: approve) |
-| D-05 | Spanning tree / L2 control plane | **Revised:** in-house L2 engine; broadcast domains in MVP, steady-state STP and loops in Phase 5 (ADR-0015). The earlier "NOT_EVALUATED indefinitely" is withdrawn. | Open |
-| D-06 | AI providers | Registry off by default; never in validation or simulation paths | Open (provisional preference: approve) |
-| D-07 | Emulation | **Revised:** internal FRR/namespace calibration from Phase 2; customer-facing lab tier as ADVANCED OPTIONAL in Phase 8 | Open |
-| D-08 | Deployment model | Self-hosted first | Open (provisional preference: approve) |
-| D-09 | Batfish risk acceptance | Decide **after** spike S1–S4 results are recorded | **Open. Spike not performed.** |
-| D-10 | MVP boundary | Phases 0–3; DR (Phase 4) is a candidate pull-in (+~6 weeks) | Open |
-| D-11 | Professional training | Reinstate as a post-MVP product capability (Phase 7) | Open |
-| D-12 | Redaction key custody | KMS/HSM for the enterprise profile; file-based KEK on a separate volume for air-gapped installs (ADR-0011) | Open |
-| D-13 | Risk acceptance policy | Allowed for `UNKNOWN`/`INCOMPLETE` with `change:accept-risk`; forbidden for `FAIL` on invariants marked `critical`; expiry required | Open |
+Classification: **READY FOR APPROVAL** (evidence sufficient; needs only a human decision) · **CONDITIONAL** (approvable now, effective only when a stated condition holds) · **BLOCKED** (cannot be decided: required input missing) · **REQUIRES TECHNICAL VALIDATION** (needs spike or measurement results first) · **SUPERSEDED**.
+
+| ID | Question | Recommendation | Classification | Blocks independent review? | Blocks implementation? |
+|---|---|---|---|---|---|
+| D-01 | Reconcile the master product specification | Supply the text; reconcile requirement by requirement | **BLOCKED** (text not supplied in any session) | No, but the reviewer cannot validate requirements completeness against it | Increment 1 scope sign-off |
+| D-02 | Removals (ADR-0013) | Approve | READY FOR APPROVAL | No | Increment 0 |
+| D-03 | Initial vendor profiles | Cisco IOS/IOS-XE, Arista EOS, PAN-OS, FRR | REQUIRES TECHNICAL VALIDATION (spike S1) | No | Increment 2 |
+| D-04 | Frontend stack | TypeScript SPA (ADR-0012) | READY FOR APPROVAL | No | Increment 1 UI |
+| D-05 | L2 / spanning tree | In-house L2 engine; domains in Increment 2, STP and loops in Increment 5 (ADR-0015). *Supersedes the first draft's "NOT_EVALUATED indefinitely".* | CONDITIONAL (L2 extraction depends on spike S3) | No | Increment 2 (domains), 5 (STP) |
+| D-06 | AI providers | Registry off by default, never in validation or simulation paths | READY FOR APPROVAL | No | No |
+| D-07 | Emulation tier | Internal calibration harness from Increment 2; customer tier as advanced optional in Increment 8 | READY FOR APPROVAL | No | Increment 8 |
+| D-08 | Deployment model | Self-hosted first | READY FOR APPROVAL | No | Track O sequencing |
+| D-09 | Batfish risk acceptance | Decide after spike S1–S5 | REQUIRES TECHNICAL VALIDATION | No | Increment 2 Batfish-dependent tasks |
+| D-10 | MVP boundary | Increments 0–3; DR is a candidate pull-in (+~6 weeks, estimate) | READY FOR APPROVAL | No | Release planning |
+| D-11 | Professional training | Reinstate as an Increment 7 capability | READY FOR APPROVAL | No | Increment 7 |
+| D-12 | Redaction key custody | KMS/HSM for enterprise; file KEK on a separate volume for air-gapped installs | READY FOR APPROVAL | No | Increment 2 (before customer configs) |
+| D-13 | Risk-acceptance policy | Allowed for UNKNOWN/INCOMPLETE with `change:accept-risk`; forbidden for FAIL on critical invariants; expiry required | READY FOR APPROVAL | No | Increment 1 |
+| D-14 | Blocking scan finding CVE-2026-119586 (SQLite CLI; no fix) | Scoped, expiring VEX now; remove SQLite from the production image in Increment 0 | READY FOR APPROVAL (**security owner**) | No (architecture); yes for green CI | Image publication |
+
+Full option analysis: [PRODUCT_OWNER_DECISIONS](../../reviews/PRODUCT_OWNER_DECISIONS.md).

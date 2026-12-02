@@ -31,15 +31,15 @@ Evidence quality is unchanged from `docs/product-strategy.md`. No CyberForge cus
 
 ## 3. Target users
 
-Network engineers and infrastructure/platform engineers (primary daily users); security architects; change managers and CAB (decision-makers); resilience and continuity leads; SOC analysts and instructors; consultants and MSSPs (channel); trainees (Phase 7).
+Network engineers and infrastructure/platform engineers (primary daily users); security architects; change managers and CAB (decision-makers); resilience and continuity leads; SOC analysts and instructors; consultants and MSSPs (channel); trainees (Increment 7).
 
 ## 4. Use cases
 
-The eleven reference workflows UC-01…UC-11 ([ENTERPRISE_USE_CASES](ENTERPRISE_USE_CASES.md)), plus simulation-workbench use (custom scenarios) and professional training (UC-T, Phase 7).
+The eleven reference workflows UC-01…UC-11 ([ENTERPRISE_USE_CASES](ENTERPRISE_USE_CASES.md)), plus simulation-workbench use (custom scenarios) and professional training (UC-T, Increment 7).
 
 ## 5. Essential capabilities and MVP
 
-**MVP = Phases 0–3** (MASTER_SPEC_RECONCILIATION §6; decision D-10):
+**MVP = Increments 0–3** (MASTER_SPEC_RECONCILIATION §6; decision D-10):
 
 | Pillar | MVP |
 |---|---|
@@ -47,9 +47,34 @@ The eleven reference workflows UC-01…UC-11 ([ENTERPRISE_USE_CASES](ENTERPRISE_
 | Validate | Change sets; invariants; honest verdict aggregation; firewall and router replacement; VLAN migration; fleet patch waves; simultaneous changes; architecture comparison; SPOF (logical and network); CI integration |
 | Defend | Vulnerability applicability (univers); reachability-aware exposure and exposure deltas; security policy regressions; security invariants |
 
-**Post-MVP:** DR validation, capacity, latency and cost (Phase 4); STP, loops, DNS/DHCP behaviour, host services (Phase 5); attack scenarios, endpoint groups, synthetic telemetry, IDS/IPS coverage (Phase 6); professional training (Phase 7); emulation and isolated execution tier (Phase 8, advanced optional).
+**Post-MVP:** DR validation, capacity, latency and cost (Increment 4); STP, loops, DNS/DHCP behaviour, host services (Increment 5); attack scenarios, endpoint groups, synthetic telemetry, IDS/IPS coverage (Increment 6); professional training (Increment 7); emulation and isolated execution tier (Increment 8, advanced optional).
 
 Classification of every reassessed capability: [MASTER_SPEC_RECONCILIATION §5](../architecture/MASTER_SPEC_RECONCILIATION.md).
+
+## 5a. Long-term capability areas (one unified model)
+
+Every area below lives in the **same** model, revisions and engine stack. None gets a separate subsystem. Entities: INFRASTRUCTURE_DOMAIN_MODEL §3.8. Dispositions: MASTER_SPEC_RECONCILIATION §8.
+
+| Area | Simulate | Validate | Defend | First increment → full path |
+|---|---|---|---|---|
+| Routers and switches | F2 L3 + L2 domains; STP Inc 5; lab F4 | Replacement, VLAN migration | Policy regressions | 2 → 5 → 8 |
+| Firewalls and security gateways | F2 policy/NAT | Replacement without regressions | Exposure, invariants | 2 |
+| IDS and IPS | Sensor coverage | Coverage regressions | Detection logic (Sigma), Suricata in lab | 6 → 8 |
+| Servers and workstations | Lifecycle F3; endpoint groups | Fleet waves | Endpoint telemetry | 1 → 3 → 6 |
+| DNS, DHCP and IPAM | Dependencies, relay paths; resolution and scopes Inc 5 | IPAM conflicts | – | 2 → 3 → 5 |
+| Identity infrastructure | Directory dependencies | DR ordering | Credential paths | 1 → 6 |
+| Databases and storage | Quorum, replication | DR RPO/RTO | – | 1 → 4 |
+| Virtualization and containers | Placement k-of-n; N+k | Capacity after failure | – | 1 → 4 |
+| Cloud and hybrid | F1 import; F2 if spike S5 passes | Hybrid link SPOFs | Security groups | 3 → 5 |
+| Business application dependencies | k-of-n, flow coupling | Service impact | – | 1 → 3 |
+| OS/kernel/firmware/software lifecycle | Lifecycle state machines | Waves, constraints | Vulnerability applicability | 1 → 4 |
+| Replacement and migration | Cutover plans | Change validation | – | 1 → 3 |
+| Failure propagation | F1/F2/F3 | SPOF | – | 1 |
+| Vulnerability exposure | – | Exposure deltas | Reachability-aware exposure | 0 → 3 |
+| Incident response | Response actions as change sets | – | Containment rehearsal | 6 |
+| Disaster recovery | Recovery procedures | RPO/RTO checks | – | 4 |
+| Professional training and custom scenarios | Scenario engine | – | Exercises | 1 → 7 |
+| Critical infrastructure (OT) and defensive exercises | Purdue zones, OT protocol reachability | OT invariants | OT exercises | 2 → 7 |
 
 ## 6. Differentiation
 
@@ -82,7 +107,7 @@ The defensible position is the **join**: a unified multi-layer model; multi-fide
 
 ## 9. Gap summary (current → target)
 
-| Area | Current | Target | Phase |
+| Area | Current | Target | Increment |
 |---|---|---|---|
 | Model | Flat assets plus 5 relation types in one document | Unified typed model; manifests plus revisions | 1 |
 | Simulation | Boolean dependency propagation; fixed +5 min exercise clock | Temporal kernel, scenarios, Workbench; F2 network and L2; later services, capacity, security | 1–6 |

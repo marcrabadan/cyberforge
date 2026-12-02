@@ -19,16 +19,16 @@
 | **F1** | Logical | Availability under failure sets via typed requirements (mandatory, any-of, k-of-n), three-valued | Logical engine | "Given declared dependencies, losing db-1 makes Payments unavailable." |
 | **F2** | Configuration-derived | Steady-state behaviour computed from configurations and declared parameters: L3 control and data plane, ACL/NAT, reachability (Batfish); L2 broadcast domains and, post-MVP, steady-state STP (in-house L2 engine); service configuration semantics (DNS resolution, DHCP scopes); flow-level utilization from declared demands | Network (Batfish) adapter, L2 engine, service-config engines, capacity engine | "With the candidate configs, no path permits TCP/5432 from `users` to `db`; the baseline had 3." / "Under declared demands, link core-1↔agg-2 reaches 132% after agg-1 fails." |
 | **F3** | Temporal | Ordered state transitions over simulated time with declared durations: scenarios, plans, failovers, reboots, recoveries, adversary steps, synthetic telemetry | Temporal kernel and scenario engine, security engine | "Under declared reboot time 6 min and plan W, Payments has 0 min outage and 42 min of reduced redundancy." |
-| **F4** | Emulated or executed in isolation | Real software in an isolated lab: NOS images (containerlab), FRR, Linux bridges and namespaces, real Linux services, lightweight VMs; observed behaviour of a bounded subgraph | Lab runner (opt-in tier; internal calibration from Phase 2) | "In emulation (FRR 9.x, Linux bridge STP), all 4 BGP sessions established and the root bridge was sw-core-1." |
+| **F4** | Emulated or executed in isolation | Real software in an isolated lab: NOS images (containerlab), FRR, Linux bridges and namespaces, real Linux services, lightweight VMs; observed behaviour of a bounded subgraph | Lab runner (opt-in tier; internal calibration from Increment 2) | "In emulation (FRR 9.x, Linux bridge STP), all 4 BGP sessions established and the root bridge was sw-core-1." |
 | **F5** | Observed | Evidence imported from the customer's real environment or pipelines: restore tests, canary results, flow logs, hit counts, performance measurements | Evidence import | "Restore of `ledger` verified on 2026-10-04 in 38 min (operator-supplied evidence)." |
 
 The levels are not a ranking of usefulness. Results combine levels. The envelope states the level per check.
 
 ## 3. Capability fidelity matrix
 
-✔ = computed at that level · *decl* = from declared parameters · ✘ = not available at that level · *P#* = phase in which it arrives. Anything not marked for a level is `NOT_EVALUATED` there.
+✔ = computed at that level · *decl* = from declared parameters · ✘ = not available at that level · *P#* = increment in which it arrives. Anything not marked for a level is `NOT_EVALUATED` there.
 
-| Behaviour | F0 | F1 | F2 | F3 | F4 | Phase / class |
+| Behaviour | F0 | F1 | F2 | F3 | F4 | Increment / class |
 |---|---|---|---|---|---|---|
 | Dependency outage propagation (k-of-n) | – | ✔ | flow-coupled | over time | – | P1 core |
 | Redundancy capacity of survivors | – | ✘ (assumed) | compute N+1, link utilization *(decl demands)* | – | – | P4 |
@@ -75,8 +75,11 @@ The levels are not a ranking of usefulness. Results combine levels. The envelope
                     {"id": "A-TMP-REBOOT", "text": "Reboot duration 6 min", "source": "vendor-profile-default:linux-server", "confidence": "low"}],
     "unknowns": [{"entity": "fw-2", "reason": "12 unparsed lines in security policy stanza", "affects": ["policy.newly_permitted"]}],
     "not_evaluated": [{"check": "l2.stp", "reason": "engine not available in this deployment", "gating": false}],
-    "coverage": {"entities_evaluated": 412, "entities_total": 415, "budget_exhausted": false},
-    "generated_at": "…", "parameters_digest": "sha256…"
+    "coverage": {"reachability.declared_flows": {"evaluated": 40, "total": 40}, "spof.delta": {"evaluated": 415, "total": 415}},
+    "pinned": {"profile_versions": {"network-change": 1}, "vendor_profiles": {"paloalto.panos.10": "1.3.0"}, "seed": 42},
+    "run_state": "completed | cancelled | budget_exhausted | engine_failure",
+    "cache_hits": ["reachability.declared_flows"],
+    "generated_at": "…", "inputs_digest": "sha256…"
   },
   "result": { "aggregate": "PASS | FAIL | UNKNOWN | INCOMPLETE", "checks": [ … ] }
 }
@@ -94,8 +97,8 @@ The levels are not a ranking of usefulness. Results combine levels. The envelope
 |---|---|
 | `PASS` | Fully evaluated at its stated fidelity; the condition holds. |
 | `FAIL` | Fully evaluated; the condition is violated. Includes a witness (flow, path, rule, interval, event chain). |
-| `UNKNOWN` | Evaluation depended on uninterpretable input; lists the blocking unknowns. |
-| `NOT_EVALUATED` | No available engine at an enabled fidelity can answer this check for this scope (engine not deployed, vendor profile lacks the capability, budget exhausted before reaching it). |
+| `UNKNOWN` | Evaluation ran but depended on **input the engine could not interpret** (unparsed config stanzas, unsupported policy features such as App-ID, unknown rule types). Lists the blocking unknowns. Engine failures are not `UNKNOWN`; they are `NOT_EVALUATED`. |
+| `NOT_EVALUATED` | The check could not be fully evaluated: no available engine at an enabled fidelity (engine not deployed, vendor profile lacks the capability); the engine failed, crashed or timed out; the run was cancelled; or the budget was exhausted. **This includes partial coverage:** a check that evaluated less than 100 % of its scope and found no violation is `NOT_EVALUATED (partial: x/y)`, never `PASS`. |
 | `NOT_APPLICABLE` | The check's scope selector matches no entity that the change creates, modifies, deletes or affects, as computed by the conservative scoping rules of [CHANGE_VALIDATION §4.2](CHANGE_VALIDATION.md). Listed with the reason. |
 
 ### 5.2 Aggregate verdict (corrected)
@@ -114,6 +117,22 @@ Consequences:
 - **Only rule 4 yields `PASS`.** A deployment without Batfish, or a device on a generic profile, can never produce `PASS` for a profile whose gating checks need F2. This corrects the first draft, where a gating `NOT_EVALUATED` fell through to `PASS` (Codex review comment on this file).
 - Non-gating `UNKNOWN`/`NOT_EVALUATED` results never change the aggregate. They are always listed.
 - **Verdicts are technical and never edited by humans.** There is no "waiver" that turns a verdict into `PASS`. Accepting a change whose aggregate is not `PASS` is a separate, audited **risk acceptance** in the change lifecycle ([CHANGE_VALIDATION §1.1](CHANGE_VALIDATION.md)). The verdict stays as computed in every report, export and webhook.
+
+### 5.2.1 Partial results, failures and cancellation (Project Phase 2 finalization: F-07, F-08, F-10)
+
+| Situation | Check verdict | Effect on aggregate |
+|---|---|---|
+| A violation was found before coverage completed | `FAIL` with witness, coverage recorded | `FAIL` (a confirmed witness is valid evidence) |
+| Coverage < 100 % and no violation found (budget, sampling, partial timeouts) | `NOT_EVALUATED (partial x/y)` | `INCOMPLETE` if gating |
+| Engine unavailable, crashed, OOM, timed out | `NOT_EVALUATED (engine-failure: <reason>)` | `INCOMPLETE` if gating |
+| Run cancelled by user or system | Completed checks keep their verdicts; others `NOT_EVALUATED (cancelled)` | `INCOMPLETE` unless a gating `FAIL` exists |
+| Input not interpretable | `UNKNOWN` | `UNKNOWN` if gating (after FAIL and INCOMPLETE rules) |
+
+No path from an unavailable engine, unsupported capability, missing configuration, exhausted budget, cancellation or partial analysis can yield `PASS`. Every check result carries `coverage = {evaluated, total}`. `PASS` requires `evaluated == total`.
+
+### 5.2.2 Run pinning and cross-engine consistency (F-09)
+
+At creation, a run pins its manifests, engine versions and digests, profile and vendor-profile versions, assumption set and seed. All engines in the run read only the pinned manifests. An engine upgraded or re-registered during the run does not affect it. If a pinned engine becomes unavailable, its pending checks become `NOT_EVALUATED (engine-failure)`. Results from different manifests or engine versions are never combined in one aggregate.
 
 ### 5.3 Preflight
 
@@ -137,7 +156,7 @@ Tests prove that code does what it says, not that the model matches reality. Eve
 | Level | Reference case source | Oracle |
 |---|---|---|
 | F1 | Hand-built graphs plus the audit's 3,024-case random oracle | Independent fixpoint implementation |
-| F2 (L3) | Small lab topologies (2–8 devices) per supported vendor profile | Results observed in the **FRR / network-namespace calibration harness** (Phase 2, CI), or vendor documentation examples |
+| F2 (L3) | Small lab topologies (2–8 devices) per supported vendor profile | Results observed in the **FRR / network-namespace calibration harness** (Increment 2, CI), or vendor documentation examples |
 | F2 (L2/STP) | Switch topologies with priorities and costs | Linux bridge (802.1D) and `mstpd` (RSTP/MSTP) in namespaces. Vendor-specific behaviour (PVST+) from documentation or NOS images where licensed |
 | F2 (services) | Zone files and resolver configs; DHCP scopes | Real BIND/Unbound/Kea in namespaces |
 | F2 (capacity) | Analytic demand/path cases | Hand-computed utilization |
@@ -156,4 +175,4 @@ The product, documentation, UI copy and marketing must not state or imply:
 - any metric combining quantities of different units into one score;
 - that a spike, test, calibration or approval occurred without a linked, verifiable artifact.
 
-A documentation lint for these phrases is a Phase 0 deliverable. It does not exist yet ([ARCHITECTURE_REVIEW_RESOLUTION](ARCHITECTURE_REVIEW_RESOLUTION.md) §4).
+A documentation lint for these phrases is an Increment 0 deliverable. It does not exist yet ([ARCHITECTURE_REVIEW_RESOLUTION](ARCHITECTURE_REVIEW_RESOLUTION.md) §4).

@@ -17,7 +17,7 @@ These documents form **one specification**. On disagreement, the precedence belo
 | 5 | [INFRASTRUCTURE_DOMAIN_MODEL](INFRASTRUCTURE_DOMAIN_MODEL.md) · [DEVICE_CAPABILITY_MODEL](DEVICE_CAPABILITY_MODEL.md) · [SIMULATION_ENGINE](SIMULATION_ENGINE.md) · [NETWORK_SIMULATION](NETWORK_SIMULATION.md) · [CHANGE_VALIDATION](CHANGE_VALIDATION.md) · [SECURITY_AND_ISOLATION](SECURITY_AND_ISOLATION.md) | Subsystem specifications |
 | 6 | [../product/PRODUCT_VISION](../product/PRODUCT_VISION.md) · [FUNCTIONAL_REQUIREMENTS](../product/FUNCTIONAL_REQUIREMENTS.md) · [ENTERPRISE_USE_CASES](../product/ENTERPRISE_USE_CASES.md) · [FEATURE_DECISIONS](../product/FEATURE_DECISIONS.md) | Product scope |
 | 7 | [../roadmap/IMPLEMENTATION_ROADMAP](../roadmap/IMPLEMENTATION_ROADMAP.md) · [MIGRATION_STRATEGY](../roadmap/MIGRATION_STRATEGY.md) · [../testing/ACCEPTANCE_CRITERIA](../testing/ACCEPTANCE_CRITERIA.md) | Sequencing, migration, acceptance |
-| – | [REQUIREMENTS_TRACEABILITY](REQUIREMENTS_TRACEABILITY.md) | BR → FR → component → ADR → phase → AC; gaps and contradictions |
+| – | [REQUIREMENTS_TRACEABILITY](REQUIREMENTS_TRACEABILITY.md) | BR → FR → component → ADR → increment → AC; gaps and contradictions |
 | – | [ARCHITECTURE_REVIEW_RESOLUTION](ARCHITECTURE_REVIEW_RESOLUTION.md) | Review findings, resolutions, verification status |
 | – | [AUDIT_REVIEW](AUDIT_REVIEW.md) | Verdicts on the independent audit |
 
@@ -38,6 +38,6 @@ These documents form **one specification**. On disagreement, the precedence belo
 | **Risk acceptance** | Audited human decision to proceed despite a non-`PASS` aggregate; never alters the verdict |
 | **Fidelity F0–F5** | Declared · Logical · Configuration-derived · Temporal · Emulated/executed in isolation · Observed |
 | **Provenance** | `declared`, `imported:…`, `inferred:…`, `observed:…`, `emulated:…`, `simulated:…` |
-| **MVP** | Phases 0–3 |
+| **MVP** | Increments 0–3 |
 | **UC-01…UC-11, UC-S, UC-T** | Enterprise workflows, Simulation Workbench, professional training ([ENTERPRISE_USE_CASES](../product/ENTERPRISE_USE_CASES.md)) |
 | **BR-xx / FR-xxx / AC-x.y** | Business requirement / functional requirement / acceptance criterion |

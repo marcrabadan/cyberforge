@@ -1,6 +1,6 @@
 # Acceptance criteria
 
-**Status:** Proposed. Revised in the corrective review: explicit tests for corrected decisions (aggregation: AC-1.14–1.17, AC-1.22, AC-2.9; revision identity: AC-1.1, AC-1.11–1.13; keyed redaction: AC-2.7, AC-2.11–2.15); ACs added for every FR the traceability matrix found uncovered (REQUIREMENTS_TRACEABILITY §5 T1); phases renumbered; criteria for reassessed capabilities. IDs `AC-<phase>.<n>` are referenced by the roadmap and the traceability matrix. Every criterion is verified by an **automated** test unless marked *(manual)*. Tests run in CI against the real engine involved: PostgreSQL for queue, RLS, revisions and migration; Batfish in a service container from Phase 2; the FRR/namespace harness for calibration.
+**Status:** Proposed. Revised in the corrective review: explicit tests for corrected decisions (aggregation: AC-1.14–1.17, AC-1.22, AC-2.9; revision identity: AC-1.1, AC-1.11–1.13; keyed redaction: AC-2.7, AC-2.11–2.15); ACs added for every FR the traceability matrix found uncovered (REQUIREMENTS_TRACEABILITY §5 T1); internal phases renumbered (now "Increments"); criteria for reassessed capabilities. IDs `AC-<phase>.<n>` are referenced by the roadmap and the traceability matrix. Every criterion is verified by an **automated** test unless marked *(manual)*. Tests run in CI against the real engine involved: PostgreSQL for queue, RLS, revisions and migration; Batfish in a service container from Increment 2; the FRR/namespace harness for calibration.
 
 **None of these criteria has been executed yet.** They are specifications for future tests. The only tests executed in this review are the existing suite (ARCHITECTURE_REVIEW_RESOLUTION §5).
 
@@ -18,22 +18,22 @@
 10. Marketing/demo artifacts are never acceptance evidence.
 11. **No claim without an artifact:** any statement that a spike, calibration or approval occurred links to its recorded result.
 
-## 2. Phase criteria
+## 2. Increment criteria
 
-### Phase 0: Trust baseline
+### Increment 0: Trust baseline
 
 | ID | Criterion |
 |---|---|
 | AC-0.1 | Audit probe A: CSV retype of a host to `router` while a workload `runs_on` it is rejected atomically with an entity-level error. The project round-trips through the editor with 200. |
 | AC-0.2 | Relationship CSV commit with a stale or missing revision → 409, unchanged. |
 | AC-0.3 | Audit probe B: 501 findings ranked fully; `a500` first by blast radius; `total = 501`. |
-| AC-0.4 | Unknown asset version plus exact package match → `candidate`, version `1.2`, both observations listed. Range `<2.0` rejected at import until Phase 3. |
+| AC-0.4 | Unknown asset version plus exact package match → `candidate`, version `1.2`, both observations listed. Range `<2.0` rejected at import until Increment 3. |
 | AC-0.5 | A historical simulation shows the snapshot's names, criticality and edges after edits, reload and a fresh session (Playwright). |
 | AC-0.6 | No composite `score`; availability reported with numerator, denominator and unit. |
 | AC-0.7 | A one-asset custom incident emits no "dependent degraded" event; a two-asset dependent case names the dependent. |
 | AC-0.8 | Removed routes → 410 with an export link; F1 reference suite (3,024 cases) green. |
 
-### Phase 1: Unified model, change core, simulation core
+### Increment 1: Unified model, change core, simulation core
 
 | ID | Criterion |
 |---|---|
@@ -67,8 +67,22 @@
 | AC-1.28 | **Stale changes:** moving the base branch head after approval marks the change `stale`; recording is blocked until rebase and revalidation. |
 | AC-1.29 | **Admission control:** inputs beyond the declared size envelope are rejected before commit with explicit limits; no accepted model becomes uneditable or unanalysable (closes audit D2). |
 | AC-1.30 | **Accessibility:** automated axe-core checks report zero serious or critical violations on the Workbench, change editor and report views; a keyboard-only walkthrough is recorded *(manual)*. |
+| AC-1.31 | **Tenant-scoped content addressing (F-01):** identical content imported into tenants A and B creates one row per tenant; under tenant A's RLS context, B's row is invisible; A's insert never raises or waits on a conflict caused by B (verified by concurrent inserts with identical content and a check that no cross-tenant lock or unique violation occurs). |
+| AC-1.32 | **Cache correctness (F-02):** identical manifests in two tenants produce no cache hit across tenants; within a tenant, changing a vendor-profile version, an assumption override, the seed or the engine digest causes a miss; an unchanged input set produces a hit recorded in `envelope.cache_hits`. |
+| AC-1.33 | **GC safety (F-04):** a stress test interleaving 200 materializations that deduplicate onto existing content with continuous GC sweeps ends with zero dangling references (every manifest entry, revision and run resolves) and collects only objects that are unreferenced and older than the grace period. |
+| AC-1.34 | **Materialization atomicity and idempotency (F-05):** killing the worker at each step (after blob upload, mid-transaction, before settle) leaves either no revision or exactly one complete revision; retrying with the same idempotency key returns the same revision ID; the branch CAS happens in the same transaction as the revision insert. |
+| AC-1.35 | **Partial coverage (F-07):** with a budget that lets an SPOF sweep cover 60 of 100 entities and no violation found, the gating check is `NOT_EVALUATED (partial 60/100)` and the aggregate `INCOMPLETE`; with a violation among the first 60, it is `FAIL` with a witness. |
+| AC-1.36 | **Cancellation (F-08):** cancelling a running validation persists completed checks, marks the rest `NOT_EVALUATED (cancelled)`, sets the run state to `cancelled` and the aggregate to `INCOMPLETE` (or `FAIL` if a gating FAIL already exists); a cancelled scenario writes a final checkpoint. |
+| AC-1.37 | **Run pinning (F-09):** upgrading an engine's registered version while a run is in progress does not change the versions used by that run; the envelope lists the pinned versions; no aggregate combines results from different manifests or engine versions. |
+| AC-1.38 | **Engine failure mapping (F-10):** fault injection on the fake engine (crash, OOM simulation, timeout, unavailable) yields `NOT_EVALUATED (engine-failure: …)` for its checks and `INCOMPLETE` if gating, never `PASS` and never `UNKNOWN`. |
+| AC-1.39 | **Manual creation (FR-117):** a user builds a 6-entity topology from scratch in the Workbench; each edit is a draft change-set op; invalid placements are rejected with entity-level messages before commit (Playwright). |
+| AC-1.40 | **Replay (FR-119):** replaying a completed scenario with its pinned inputs yields a byte-identical event log; if a pinned engine version is not installed, replay is refused with that reason. |
+| AC-1.41 | **Run comparison (FR-121):** comparing two runs of the same scenario on two revisions shows differing service intervals and verdicts with the causing entity changes; runs on non-comparable denominators show "not comparable". |
+| AC-1.42 | **Troubleshooting (FR-122):** from any `DOWN` service in a run, the UI navigates the cause chain to the injecting event and the entity versions (with provenance) involved, in at most three interactions (Playwright). |
+| AC-1.43 | **Identity dependencies (FR-126):** two domain controllers as a 1-of-2 requirement for authentication: losing one keeps dependents up; losing both takes down every application that requires the directory. |
+| AC-1.44 | **Virtualization placement (FR-129):** VMs with declared anti-affinity across 3 hypervisors as `RunsOn(k=1)`: one host failure keeps the service up; a declared anti-affinity violation is reported by F0 lint. |
 
-### Phase 2: Network configuration analysis
+### Increment 2: Network configuration analysis
 
 | ID | Criterion |
 |---|---|
@@ -89,12 +103,19 @@
 | AC-2.15 | **Crypto-shredding:** after workspace deletion, its wrapped keys are destroyed; a retained redacted config can no longer be re-linked (no key exists for its epoch). |
 | AC-2.16 | **L2 domains:** pruning VLAN 120 from one trunk → `l2.vlan_path_consistency = FAIL` and `l2.domain_split` witness (the trunk); native mismatch detected; STP listed `NOT_EVALUATED` (non-gating in `network-change@1`). |
 | AC-2.17 | **Calibration:** F2 results on the FRR reference topologies match the harness observations (sessions, critical RIB entries, reachability probes); a deliberately mismatching reference blocks the profile's F2 claim in CI. |
-| AC-2.18 | **Spike artifact:** ADR-0004 links recorded S1–S4 results (inputs, outputs, measurements, maintenance evidence) and the go/no-go decision *(manual review plus link check)*. |
+| AC-2.18 | **Spike artifact:** ADR-0004 links recorded S1–S5 results (inputs, outputs, measurements, maintenance evidence) and the go/no-go decision *(manual review plus link check)*. |
 | AC-2.19 | **NetBox import:** a NetBox export fixture yields devices, interfaces, VLANs, prefixes and cables with matching counts; re-import yields an empty change set. |
 | AC-2.20 | **Topology scale:** a 2,000-node revision renders with filtering in the UI within the published budget (measured, recorded); overlays reference the run's revision. |
 | AC-2.21 | **Air-gapped:** single-node install with all egress blocked completes config import (file-based KEK), validation and report. |
+| AC-2.22 | **Batfish snapshot isolation (F-03):** identical configs uploaded by two tenants produce two distinct snapshots with unrelated random names; a worker job for tenant A cannot resolve tenant B's snapshot through the adapter; snapshots are deleted after the run unless retained in tenant A's cache. |
+| AC-2.23 | **Leakage controls (F-12):** canary strings planted in configs, entity names and report bodies never appear in application logs, traces or metric labels during import, validation and export; export URLs expire within 15 minutes and are rejected for another tenant's principal; webhook bodies contain IDs and verdicts only. |
+| AC-2.24 | **Untrusted upload limits (F-15):** a zip bomb, an archive with `..` or symlinks, an over-count file archive and an oversized config are each rejected with a specific error; a pathological config that exceeds the per-job Batfish time limit yields `NOT_EVALUATED (engine-failure)` without delaying another tenant's job beyond its own queue position. |
+| AC-2.25 | **Interactive configuration (FR-118):** editing a device config in the Workbench creates an `edit_config` op; saving shows parse coverage and F2 feedback when Batfish is deployed, and `NOT_EVALUATED (engine not available)` when it is not. |
+| AC-2.26 | **In-scenario change (FR-123):** an `apply_change_set` inject at t=10 min removing a firewall rule changes the affected flow's verdict from that time, visible as a new interval with the change set as cause. |
+| AC-2.27 | **IPAM (FR-125):** overlapping prefixes in the same VRF, a duplicate IP address and a prefix above a declared utilization threshold are each reported with entity references. |
+| AC-2.28 | **OT reachability invariant (FR-127):** invariant "no Modbus/TCP (502) from Purdue level ≥ 3 to level ≤ 1" fails on a candidate that opens that path, with a witness flow, and passes otherwise. |
 
-### Phase 3: Service coupling, fleet and multi-change (MVP end)
+### Increment 3: Service coupling, fleet and multi-change (MVP end)
 
 | ID | Criterion |
 |---|---|
@@ -111,8 +132,9 @@
 | AC-3.11 | An ACL change blocking the DHCP relay path → `dns_dhcp.reachability = FAIL` for the VLAN's DHCP consumers. |
 | AC-3.12 | Replacement hardware with too few 25G ports for mapped interfaces → `hardware.port_fit = FAIL`. |
 | AC-3.13 | **Ansible facts:** a facts fixture populates OS, kernel and packages for hosts; re-import is idempotent; packages feed AC-3.7 waves. |
+| AC-3.14 | **Cloud/hybrid import, F1 (FR-124):** a Terraform plan containing a VPC, subnets, security groups and a VPN gateway linked to an on-prem router yields cloud entities and a `HybridLink`; losing the VPN gateway takes down on-prem consumers of cloud-hosted services in F1. F2 cloud checks report `NOT_EVALUATED` until a cloud-capable engine is registered. |
 
-### Phase 4: Resilience, capacity, cost, compatibility
+### Increment 4: Resilience, capacity, cost, compatibility
 
 | ID | Criterion |
 |---|---|
@@ -128,7 +150,7 @@
 | AC-4.10 | A path latency sum exceeding the declared budget → `latency.path_budget = FAIL`, inputs listed as declared. |
 | AC-4.11 | **F5 compatibility evidence:** an imported customer test result (pass/fail, date, artifact) attaches to `compatibility.declared_constraints` as `observed` evidence with freshness; stale evidence is shown as stale. |
 
-### Phase 5: L2 control plane and service behaviour
+### Increment 5: L2 control plane and service behaviour
 
 | ID | Criterion |
 |---|---|
@@ -138,8 +160,9 @@
 | AC-5.4 | A firewall change making a forwarder unreachable → `dns.resolution = FAIL` for clients in the affected zone; results match a real Unbound/BIND reference run. |
 | AC-5.5 | An endpoint group of 600 in a /23 scope with 500 usable leases → `dhcp.scope_capacity = FAIL`. |
 | AC-5.6 | A host listener reachable from an untrusted zone after a host-firewall change → `host.listener_reachability = FAIL` (supported host models only; otherwise `NOT_EVALUATED`). |
+| AC-5.7 | **Cloud F2 (conditional on spike S5, FR-124):** for AWS VPC reference configurations, security-group and route-table reachability results match a hand-computed oracle. If S5 shows the capability is unavailable, this criterion is replaced by a recorded `NOT_EVALUATED` behaviour test and the capability is re-planned. |
 
-### Phase 6: Cyber defence
+### Increment 6: Cyber defence
 
 | ID | Criterion |
 |---|---|
@@ -151,8 +174,9 @@
 | AC-6.6 | SIEM export requires confirmation and is audited. |
 | AC-6.7 | A 10,000-seat endpoint group runs a scenario within bounds without per-seat entities. |
 | AC-6.8 | **Sigma:** a rule for the executed technique matches synthetic events when the telemetry source exists, does not match when the EDR control is absent, and the coverage report lists both outcomes. |
+| AC-6.9 | **Incident response actions (FR-128):** during a security scenario, applying "isolate host" and "disable account" as change-set ops at time t stops subsequent adversary steps that depend on them; the incident timeline shows the actions and their effects causally. |
 
-### Phase 7: Professional training
+### Increment 7: Professional training
 
 | ID | Criterion |
 |---|---|
@@ -160,8 +184,9 @@
 | AC-7.2 | Trainee actions are audited change-set or investigation operations, replayable; the debrief shows causal chains. |
 | AC-7.3 | Instructor-only controls (inject, pause, reveal) enforced by role. |
 | AC-7.4 | Frozen teams, learning paths and competency records migrate with counts preserved. |
+| AC-7.5 | **Critical-infrastructure exercise (FR-127, FR-104):** an OT template estate (Purdue levels 0–4) runs an exercise where IT-side compromise attempts to reach level 1; the trainee's segmentation change is scored against simulation state. |
 
-### Phase 8: Emulation and isolated execution (advanced optional)
+### Increment 8: Emulation and isolated execution (advanced optional)
 
 | ID | Criterion |
 |---|---|
@@ -205,5 +230,8 @@
 | AC-O.6 | Published performance envelope matches measurement on declared hardware (mixed load including analysis and simulation jobs). |
 | AC-O.7 | Alerts fire for DB unavailability, pool exhaustion, a stalled worker, Batfish down, a failed retention sweep and anomalous KEK unwrap rate. |
 | AC-O.8 | Lab-tier isolation probe on the production lab host (= AC-8.3 in the target environment). |
-| AC-O.9 | Licence review recorded *(manual)*: GPL tooling in the lab tier before customer release; Sigma rule content (DRL) and pySigma (LGPL) before Phase 6 release. |
+| AC-O.9 | Licence review recorded *(manual)*: GPL tooling in the lab tier before customer release; Sigma rule content (DRL) and pySigma (LGPL) before Increment 6 release. |
 | AC-O.10 | **Retention:** each data class's policy expires eligible records in a dated fixture; sweep status is visible; a failed or disabled sweep raises an alert. |
+| AC-O.11 | **Job tenant binding (F-11):** a job row whose payload references an object of another tenant fails with "not found"; altering `jobs.tenant_id` after creation is rejected; maintenance jobs set the tenant per iteration (log assertion) and no runtime role has `BYPASSRLS`. |
+| AC-O.12 | **Workspace deletion (F-13):** after deleting a workspace, a verification job finds zero rows for it in every tenant-scoped table (except identifier-only audit records), zero blobs, zero Batfish snapshots, zero cache entries and no unwrapped or wrapped keys; a restored pre-deletion backup cannot decrypt the workspace's blobs. |
+| AC-O.13 | **Audit chain (F-14):** deleting or editing an audit row as a superuser is detected by chain verification, which reports the first broken link; an exported audit log verifies offline. |

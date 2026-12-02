@@ -1,10 +1,10 @@
 # Requirements traceability
 
-**Status:** Proposed. Created in the corrective review. It connects **business requirement → functional requirement → architectural component → ADR → phase → acceptance criteria**, and records gaps and contradictions found while building it. Consistency is checked mechanically: every non-withdrawn FR in [FUNCTIONAL_REQUIREMENTS](../product/FUNCTIONAL_REQUIREMENTS.md) appears in §2, and every AC cited here exists in [ACCEPTANCE_CRITERIA](../testing/ACCEPTANCE_CRITERIA.md). The check script is in ARCHITECTURE_REVIEW_RESOLUTION §5.
+**Status:** Proposed. Created in the corrective review; extended in Project Phase 2 finalization (BR-15 – BR-17, FR-117 – FR-139, PB links). It connects **master specification (blocked, D-01) / brief requirement (PB) → business requirement → functional requirement → architectural component → ADR → increment → acceptance criteria**, and records gaps and contradictions found while building it. Consistency is checked mechanically: every non-withdrawn FR in [FUNCTIONAL_REQUIREMENTS](../product/FUNCTIONAL_REQUIREMENTS.md) appears in §2, and every AC cited here exists in [ACCEPTANCE_CRITERIA](../testing/ACCEPTANCE_CRITERIA.md). The check script is in ARCHITECTURE_REVIEW_RESOLUTION §5.
 
 ## 1. Business requirements
 
-Source: the product requirements stated in the corrective-review brief (2026-12-02) and `docs/product-strategy.md`. **Column "Master spec ref" stays empty until D-01 supplies the master specification text.** Each master-spec requirement must then map to a BR here, or create a new one.
+Source: the product requirements stated in the corrective-review brief (2026-12-02) and `docs/product-strategy.md`. **Column "Master spec ref" stays "pending D-01" because D-01 is BLOCKED (specification text not supplied).** The brief-stated requirements PB-01 – PB-66 that each BR serves are listed in MASTER_SPEC_RECONCILIATION §8 (column BR). Each master-spec requirement must then map to a BR here, or create a new one.
 
 | ID | Business requirement | Pillar | Master spec ref |
 |---|---|---|---|
@@ -22,12 +22,15 @@ Source: the product requirements stated in the corrective-review brief (2026-12-
 | BR-12 | Enterprise security: tenant isolation, secret protection, auditability, self-hosting and air-gap | Platform | pending D-01 |
 | BR-13 | Integration with enterprise tooling (imports, CI, SIEM, webhooks) | Platform | pending D-01 |
 | BR-14 | Server, OS, application and device lifecycle: patching, firmware, hardware replacement, compatibility | Simulate / Validate | pending D-01 |
+| BR-15 | Cloud and hybrid infrastructure in the same model as on-premises estates | Simulate / Validate | pending D-01 |
+| BR-16 | Critical infrastructure (OT) modelling and defensive security exercises | Defend | pending D-01 |
+| BR-17 | Incident response: containment and recovery actions simulated on the model | Defend | pending D-01 |
 
-## 2. Matrix: FR → BR → component → ADR → phase → AC
+## 2. Matrix: FR → BR → component → ADR → increment → AC
 
 Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 
-| FR | BR | Component(s) | ADR | Phase | AC |
+| FR | BR | Component(s) | ADR | Increment | AC |
 |---|---|---|---|---|---|
 | FR-001 | BR-01, BR-10 | model | 0002 | 1 | AC-1.1, AC-1.11, AC-1.13 |
 | FR-002 | BR-01 | model | 0002 | 1 | AC-1.2 |
@@ -48,7 +51,7 @@ Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 | FR-017 | BR-03 | ingest, changes | 0008 | 3 | AC-3.6 |
 | FR-018 | BR-05 | ingest | 0003 | 4 | AC-4.5 |
 | FR-019 | BR-01 | ingest, model | 0002 | 1 | AC-1.1, AC-1.4 |
-| FR-020 | BR-01 | model | 0002, 0008 | 1–7 | covered per entity by phase ACs |
+| FR-020 | BR-01 | model | 0002, 0008 | 1–7 | covered per entity by increment ACs |
 | FR-021 | BR-02 | eng.logical | 0008 | 1 | AC-1.6 |
 | FR-022 | BR-02, BR-06 | eng.logical, eng.network | 0008, 0014 | 3 | AC-3.1, AC-3.2 |
 | FR-023 | BR-10 | profiles, validation | 0003, 0014 | 2 | AC-1.16, AC-2.9 |
@@ -120,6 +123,29 @@ Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 | FR-114 | BR-12 | ingest, platform.keys | 0011 | 2 | AC-2.7, AC-2.11 – AC-2.15 |
 | FR-115 | BR-06, BR-07 | eng.services, eng.network | 0014 | 5 | AC-5.6 |
 | FR-116 | BR-05 | external adapter | 0014 | post-8 | none (priority W: deliberately unscheduled) |
+| FR-117 | BR-01, BR-02 | ui, changes | 0002, 0012 | 1 | AC-1.39 |
+| FR-118 | BR-02, BR-06 | ui, eng.network | 0004, 0012 | 2 | AC-2.25 |
+| FR-119 | BR-09, BR-10 | scenarios, eng.temporal | 0005 | 1 | AC-1.40 |
+| FR-120 | BR-10 | scenarios, validation, eng.contract | 0003, 0005, 0014 | 1 | AC-1.35, AC-1.36 |
+| FR-121 | BR-04 | scenarios, reports | 0003 | 1, 3 | AC-1.41 |
+| FR-122 | BR-10 | ui, validation | 0003 | 1–2 | AC-1.42 |
+| FR-123 | BR-02, BR-09 | eng.temporal, changes | 0005, 0002 | 2 | AC-2.26 |
+| FR-124 | BR-15 | ingest, eng.network | 0004 | 3, 5 | AC-3.14, AC-5.7 |
+| FR-125 | BR-06 | model, validation | 0002 | 2 | AC-2.27 |
+| FR-126 | BR-01, BR-07 | eng.logical, eng.security | 0008, 0009 | 1, 6 | AC-1.43 |
+| FR-127 | BR-16 | model, eng.network, training | 0004, 0013 | 2, 7 | AC-2.28, AC-7.5 |
+| FR-128 | BR-17 | eng.security, changes | 0009 | 6 | AC-6.9 |
+| FR-129 | BR-01, BR-05 | eng.logical, eng.capacity | 0008 | 1, 4 | AC-1.44 |
+| FR-130 | BR-12 | model, platform | 0002, 0011 | 1 | AC-1.31, AC-1.32 |
+| FR-131 | BR-01, BR-10 | model, jobs | 0002, 0006 | 1 | AC-1.33, AC-1.34 |
+| FR-132 | BR-10 | validation, scenarios | 0003 | 1 | AC-1.37 |
+| FR-133 | BR-10 | validation, eng.contract | 0003, 0014 | 1 | AC-1.38 |
+| FR-134 | BR-12 | platform, jobs | 0002, 0011 | O | AC-O.12 |
+| FR-135 | BR-12 | platform | 0011 | 1 | AC-O.13 |
+| FR-136 | BR-12 | ingest, eng.network | 0011 | 2 | AC-2.24 |
+| FR-137 | BR-12 | jobs, platform | 0006, 0011 | 1 | AC-O.11 |
+| FR-138 | BR-12 | platform, reports | 0011 | 1–2 | AC-2.23 |
+| FR-139 | BR-12 | eng.network | 0004, 0011 | 2 | AC-2.22 |
 | NFR-01 | BR-10 | all engines | 0003, 0005 | 1 | AC-1.18; global DoD 5 |
 | NFR-02 | BR-12 | api | 0001 | O | AC-O.6 |
 | NFR-03 | BR-01, BR-10 | model, validation | 0001 | 1–2 | AC-1.29, AC-O.6 |
@@ -132,26 +158,29 @@ Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 
 ## 3. Coverage by business requirement
 
-| BR | FRs | MVP coverage (Phases 0–3) | Post-MVP |
+| BR | FRs | MVP coverage (Increments 0–3) | Post-MVP |
 |---|---|---|---|
 | BR-01 | 001–012, 014–016, 019, 020, 074 | Full | – |
 | BR-02 | 021, 022, 030, 036, 042, 103 | Full (F1, F2, F3) | – |
-| BR-03 | 003, 005, 017, 033–035, 054, 060–069, 073, 113 | Full | Phase 4–5 ops |
+| BR-03 | 003, 005, 017, 033–035, 054, 060–069, 073, 113 | Full | Increment 4–5 ops |
 | BR-04 | 031, 032, 064, 068, 098 | Full except cost | Cost (4) |
 | BR-05 | 018, 025, 038, 095–098, 116 | None (**decision D-10**) | 4; 116 external |
 | BR-06 | 013, 014, 022, 032–035, 090–094, 108, 115 | L3, VLAN domains, DNS/DHCP reachability | STP, loops, DNS/DHCP behaviour (5); real services (8) |
 | BR-07 | 024, 034, 039, 040, 050–055, 099, 100, 110, 115 | Applicability, exposure, policy regressions | Scenarios, telemetry, IDS, endpoints (6); Suricata (8) |
 | BR-08 | 104 | None | 7 |
-| BR-09 | 036, 042, 103 | Full | Extended per phase |
+| BR-09 | 036, 042, 103 | Full | Extended per increment |
 | BR-10 | 004, 006, 009, 023, 051, 063, 070–072, 075, 111, 112, NFR-01/03/08 | Full | – |
 | BR-11 | 041, 102, 106–111, NFR-09 | Contract and CI calibration | Lab tier (8) |
 | BR-12 | 009, 080–082, 084, 113, 114, NFR-02/04–07 | Gates O-1–O-4 before pilot | O-5–O-9 |
 | BR-13 | 010, 011, 015, 069, 083 | Full | SIEM export (6) |
 | BR-14 | 012, 016, 037, 050, 101, 102, 105, 109 | Patching waves, firmware, replacement, port fit | Constraints and F5 import (4); microVM (8) |
+| BR-15 | 124 | Import and F1 (Inc 3) | F2 conditional on spike S5 (5) |
+| BR-16 | 127, 104 | OT reachability invariants (Inc 2) | OT exercises (7) |
+| BR-17 | 128 | None | Inc 6 |
 
 ## 4. Use cases → requirements
 
-| Use case | BR | Key FRs | Phase | Key ACs |
+| Use case | BR | Key FRs | Increment | Key ACs |
 |---|---|---|---|---|
 | UC-01 Import | BR-01, BR-13 | 010–016, 019 | 1–3 | AC-1.3, 1.4, 2.6, 2.19, 3.13 |
 | UC-02 Core router | BR-03, BR-06, BR-14 | 033–035, 061, 105 | 2 | AC-2.4, 2.17 |
@@ -166,6 +195,7 @@ Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 | UC-11 Simultaneous changes | BR-03 | 066 | 3 | AC-3.9 |
 | UC-S Workbench | BR-02, BR-09 | 036, 042, 103 | 1 | AC-1.18–1.20, 1.23 |
 | UC-T Training | BR-08 | 104 | 7 | AC-7.1–7.4 |
+| Workbench capabilities (PB-51 – PB-64) | BR-01, BR-02, BR-04, BR-09, BR-10 | 117–123 | 1–2 | AC-1.39 – AC-1.42, AC-2.25, AC-2.26 |
 
 ## 5. Gaps and contradictions found while building this matrix
 
@@ -175,9 +205,13 @@ Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 | T2 | FR-065 (waivers converting UNKNOWN to approval) contradicted the corrected aggregation rule | Contradiction | **Fixed:** FR-065 withdrawn; FR-113 risk acceptance |
 | T3 | The first draft's FR-001 ("identical content yields identical revision ID") contradicted the history requirements and the migration's linear chain | Contradiction | **Fixed:** FR-001/009 and ADR-0002 rewritten |
 | T4 | BR-05 (resilience) has no MVP coverage although DR is a regulatory driver | Scope tension | **Open:** D-10 |
-| T5 | BR-08 (training) was frozen in the first draft though part of the product vision | Contradiction with vision | **Fixed:** FR-104, Phase 7 |
+| T5 | BR-08 (training) was frozen in the first draft though part of the product vision | Contradiction with vision | **Fixed:** FR-104, Increment 7 |
 | T6 | BR source is the brief, not the master specification | Missing input | **Open:** D-01 |
-| T7 | FR-116 (packet-level) has no phase | Deliberate | Priority W; external integration only on demand |
+| T7 | FR-116 (packet-level) has no increment | Deliberate | Priority W; external integration only on demand |
 | T8 | Sigma rule content licences (Detection Rule License) and pySigma (LGPL) are not reviewed | Missing review | **Open:** added to Track O-9 scope (licence review) |
 | T9 | FR-055 and FR-080 rely on the existing suite rather than new ACs | Acceptable | Existing tests are regression evidence; they ran green in this review (ARCHITECTURE_REVIEW_RESOLUTION §5) |
 | T10 | NFR-02/03 numbers are targets with no measurement | Unverified assumption | Labelled targets everywhere; O-5 must measure them before any claim |
+| T11 | Project Phase 2 finalization correctness findings F-01 – F-15 had no requirements | Missing requirement | **Fixed:** FR-130 – FR-139, ACs per ARCHITECTURE_REVIEW_RESOLUTION §7 |
+| T12 | Brief-stated Workbench and capability-area requirements (PB-36 – PB-64) lacked FRs | Missing requirement | **Fixed:** FR-117 – FR-129 |
+| T13 | Internal roadmap "Phase N" collided with external project phases | Ambiguity | **Fixed:** internal phases renamed Increments 0–8; external phases are "Project Phase 2/3/4" |
+| T14 | Master specification requirements cannot be traced | Missing input | **BLOCKED:** D-01 |

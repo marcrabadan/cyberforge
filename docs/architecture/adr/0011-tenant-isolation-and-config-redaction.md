@@ -1,35 +1,41 @@
-# ADR-0011: Database-enforced tenancy and keyed configuration redaction
+# ADR-0011: Database-enforced tenancy, keyed configuration redaction and shared-resource isolation
 
-**Status:** Proposed (revised in the corrective review) · **Date:** 2026-12-02
+**Status:** Proposed · **Date:** 2026-12-02 · **Revised:** corrective review (Codex CX-3), Project Phase 2 finalization (F-01 – F-03, F-11 – F-15) · **Owner:** Security
 
 ## Context
-Tenancy is enforced only in application code (audit A23). F2 analysis requires device configurations, which contain secrets (SNMP communities, PSKs, AAA keys, password hashes) and sensitive topology.
+Tenancy is application-enforced only (audit A23). F2 requires device configurations, which contain secrets. The first draft's SHA-256-prefix tokens allowed dictionary attacks (CX-3). Project Phase 2 finalization found cross-tenant channels in shared storage, caches, Batfish, jobs, logs and exports.
 
-The first draft redacted secrets to `<<redacted:kind:sha256-prefix>>`. The Codex review showed this permits **offline dictionary attacks**: anyone who can read a redacted config can hash candidate secrets (common SNMP communities, human-chosen PSKs) and compare prefixes. That recovers exactly the credentials redaction was meant to remove.
+## Problem statement
+How are tenants isolated across every shared component, and how are secrets removed from configurations while equality checks stay possible, without creating an offline oracle?
 
 ## Decision
-1. **RLS** on every tenant table; separate migrator, runtime and worker roles; tenant set per transaction; a cross-tenant test matrix as a release gate.
-2. **Keyed redaction tokens:**
-   `token = "<<redacted:" kind ":k" epoch ":" base32(HMAC-SHA256(K_redact[workspace, epoch], "cf-redact-v1" ‖ 0x00 ‖ kind ‖ 0x00 ‖ normalize(kind, secret)))[0:26] ">>"` (128-bit tag). Each vendor profile renders it into a syntactically valid form for its secret position.
-3. **Key custody:** `K_redact` is 256-bit random, per workspace and per epoch. It is stored only **wrapped by a dedicated redaction KEK** that is separate from the blob data-encryption KEK and never stored in PostgreSQL in plaintext. The KEK lives in a KMS/HSM, or for air-gapped installs in a file-based KEK on a separate volume mounted only into the ingest-worker role. The key is unwrapped only in ingest-worker memory for redaction jobs. It is never available to the API role, Batfish, the lab runner or blob readers, and never logged.
-4. **Rotation** creates a new epoch. Existing tokens keep their epoch. Secret-equality checks across epochs return `UNKNOWN`, because original secrets are not stored and cannot be re-tokenized.
-5. **Workspace deletion** destroys its redaction keys (crypto-shredding of token linkability).
-6. Reversible or crackable stored forms are redacted too: Cisco type 7 (reversible), type 5/8/9 hashes, Junos `$9$`, and similar.
-7. Original secrets are never stored. Per-workspace envelope encryption of blobs, with a KEK separate from the redaction KEK.
-8. Batfish is reachable only from workers. A per-tenant Batfish instance is a deployment option.
+1. PostgreSQL RLS on every tenant table; separate migrator, runtime and worker roles; no `BYPASSRLS` runtime role; tenant set per transaction, and per job from the immutable job tenant.
+2. Tenant-scoped content addressing and caches (TARGET_ARCHITECTURE §6.1, §6.3); per-tenant Batfish snapshots with no reuse.
+3. Redaction tokens: `HMAC-SHA256(K_redact[workspace, epoch], "cf-redact-v1"‖0x00‖kind‖0x00‖secret)`, truncated to 128 bits. Keys are wrapped by a dedicated redaction KEK (KMS/HSM, or a file KEK mounted only into ingest workers), never available to the API, Batfish or the lab tier. Unwraps are audited; rotation is by epoch (cross-epoch equality → `UNKNOWN`); keys are destroyed on workspace deletion.
+4. Logs, traces and metrics carry identifiers only; exports use short-lived tenant-bound links; a per-tenant audit hash chain.
+5. Upload and engine resource limits for untrusted inputs.
 
-## Alternatives
-- *Plain hash prefix (first draft):* rejected (dictionary attack).
-- *Random tokens without equality:* safe, but loses "same PSK on both tunnel ends" and "same community everywhere" checks.
-- *Store secrets in a vault:* larger blast radius; unnecessary for the required checks.
-- *A single global HMAC key:* enables cross-tenant correlation, and one key compromise exposes all tenants.
+## Alternatives considered
+Plain hash tokens (dictionary attack); random tokens (lose equality checks); a vault of original secrets (larger blast radius); a global HMAC key (cross-tenant linkability); a database per tenant (stronger, but operationally heavy for self-hosted installs; possible later as a deployment option).
 
-## Residual risk
-An attacker who compromises the ingest worker *while it holds an unwrapped key*, or who obtains both the wrapped key and the redaction KEK, can mount dictionary attacks for that workspace and epoch. Mitigations: role isolation, KEK in KMS where available, short key residency in memory, and audit of KEK unwrap operations.
+## Technical justification
+Defence in depth: the database enforces isolation even if application code errs; keyed tokens remove the offline oracle; key custody limits exposure to one role.
 
 ## Consequences
-+ Redacted configs and database dumps alone do not allow dictionary recovery. + No cross-workspace linkability.
-− Key-management operations (KMS integration, air-gapped KEK handling, rotation runbook). − Equality is only within a workspace and epoch.
++ No known cross-tenant channel in the specification; redacted data alone is not attackable.
+− KMS integration and key operations; equality only within a workspace and epoch; RLS query discipline.
 
-## Verification
-AC-2.7, AC-2.11 – AC-2.15, AC-O.1, AC-O.2.
+## Dependencies
+D-12 (key custody), ADR-0002, ADR-0006, Track O-1/O-2.
+
+## Risks
+Residual: compromise of the ingest worker while it holds a key; misconfigured RLS policies (mitigated by the cross-tenant matrix AC-O.1).
+
+## Limitations
+Equality checks cannot span epochs; dedup savings are per tenant only.
+
+## Verification criteria
+AC-1.31, AC-1.32, AC-2.7, AC-2.8, AC-2.11 – AC-2.15, AC-2.22 – AC-2.24, AC-O.1, AC-O.2, AC-O.11 – AC-O.13.
+
+## Reconsideration triggers
+A customer requiring database-per-tenant; a KMS unavailable in a target deployment; any confirmed cross-tenant finding.

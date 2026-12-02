@@ -48,18 +48,18 @@ classDiagram
   Zone o-- Prefix
 ```
 
-## 3. Entities by phase
+## 3. Entities by increment
 
-Natural keys are in **bold**. "Ph" is the phase in which the entity becomes available.
+Natural keys are in **bold**. "Inc" is the increment in which the entity becomes available.
 
 ### 3.1 Topology (network)
 
-| Entity | Key attributes | Natural key | Ph |
+| Entity | Key attributes | Natural key | Inc |
 |---|---|---|---|
 | `Site`, `Location` | name, region, failure-domain tags, power feeds | **name** / **site+name** | 1 |
 | `Device` (abstract) | hostname, role, vendor_profile, hardware_profile, serial, location, lifecycle_state, criticality, environment, owner | **hostname** (fallback serial) | 1 |
 | `NetworkDevice` | + config_ref, ha_group, management attrs | – | 1 (configs: 2) |
-| `Interface` | device, name, kind (physical/lag/svi/loopback/tunnel), admin_state, L2 mode, access/native/allowed VLANs, lag_parent, vrf, speed (declared), STP port cost/priority (extracted, Ph 5) | **device+name** | 2 |
+| `Interface` | device, name, kind (physical/lag/svi/loopback/tunnel), admin_state, L2 mode, access/native/allowed VLANs, lag_parent, vrf, speed (declared), STP port cost/priority (extracted, Inc 5) | **device+name** | 2 |
 | `Link` | two endpoints, kind, capacity_bps (declared), latency_us (declared) | **sorted endpoint pair** | 2 |
 | `Vlan` | vid, name, scope | **scope+vid** | 2 |
 | `StpDomain` | mode (stp/rstp/mstp/pvst+), per-bridge priority, MST regions and instances | **scope** | 5 |
@@ -70,7 +70,7 @@ Natural keys are in **bold**. "Ph" is the phase in which the entity becomes avai
 
 ### 3.2 Compute, endpoints and software
 
-| Entity | Key attributes | Ph |
+| Entity | Key attributes | Inc |
 |---|---|---|
 | `ComputeHost` | kind (physical/hypervisor/k8s-node/endpoint), os, os_version, kernel, firmware, cpu/ram capacity (declared) | 1 (capacity: 4) |
 | `Workload` / `VirtualMachine` / `K8sWorkload` | placement, cpu/ram demand (declared), replicas, image digest | 1 |
@@ -81,7 +81,7 @@ Natural keys are in **bold**. "Ph" is the phase in which the entity becomes avai
 
 ### 3.3 Services
 
-| Entity | Key attributes | Ph |
+| Entity | Key attributes | Inc |
 |---|---|---|
 | `InfraService` | kind (dns, dhcp, ntp, idp, pki, backup, monitoring, storage, lb, proxy), realized_by | 1 |
 | `DnsZone`, `DnsRecordSet`, `ResolverConfig` | Imported zone data (BIND/Windows export), forwarders, conditional forwarding, client resolver assignment | 5 |
@@ -90,26 +90,41 @@ Natural keys are in **bold**. "Ph" is the phase in which the entity becomes avai
 
 ### 3.4 Requirements
 
-| Requirement | F1 semantics | Coupling | Ph |
+| Requirement | F1 semantics | Coupling | Inc |
 |---|---|---|---|
-| `RunsOn(consumer, hosts, k=1)` | up iff ≥ k hosts up | compute capacity (Ph 4) | 1 |
-| `AttachedTo(consumer, vlan/segment)` | up iff the attachment is up | L2 domain (Ph 2) | 1 |
+| `RunsOn(consumer, hosts, k=1)` | up iff ≥ k hosts up | compute capacity (Inc 4) | 1 |
+| `AttachedTo(consumer, vlan/segment)` | up iff the attachment is up | L2 domain (Inc 2) | 1 |
 | `Requires(consumer, providers, k)` | up iff ≥ k providers up | – | 1 |
-| `FlowRequirement(consumer, provider, proto, ports, k)` | as `Requires`, gated by flow verdicts | F2 reachability (Ph 3) | 3 |
-| `TrafficDemand(flow requirement or zone pair, rate_bps)` | – | capacity engine (Ph 4) | 4 |
+| `FlowRequirement(consumer, provider, proto, ports, k)` | as `Requires`, gated by flow verdicts | F2 reachability (Inc 3) | 3 |
+| `TrafficDemand(flow requirement or zone pair, rate_bps)` | – | capacity engine (Inc 4) | 4 |
 | `ContextLink(a, b)` | none | – | 1 |
 
 ### 3.5 Security, exposure and identity
 
-`SecurityControl` (Ph 1), `Advisory` (Ph 0/3), derived `Finding` and `Exposure` (run-scoped, Ph 3), `Account`/`Group`/`Privilege`/`Session` (Ph 6), `InspectionPoint` (Ph 6).
+`SecurityControl` (Inc 1), `Advisory` (Inc 0/3), derived `Finding` and `Exposure` (run-scoped, Inc 3), `Account`/`Group`/`Privilege`/`Session` (Inc 6), `InspectionPoint` (Inc 6).
 
 ### 3.6 Continuity and cost
 
-`DataStore`, `ProtectionPolicy`, `RecoveryProcedure`, `RecoveryStep`, `RestoreEvidence` (Ph 4). `CostAttribute(entity, kind: capex|opex|license, amount, currency, period, source)` (Ph 4, always declared).
+`DataStore`, `ProtectionPolicy`, `RecoveryProcedure`, `RecoveryStep`, `RestoreEvidence` (Inc 4). `CostAttribute(entity, kind: capex|opex|license, amount, currency, period, source)` (Inc 4, always declared).
 
-### 3.7 Training (Phase 7)
+### 3.7 Training (Increment 7)
 
 `Exercise` (scenario ref, objectives as checks on simulation state, roles, injects), `ExerciseRun`, `CompetencyRecord`. These reuse the frozen `collaboration`/`learning` structures, migrated to workspace scope.
+
+### 3.8 Long-term capability areas (Project Phase 2 finalization, F-17)
+
+All additions are **new entity kinds or attributes in the same unified model**, under versioned schemas. None introduces a separate model, store or identity scheme.
+
+| Area | Entities / attributes | Engines | Earliest increment | Notes |
+|---|---|---|---|---|
+| **Cloud and hybrid** | `CloudAccount`, `Vpc` (VNet), `CloudSubnet` (→ `Prefix`), `SecurityGroup`/`NetworkAcl` (→ policy), `CloudRouteTable`, `CloudGateway` (IGW/NAT/VPN/TGW), `HybridLink` (VPN/Direct Connect ↔ on-prem `Interface`) | F1 placement; F2 via Batfish where its cloud support applies (AWS VPC configuration support is documented by Batfish; to be verified in spike S5); Terraform plan import | 3 (F1/import), post-MVP (F2 cloud) | Azure/GCP F2 support not assumed; `NOT_EVALUATED` until an engine covers it |
+| **IPAM** | `Prefix` utilization, `IpAddress` assignment, `DhcpScope`, reservations | F0 overlap/conflict/duplicate detection; DHCP sizing (Inc 5) | 2 | NetBox/Nautobot import (FR-015) |
+| **Identity infrastructure** | `DirectoryDomain`, domain controllers as `InfraService(kind=idp)` with k-of-n, `DirectoryTrust`, `Account`/`Group`/`Privilege`/`Session` (Inc 6) | F1 (authentication dependencies, DR ordering); security engine (credential paths) | 1 (dependency), 6 (identity graph) | Full AD/Entra object modelling out of MVP |
+| **Databases and storage** | `DataStore`, `StoragePool`, replication group as `Requires(k)` quorum, `ProtectionPolicy` | F1 (quorum), F3 (failover, DR), capacity (Inc 4) | 1, 4 | |
+| **Virtualization and containers** | `ComputeHost(kind=hypervisor|k8s-node)`, `Cluster` (HA admission policy, declared), `VirtualMachine`, `K8sWorkload` (replicas, anti-affinity declared) | F1 placement (k-of-n), compute N+k (Inc 4) | 1, 4 | Scheduler behaviour approximated as declared placement plus N+k; no scheduler simulation |
+| **OT / critical infrastructure** | `Zone.level` (Purdue level 0–5), `OtDevice` (role: PLC/RTU/HMI/historian/SIS), `OtProtocol` attribute on flows (Modbus/TCP 502, DNP3 20000, IEC 60870-5-104 2404, OPC UA 4840, …), `safety_critical` flag | F1, F2 (zone-to-zone reachability by protocol port), security scenarios (Inc 6), training templates (Inc 7) | 2 (reachability), 6–7 | OT protocol semantics (function codes) not simulated; real OT protocol labs are ADVANCED OPTIONAL (Inc 8) |
+| **Incident response** | `ResponseAction` (contain host, block flow, disable account, isolate segment, restore) expressed as change-set ops applied inside security scenarios; `IncidentTimeline` from the causal event log | Security engine, kernel, change sets | 6 | Used for response playbooks and training |
+| **Lifecycle management** | `Package`, OS/kernel/firmware versions, `HardwareProfile`, `CompatibilityConstraint`, lifecycle states | VLN, temporal | 1–4 | |
 
 ## 4. Manifests, revisions, branches, change sets
 
@@ -139,7 +154,7 @@ See [TARGET_ARCHITECTURE §6](TARGET_ARCHITECTURE.md). Bodies are JSONB validate
 
 | Current | Target |
 |---|---|
-| `asset` types | `firewall/router/switch/load_balancer` → `NetworkDevice`; `server/hypervisor/kubernetes_node` → `ComputeHost`; `virtual_machine` → `VirtualMachine`; `kubernetes_cluster` → `InfraService(k8s-platform)`; `database/message_queue/cache/identity/dns/storage` → `InfraService` (+ `DataStore` for database/storage); `application/service` → `Application`; `pc` → `ComputeHost(kind=endpoint)` (or `EndpointGroup` count 1 from Ph 6); `ot_device` → `Device(role=ot)`; `network_segment` → `Vlan` + `Prefix`; `other` → `Device(role=other)` |
+| `asset` types | `firewall/router/switch/load_balancer` → `NetworkDevice`; `server/hypervisor/kubernetes_node` → `ComputeHost`; `virtual_machine` → `VirtualMachine`; `kubernetes_cluster` → `InfraService(k8s-platform)`; `database/message_queue/cache/identity/dns/storage` → `InfraService` (+ `DataStore` for database/storage); `application/service` → `Application`; `pc` → `ComputeHost(kind=endpoint)` (or `EndpointGroup` count 1 from Inc 6); `ot_device` → `Device(role=ot)`; `network_segment` → `Vlan` + `Prefix`; `other` → `Device(role=other)` |
 | `ip_address`, `vlan` | Synthetic `Interface` + `IpAddress` + `Vlan`, provenance `inferred:legacy-migration` |
 | `attributes` | Attributes on the new entity (`bgp_peers` stays a declared attribute until configs exist) |
 | `depends_on` (no group) | `Requires(k=all)` |
