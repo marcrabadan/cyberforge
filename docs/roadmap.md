@@ -1,5 +1,7 @@
 # Technical and functional roadmap
 
+> **Note (2026-12-02):** A proposed replacement is under architectural review in [roadmap/IMPLEMENTATION_ROADMAP.md](roadmap/IMPLEMENTATION_ROADMAP.md). Once approved, it supersedes this file. See [architecture/README.md](architecture/README.md).
+
 Source of planning: CyberForge space, roadmap v1.0. This repository starts from an empty main (only .gitignore); this alpha is a vertical slice, not the completed MVP. Prefer defensive outcomes and avoid unnecessary modules.
 
 | Phase | Scope | Status |
