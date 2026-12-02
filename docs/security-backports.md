@@ -1,4 +1,24 @@
-# Temporary runtime library backports (2026-11-27)
+# Temporary runtime library backports (2026-11-27, OpenSSL retired 2026-12-02)
+
+## 2026-12-02: OpenSSL backport retired; SQLite backport kept behind a version floor
+
+**Trigger.** CI on `main` and PR #7 failed in both image builds (`test` › Build container, and `kubernetes-isolation` › `verify_controller.sh`). The base image now resolves vendor `libcrypto3`/`libssl3` **3.5.10-r0**. The build therefore *downgraded* OpenSSL to the local 3.5.9-r100 packages, and the exact-version runtime assertion then failed with a bare `AssertionError`. The log does not show which of its three assertions failed.
+
+**Evidence that the vendor package supersedes the backport** (checked 2026-12-02):
+- `dl-cdn.alpinelinux.org/alpine/v3.23/main/x86_64/APKINDEX`: `libcrypto3`, `libssl3` and `openssl` at `3.5.10-r0`; `sqlite-libs` still at `3.53.4-r0`.
+- `alpinelinux/aports` branch `3.23-stable`, `main/openssl/APKBUILD` (pkgver 3.5.10, pkgrel 0) `secfixes`: 3.5.10-r0 lists CVE-2026-84785, -84786, -107493, -107494, -120666, -121482 and -124709; 3.5.9-r1 lists CVE-2026-88822, -88823, -95691, -95692 and -107496. That covers every CVE patched by the local build, **plus CVE-2026-84785 and CVE-2026-120666, which the local 3.5.9-r100 build did not address**. Keeping the backport would have been a security regression.
+
+**Changes.**
+- `security/build_backports.sh` builds only `sqlite-libs-3.54.1-r100`. The OpenSSL recipe, patches and OpenSSL test-suite build are removed, which also shortens the image build.
+- `security/install_runtime_libs.sh` (bind-mounted, not copied into the image) enforces **minimum** versions instead of exact pins:
+  - vendor OpenSSL ≥ 3.5.10, and no `-r100` OpenSSL package may be present;
+  - the local SQLite backport is installed only while vendor `sqlite-libs` < 3.54.1, so the backport retires itself automatically when Alpine ships ≥ 3.54.1;
+  - every assertion carries a message naming the failing condition.
+- `scripts/verify_image.sh` additionally asserts that the loaded OpenSSL is ≥ 3.5.10.
+
+**Verification status.** The install script's branches were exercised with a stubbed `apk` (vendor-sufficient, below-floor, local-backport-present, future-version cases), and its runtime check was syntax-checked on the host. **No image build was run locally** (no Docker daemon in the authoring environment). The CI image build, smoke test, SBOM and high/critical scan on the PR are the verification of record.
+
+## Original record (2026-11-27)
 
 Baseline Grype report: GitHub Actions run 46044213553, artifact 15220569904. Fourteen high package matches / nine distinct CVEs. No critical matches. Do not change the high/critical gate or treat an unverified build as a stable release.
 

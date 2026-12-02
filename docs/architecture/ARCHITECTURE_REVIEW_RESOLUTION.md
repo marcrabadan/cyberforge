@@ -59,7 +59,7 @@ Nothing below has been verified. No document may present it as verified.
 | U8 | Customer willingness to supply L1 neighbour data, flow requirements, demands, durations | Hypothesis | Pilots; assumptions shown in envelopes |
 | U9 | Effort estimates (MVP ≈ 40 weeks) | Planning estimates | Re-estimated after each phase |
 | U10 | Docker daemon, containerlab, Batfish, Kubernetes/Helm, Playwright browser tests | **Unavailable in this review environment.** No Compose, cluster, Batfish or browser test was run. | CI and the Phase 2 spike |
-| U11 | GitHub CI result for this branch | Not observed in this review | PR checks |
+| U11 | GitHub CI result for this branch | First observed on `1d6d2f1`: `dependency-audit` and `protocol-lab` passed; `test` and `kubernetes-isolation` failed in the container build, as on `main`. Cause: the local OpenSSL 3.5.9 backport downgraded vendor 3.5.10-r0 and an exact-version assertion failed. Fixed on this branch by retiring the OpenSSL backport and switching to version floors (`docs/security-backports.md`). | PR checks on the fix commit |
 
 ## 5. Validation performed in this review
 

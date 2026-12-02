@@ -212,6 +212,6 @@ flowchart LR
 | O-4 | Platform DB backup/restore with measured RPO/RTO; upgrade rehearsal | First pilot |
 | O-5 | Measured performance envelope (NFR-02/03) incl. analysis and simulation jobs | GA |
 | O-6 | Platform SLIs and alerts (job lag, workers, Batfish, pool, webhooks, retention, KEK unwrap anomalies) | GA |
-| O-7 | Retire custom OS backports when vendor packages pass gates | When available |
+| O-7 | Retire custom OS backports when vendor packages pass gates. **OpenSSL backport retired 2026-12-02** (vendor 3.5.10-r0 supersedes it; `docs/security-backports.md`); the SQLite backport self-retires once vendor `sqlite-libs` ≥ 3.54.1 | When available |
 | O-8 | Lab-tier isolation probe on the target host | Phase 8 in production |
 | O-9 | Licence review: GPL tooling in the lab tier; Sigma rule content (DRL) and pySigma (LGPL) | Phase 6 (Sigma) / Phase 8 customer release |

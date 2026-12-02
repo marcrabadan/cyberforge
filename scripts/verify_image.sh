@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 image="${1:-cyberforge:ci}"
 export CYBERFORGE_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python "$image" -c 'import os, ssl, sqlite3, psycopg, cryptography, yaml; from cyberforge.api import app; assert os.getuid()==10001; assert ssl.create_default_context().cert_store_stats()["x509_ca"]>0; assert sqlite3.connect(":memory:").execute("select 1").fetchone()==(1,); assert app.title; assert sqlite3.sqlite_version_info >= (3,54,1); import shutil; assert shutil.which("sqlite3") is None; print("PASS: non-root runtime, CA trust, SQLite and PostgreSQL imports",ssl.OPENSSL_VERSION,sqlite3.sqlite_version)'
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python "$image" -c 'import os, ssl, sqlite3, psycopg, cryptography, yaml; from cyberforge.api import app; assert os.getuid()==10001; assert ssl.create_default_context().cert_store_stats()["x509_ca"]>0; assert sqlite3.connect(":memory:").execute("select 1").fetchone()==(1,); assert app.title; assert sqlite3.sqlite_version_info >= (3,54,1); assert ssl.OPENSSL_VERSION_INFO[:3] >= (3,5,10), ssl.OPENSSL_VERSION; import shutil; assert shutil.which("sqlite3") is None; print("PASS: non-root runtime, CA trust, SQLite and PostgreSQL imports",ssl.OPENSSL_VERSION,sqlite3.sqlite_version)'
 cid=$(docker run -d --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /data:rw,uid=10001,gid=10001,mode=0700 --tmpfs /tmp:rw,noexec,nosuid --publish 127.0.0.1::8000 --env CYBERFORGE_TOKEN --env CYBERFORGE_LAB_MODE=local "$image")
 cleanup() {
   result=$?
