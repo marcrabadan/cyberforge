@@ -2,7 +2,9 @@
 
 ## 2026-12-02: OpenSSL backport retired; SQLite backport kept behind a version floor
 
-**Trigger.** CI on `main` and PR #7 failed in both image builds (`test` › Build container, and `kubernetes-isolation` › `verify_controller.sh`). The base image now resolves vendor `libcrypto3`/`libssl3` **3.5.10-r0**. The build therefore *downgraded* OpenSSL to the local 3.5.9-r100 packages, and the exact-version runtime assertion then failed with a bare `AssertionError`. The log does not show which of its three assertions failed.
+**Trigger.** CI on `main` and PR #7 failed in both image builds (`test` › Build container, and `kubernetes-isolation` › `verify_controller.sh`). There were two problems:
+1. **The runtime assertion could never pass (root cause).** `ssl.OPENSSL_VERSION_INFO` encodes OpenSSL 3.x as `(major, minor, 0, patch, status)`. For example, 3.5.9 → `(3, 5, 0, 9, 0)`, verified with Python on OpenSSL 3.5.9. So `OPENSSL_VERSION_INFO[:3] == (3,5,9)` is `(3,5,0)` for every 3.5.x release and always fails. The first fix attempt (`9ed391c`) kept the same tuple and failed the same way ("loaded OpenSSL 3.5.10 … < 3.5.10"). The checks now parse the version from `ssl.OPENSSL_VERSION`.
+2. **The local backport downgraded OpenSSL.** The base image now resolves vendor `libcrypto3`/`libssl3` **3.5.10-r0**, and the build replaced it with the local 3.5.9-r100 packages.
 
 **Evidence that the vendor package supersedes the backport** (checked 2026-12-02):
 - `dl-cdn.alpinelinux.org/alpine/v3.23/main/x86_64/APKINDEX`: `libcrypto3`, `libssl3` and `openssl` at `3.5.10-r0`; `sqlite-libs` still at `3.53.4-r0`.
@@ -13,7 +15,8 @@
 - `security/install_runtime_libs.sh` (bind-mounted, not copied into the image) enforces **minimum** versions instead of exact pins:
   - vendor OpenSSL ≥ 3.5.10, and no `-r100` OpenSSL package may be present;
   - the local SQLite backport is installed only while vendor `sqlite-libs` < 3.54.1, so the backport retires itself automatically when Alpine ships ≥ 3.54.1;
-  - every assertion carries a message naming the failing condition.
+  - every assertion carries a message naming the failing condition;
+  - the loaded OpenSSL version is parsed from `ssl.OPENSSL_VERSION`, not the tuple.
 - `scripts/verify_image.sh` additionally asserts that the loaded OpenSSL is ≥ 3.5.10.
 
 **Verification status.** The install script's branches were exercised with a stubbed `apk` (vendor-sufficient, below-floor, local-backport-present, future-version cases), and its runtime check was syntax-checked on the host. **No image build was run locally** (no Docker daemon in the authoring environment). The CI image build, smoke test, SBOM and high/critical scan on the PR are the verification of record.

@@ -39,9 +39,13 @@ fi
 
 # Verify what Python actually loads, with messages that name the failing condition.
 python -c '
-import shutil, sqlite3, ssl, sys
+import re, shutil, sqlite3, ssl, sys
 v = lambda s: tuple(int(x) for x in s.split("."))
-assert ssl.OPENSSL_VERSION_INFO[:3] >= v(sys.argv[1]), "loaded " + ssl.OPENSSL_VERSION + " < " + sys.argv[1]
+# OPENSSL_VERSION_INFO encodes OpenSSL 3.x as (major, minor, 0, patch, status), e.g. 3.5.10 ->
+# (3, 5, 0, 10, 0), so its first three fields never carry the patch level. Parse the version string.
+m = re.match(r"OpenSSL (\d+\.\d+\.\d+)", ssl.OPENSSL_VERSION)
+assert m, "unrecognized OpenSSL version string: " + ssl.OPENSSL_VERSION
+assert v(m.group(1)) >= v(sys.argv[1]), "loaded " + ssl.OPENSSL_VERSION + " < " + sys.argv[1]
 assert sqlite3.sqlite_version_info >= v(sys.argv[2]), "loaded SQLite " + sqlite3.sqlite_version + " < " + sys.argv[2]
 assert shutil.which("sqlite3") is None, "sqlite3 CLI must not be installed"
 print("PASS: loaded", ssl.OPENSSL_VERSION, "and SQLite", sqlite3.sqlite_version)
