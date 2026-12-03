@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-**Status:** Proposed. Revised in the corrective review: simulation core moved to Increment 1, MVP boundary defined (Increments 0–3), reassessed capabilities sequenced (Increments 4–8), spike status corrected. **Supersedes on approval:** `docs/roadmap.md`. Durations are planning estimates for a team of 3–4 engineers. They are not commitments and are re-estimated after each phase.
+**Status:** Proposed. Revised in the corrective review: simulation core moved to Increment 1, MVP boundary defined (Increments 0–3), reassessed capabilities sequenced (Increments 4–8), spike status corrected. Revised in Project Phase 3.1: Project Phase 4 scope, simplifications and entry gates (section below). **Supersedes on approval:** `docs/roadmap.md`. Durations are planning estimates for a team of 3–4 engineers. They are not commitments and are re-estimated after each phase.
 
 ## Principles
 
@@ -65,7 +65,40 @@ The **longest-risk item** on the path is the Batfish spike: failure narrows the 
 | Batfish cloud (AWS) support is usable | Cloud F2 stays `NOT_EVALUATED`; FR-124 F2 re-planned | Spike S5 |
 | Kernel + F1 + Workbench meet interactive latency at the declared size | Narrow the Workbench envelope; incremental recomputation work | Spike K1 |
 | Customers can supply L1 data, flows, durations and demands | More assumptions in envelopes; suggestion features prioritized | Pilots |
-| SQLite CLI CVE (D-14) resolved by decision or upstream fix | Image publication blocked | D-14 |
+| SQLite CLI CVE (D-14) resolved by decision or upstream fix | Image publication blocked. Project Phase 3.1 evidence: the vulnerable recovery code is present only in the CLI binary, not in the shipped `libsqlite3`, but no fixed upstream release exists and the scanner matches by version; the gate stays red (docs/security-backports.md) | D-14 (security owner), REL-01 |
+
+## Project Phase 4 scope and entry gates (Project Phase 3.1)
+
+Project Phase 4 is the proof of concept specified in the Project Phase 3 review
+(`docs/reviews/phase-3/PHASE_4_PROOF_OF_CONCEPT.md`, experiments E01 – E12). It runs on the
+**bounded synthetic reference estate only**. It does not authorize customer data ingestion, legacy
+project migration, pilots or production use.
+
+**Simplifications adopted for Project Phase 4** (the long-term product scope is unchanged):
+
+| Area | Project Phase 4 form | Deferred until |
+|---|---|---|
+| Application | One modular application (ADR-0001), one worker role, PostgreSQL | – |
+| Storage | Workspace-scoped content and blobs; no cross-workspace deduplication | A measured storage-cost need and a reviewed shared-object protocol |
+| Garbage collection | Report-only; destructive sweep disabled (TARGET_ARCHITECTURE §6.4) | AC-1.53 with the gated sweep enabled, and review |
+| Engines and checks | Static capability registry compiled into the release; no plugin or entry-point loading | A concrete out-of-tree engine |
+| Kernel | Small deterministic synchronous event kernel (SIMULATION_ENGINE §5.2); no pre-computed configuration variants | K1 measurements |
+| Workbench | Minimal: run, step, timeline, causal chain, compare | E08 results |
+| Vendors | The reference estate's profiles only | Spikes S1 – S4 per profile |
+| Emulation, customer emulation | None | Increment 8 decision |
+
+**Entry gate (independent checkpoint 1 of the review's remediation plan).** Integrated Project Phase 4
+ work starts only after an independent reviewer has re-derived the expected outcomes of the
+Project Phase 3.1 fixtures for ENG-01, SIM-01, NET-01, DOM-01, DOM-02 and DATA-02 (plus DOM-03 for
+the kernel-upgrade claim and SEC-01 for any shared job, cache or data path), and confirmed that
+destructive GC is disabled. The relevant criteria are AC-1.45 – AC-1.54 and AC-O.14. A revised
+document alone does not close an experimental gate: each contract becomes **verified** only when
+the corresponding E-experiment passes on the product code.
+
+**Not gates for Project Phase 4 (synthetic data only), but gates for later stages:** SEC-02 and
+SEC-03 (AC-O.15, AC-O.16) before any customer erasure, retention or independent-audit claim;
+DATA-03 (AC-O.17) before any legacy migration; SEC-04 (AC-2.29) before a stable redaction format is
+published; REL-01 / D-14 before any image is published.
 
 ---
 

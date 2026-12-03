@@ -7,7 +7,7 @@
 1. **One unified model, many engines.** All engines (F0–F4) read the same model through `ModelView`. Engines derive results (RIBs, L2 domains, timelines) that live in runs, never in the model. Adding an engine never requires replacing the model; at most it adds entity kinds or attributes through versioned schemas.
 2. **Configuration is a first-class artifact; structure is extracted.** For devices with a supported profile, the redacted configuration is authoritative for F2. Extracted entities (`Interface`, `Vlan`, `Prefix`, STP settings) carry provenance `inferred:config-extract`. On conflict, the config wins and the conflict is reported.
 3. **Every fact has provenance:** `declared | imported:<adapter>:<source>@<digest> | inferred:<rule> | observed:<source>@<time> | emulated:<lab>`, stored per attribute group.
-4. **Stable identity.** `entity_id` (ULID) plus a natural key per kind for import matching.
+4. **Stable identity.** `entity_id` (ULID) plus a natural key per kind for import matching. For assets observed from external sources, identity follows §3.0 (corrected in Project Phase 3.1, DOM-01): source identity, not display name, matches records.
 5. **Immutable content, immutable history, kept separate** (§4).
 6. **Presentation is not model.** Layout lives in `views` and is excluded from manifests.
 7. **Declared parameters are explicit.** Durations, demands, capacities and costs are attributes with `source` and `confidence`. Engines list each one they use in the envelope.
@@ -52,12 +52,29 @@ classDiagram
 
 Natural keys are in **bold**. "Inc" is the increment in which the entity becomes available.
 
+### 3.0 Asset identity (Project Phase 3.1: DOM-01)
+
+Four identities are kept apart:
+
+| Identity | Form | Rule |
+|---|---|---|
+| **Logical asset** | `asset_id` (ULID) | Stable for the life of the role (for example "Madrid edge router"). History, links, evidence and change sets reference it. |
+| **Source identity** | `(source system, source instance, native id)`, for example `(netbox, madrid-dc, 101)` | The only key used to match an imported record to an asset. Two sources or two instances of one source never share a key. A record without a native id is never auto-matched; it creates a new asset queued for review (`no-native-identity`). |
+| **Display name** | hostname, label, `namespace/name` | An attribute with a validity interval. Never a key. Identical names from different sources stay distinct assets and are reported as name collisions. A rename is a new interval on the same asset. |
+| **Physical incarnation** | serial, chassis, interface inventory, with a validity interval | Hardware replacement is an explicit operation that closes one incarnation, opens the next and maps every linked old interface to a new one. It is refused if a linked interface is unmapped. A serial change observed without that operation is queued for review (`possible-replacement`), never applied silently. |
+
+Consequences: replacing hardware keeps `asset_id`, links (re-pointed through the port map), history
+and evidence (each item keeps the serial it was collected on). The state at any past instant can be
+reconstructed. The Project Phase 2 natural key "hostname (fallback serial)" for `Device` is
+superseded by this section; fixture `tests/fixtures/phase3_1/inventory_cases.json` (identity and
+lifecycle cases) shows the old key merges `edge01` from Madrid and Bilbao.
+
 ### 3.1 Topology (network)
 
 | Entity | Key attributes | Natural key | Inc |
 |---|---|---|---|
 | `Site`, `Location` | name, region, failure-domain tags, power feeds | **name** / **site+name** | 1 |
-| `Device` (abstract) | hostname, role, vendor_profile, hardware_profile, serial, location, lifecycle_state, criticality, environment, owner | **hostname** (fallback serial) | 1 |
+| `Device` (abstract) | asset_id, source identities, display name (interval), role, vendor_profile, hardware_profile, incarnations (serial, interval), location, lifecycle_state, criticality, environment, owner | **source identity** (§3.0); hostname is a display name, not a key | 1 |
 | `NetworkDevice` | + config_ref, ha_group, management attrs | – | 1 (configs: 2) |
 | `Interface` | device, name, kind (physical/lag/svi/loopback/tunnel), admin_state, L2 mode, access/native/allowed VLANs, lag_parent, vrf, speed (declared), STP port cost/priority (extracted, Inc 5) | **device+name** | 2 |
 | `Link` | two endpoints, kind, capacity_bps (declared), latency_us (declared) | **sorted endpoint pair** | 2 |
@@ -72,12 +89,32 @@ Natural keys are in **bold**. "Inc" is the increment in which the entity becomes
 
 | Entity | Key attributes | Inc |
 |---|---|---|
-| `ComputeHost` | kind (physical/hypervisor/k8s-node/endpoint), os, os_version, kernel, firmware, cpu/ram capacity (declared) | 1 (capacity: 4) |
+| `ComputeHost` | kind (physical/hypervisor/k8s-node/endpoint), os, os_version, software state per §3.2.1 (kernel and firmware are *not* single attributes), cpu/ram capacity (declared) | 1 (capacity: 4) |
 | `Workload` / `VirtualMachine` / `K8sWorkload` | placement, cpu/ram demand (declared), replicas, image digest | 1 |
 | `Package` | ecosystem, name, version, purl, installed_on | 1 |
 | `EndpointGroup` | count, OS profile, VLAN/zone placement, controls, telemetry sources, user population | 6 (DHCP sizing: 5) |
 | `HostListener` | host, proto, port, process/service (declared or imported) | 5 |
 | `CompatibilityConstraint` | subject (application/workload), constraint (e.g. `kernel>=5.15`, `libssl in vers:...`), source | 4 |
+
+### 3.2.1 Software state (Project Phase 3.1: DOM-03)
+
+A version installed on disk is not the version running. Each software component (kernel, firmware,
+OS image, package) has separate, separately sourced facts:
+
+| Fact | Source | Meaning |
+|---|---|---|
+| `installed` | package database, image inventory | Versions present on disk (may be several kernels). |
+| `staged` / `boot_target` | bootloader default, staged firmware slot | What the next boot will load. |
+| `booted` / `active` | observation after the latest reboot (`uname -r`, `show version`) | What is running now. Without an observation after the latest reboot, `active` is `UNKNOWN`. |
+| `health` | health probe after boot | `OK`, `DEGRADED`, `FAILED` or `UNKNOWN`. |
+| `rollback` | fallback or A/B slot event | The device fell back to the previous image. |
+
+- **Exposure, compatibility and upgrade checks use `active`, never `installed`.** If `active` is
+  `UNKNOWN`, exposure is `UNKNOWN`, not `REMEDIATED`.
+- Quorum and availability use `health`; `UNKNOWN` health is not counted as up.
+- Fixture `tests/fixtures/phase3_1/inventory_cases.json` (hosts H1 – H4): a host with the fixed
+  kernel installed but the old kernel running is `VULNERABLE`; the Project Phase 2 package view
+  reports it `REMEDIATED`.
 
 ### 3.3 Services
 

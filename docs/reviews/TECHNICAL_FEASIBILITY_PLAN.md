@@ -2,6 +2,14 @@
 
 **Status:** Specification. **No spike in this document has been executed.** Each spike is "done" only when its result record (template in §8) is committed and linked from the referenced ADR. Results are expected in Project Phase 4, after the independent architectural review (Project Phase 3).
 
+**Project Phase 3.1 note.** The Project Phase 3 review restated these spikes as experiments E01 – E12
+(`docs/reviews/phase-3/PHASE_4_PROOF_OF_CONCEPT.md`), which supersede the acceptance thresholds here
+where they differ. Project Phase 3.1 added executable *diagnostic* fixtures for the corrected
+contracts (`diagnostics/phase3_1/`, `tests/test_p31_*.py`). They are reference models, not spike
+results: no spike in this document has been executed, and K1 and R1 still need the product code.
+R1 is extended to restricted sibling workspaces, revocation, pinned storage, deletion and audit
+checkpoints (AC-1.53, AC-O.14 – AC-O.16).
+
 ## 1. Technology baseline (facts as of 2026-12-02)
 
 "Verified" means checked in this session against a primary source (package registry, licence file in the upstream repository, container registry). "Documented" means stated by upstream documentation or secondary sources and **not** re-verified here.

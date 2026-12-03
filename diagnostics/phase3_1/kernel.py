@@ -1,6 +1,6 @@
 """SIM-01 reference model: effective-state binding, fact ownership, ordering, stale rejection, replay.
 
-Contract (SIMULATION_ENGINE §3.2 and SIMULATION_FIDELITY §5.2.2 as corrected in Project Phase 3.1):
+Contract (SIMULATION_ENGINE §5.2 and SIMULATION_FIDELITY §5.2.2 as corrected in Project Phase 3.1):
   * Fact ownership: exactly one producer writes each fact kind (OWNERS). Any other write is refused.
   * Effective-state digest: sha256 over the canonical {manifest_id, operational overlay, assumptions}.
     A link cut changes the digest although the manifest is unchanged.

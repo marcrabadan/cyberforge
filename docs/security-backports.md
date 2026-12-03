@@ -21,6 +21,56 @@
 
 **Verification status.** The install script's branches were exercised with a stubbed `apk` (vendor-sufficient, below-floor, local-backport-present, future-version cases), and its runtime check was syntax-checked on the host. **No image build was run locally** (no Docker daemon in the authoring environment). The CI image build, smoke test, SBOM and high/critical scan on the PR are the verification of record.
 
+## 2026-12-03: Project Phase 3.1 independent verification of CVE-2026-119586 (REL-01)
+
+This section adds evidence. It does not change the 2026-12-02 record below, the scanner threshold
+(`severity-cutoff: high`, `only-fixed: false`) or the gate, and it grants no exception.
+
+**Same-image evidence (main `7f136ed`, CI run 47181547288, job 144521896077).** Build, runtime smoke
+test and SBOM pass; the high/critical image scan fails. All three ran against image ID
+`sha256:f03ab8812ea029b7a6f309d6d36015879ae881666486df73e4027a6623cb2fe4` (reported by the build step;
+the job builds the local tag `cyberforge:ci` once and the smoke test, SBOM and scan steps all use
+that tag; the scanner's log line `completed image read digest=sha256:f03ab881…` confirms it read that image). Scanner: Grype v0.122.1, database v6.1.10 built
+2026-12-03T06:27:31Z. Single blocking match, unchanged:
+`CVE-2026-119586 sqlite-libs 3.54.1-r100 High {'versions': [], 'state': ''}` (no fixed version known
+to the database). SBOM and scan artifacts are attached to that run; the authoring environment could
+not download them (artifact host blocked), so their contents were read from the job log only.
+
+**Where the vulnerable code lives.**
+- The CVE concerns the CLI's `.recover` command, implemented by the recovery extension
+  (`ext/recover/`, compiled into the shell) and the `sqlite_dbdata` virtual table.
+- The r100 build log shows `libsqlite3.so` linked only from `sqlite3.o` (the amalgamation); `shell.c`
+  is compiled only into the CLI, which the image build deletes and `verify_image.sh` asserts absent.
+- Vendor binaries, Alpine edge (aports `f8081b25`), checked with a marker scan for `sqlite_dbdata`,
+  `recover_methods`, `CREATE TABLE recovery.` and `lost_and_found`:
+
+| Object | sha256 | Recovery markers |
+|---|---|---|
+| `sqlite-3.54.1-r0.apk` → `/usr/bin/sqlite3` (CLI) | `bb1791bfdc057be00a7e5904b32f4f7d607fde4d1c1c93f282da120a8b6e3949` | 4 of 4 present |
+| `sqlite-libs-3.54.1-r0.apk` → `/usr/lib/libsqlite3.so.3.54.1` | `2a0a9f55c43f4f1d1f6021a951ca02653690264352e7a0ff4d80fbe85da3ecca` | none |
+| Base image `python:3.12.16-alpine3.23` → `/usr/lib/libsqlite3.so.3.53.4` | `31cb64c44f413276f9df944b02ba8cc94f68c2c38531e76e61728c06876f5301` | none |
+
+  APK files: `sqlite-libs-3.54.1-r0.apk` sha256 `5dfd76936e795efd988d6bad4949b8d20c410d6dc9dd256da884111f668f3915`,
+  `sqlite-3.54.1-r0.apk` sha256 `e8f8146b20722ddf18abf6f03178282d3f0073c9b9052bc6651a4558077999ae`.
+- New CI step (`scripts/image_evidence.sh`, workflow step "Record digest-bound image evidence") runs
+  the same marker scan, `apk info`, the `_sqlite3` linkage and a CLI search **inside the exact image
+  ID that is scanned**, and uploads the record as the `image-evidence` artifact. Its result on the
+  Project Phase 3.1 pull request is recorded in
+  `docs/reviews/phase-3-remediation/VERIFICATION_EVIDENCE.md`.
+
+**Upstream fix and backport.** No fixed SQLite release or Alpine package was found: Alpine 3.23
+ships 3.53.4-r0 and edge ships 3.54.1-r0, both in the affected range. sqlite.org could not be reached
+from the authoring environment, so the upstream check-in could not be inspected. A source backport
+into the library is **not justified**: the affected code is not compiled into the shipped library,
+so a patch would change no shipped byte that matters, and the scanner matches by package version, so
+the gate would stay red.
+
+**Conclusion.** The evidence supports "vulnerable code not present in the shipped component" for
+`libsqlite3`, but that is a security-owner disposition (D-14), not a remediation. REL-01 stays
+**BLOCKED** on that decision or on an upstream fixed release. The image is not publishable.
+Option 3 of the record below (no SQLite in the production image) remains available and needs no
+exception.
+
 ## 2026-12-02: open blocking scan finding CVE-2026-119586 (decision D-14)
 
 After the OpenSSL fix (`2a57df8`), CI run 46970213172 builds the image, passes the runtime smoke test and SBOM, and passes `kubernetes-isolation`. The `test` job then **fails at the high/critical image scan gate** with exactly one blocking match:

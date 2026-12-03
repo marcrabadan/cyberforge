@@ -151,24 +151,32 @@ sequenceDiagram
 | Table group | Shape | Mutability |
 |---|---|---|
 | `workspaces`, `branches` | Branch → `revision_id` | Pointer updated by compare-and-swap |
-| `entity_versions` | `PK (tenant_id, content_hash)`, kind, natural_key, body JSONB | Immutable; deduplicated **within a tenant only** |
-| `manifests` | `PK (tenant_id, manifest_id)` with `manifest_id = sha256(canonical manifest)`, entry count; `manifest_entries(tenant_id, manifest_id, entity_id, content_hash)` | Immutable; deduplicated **within a tenant only** |
-| `revisions` | `revision_id` ULID PK, tenant_id, workspace_id, `(tenant_id, manifest_id)` FK, parent_revision_ids[] (same workspace), change_set_id, author, created_at, revision_digest | Immutable; the runtime role has INSERT only |
+| `entity_versions` | `PK (workspace_id, content_hash)`, tenant_id, kind, natural_key, body JSONB | Immutable; deduplicated **within a workspace only** (Project Phase 3.1, DATA-01) |
+| `manifests` | `PK (workspace_id, manifest_id)` with `manifest_id = sha256(canonical manifest)`, tenant_id, entry count; `manifest_entries(workspace_id, manifest_id, entity_id, content_hash)` | Immutable; deduplicated **within a workspace only** |
+| `revisions` | `revision_id` ULID PK, tenant_id, workspace_id, `(workspace_id, manifest_id)` FK, parent_revision_ids[] (same workspace), change_set_id, author, created_at, revision_digest | Immutable; the runtime role has INSERT only |
 | `change_sets` | Ops, base revision, state, author, approvals, risk acceptances | Ops immutable once submitted |
-| `analysis_runs`, `check_results` | Envelope and results; reference `revision_id` and `manifest_id` | Immutable once completed |
-| `engine_cache` | Keyed by `(tenant_id, engine, engine_version_or_digest, manifest_id(s), inputs_digest)` (§6.3) | Derived; evictable; never shared across tenants |
+| `analysis_runs`, `check_results` | Envelope and results; reference `revision_id` and `manifest_id`; sealed plan, attempt and terminal record (§6.2) | Immutable once sealed |
+| `engine_cache` | Keyed by `(workspace_id, engine, engine_version_or_digest, effective_state_digest, inputs_digest)` (§6.3) | Derived; evictable; never shared across workspaces |
 | `scenario_runs`, `sim_events`, `checkpoints` | Append-only event log and serialized kernel states | Append-only |
 | `observations` | F4/F5 evidence with provenance | Immutable |
-| `jobs` | Queue ([ADR-0006](adr/0006-postgres-job-queue.md)) | Lease-managed |
+| `jobs` | Queue ([ADR-0006](adr/0006-postgres-job-queue.md)); workspace_id, principal, authorization epoch, attempt | Lease-managed; generation-fenced |
+| `outbox` | Staged external effects keyed by stable effect ID, attempt and run (§6.2) | Insert under fence; delivered once |
 | `audit_events` | Request ID, entity, change-set and revision IDs | Append-only; external export |
 | `workspace_keys` | Wrapped DEKs and **wrapped redaction keys** per epoch; KEK reference | Plaintext keys never stored |
 | `legacy_projects` | Former `projects` | Frozen |
 
-Every tenant-owned table has `tenant_id` and an RLS policy ([ADR-0011](adr/0011-tenant-isolation-and-config-redaction.md)).
+Every tenant-owned table has `tenant_id` and `workspace_id` and an RLS policy on both ([ADR-0011](adr/0011-tenant-isolation-and-config-redaction.md); workspace authorization per [SECURITY_AND_ISOLATION §3.1](SECURITY_AND_ISOLATION.md)).
 
 **Revision semantics** ([ADR-0002](adr/0002-revision-history-and-content-manifests.md)): content identity is `manifest_id`; history identity is `revision_id`. A → B → A yields three revisions and two manifests. A change set producing the base's manifest creates no revision.
 
-### 6.1 Identity scoping (corrected in Project Phase 2 finalization, finding F-01)
+### 6.1 Identity scoping (corrected in Project Phase 2 finalization, finding F-01; narrowed in Project Phase 3.1, DATA-01)
+
+**Project Phase 3.1 correction.** Storage ownership is **workspace-scoped**: content-addressed rows
+and blobs are keyed by `(workspace_id, content_hash)`, and one workspace can neither reference nor
+pin an object stored by another, even in the same tenant. Cross-workspace deduplication is deferred.
+This removes the shared-object race the Project Phase 3 review reported (DATA-01): every bind and
+every collection of an object happen under the same workspace serialization domain. The text below
+describes the Project Phase 2 tenant scope; read "tenant" as "workspace" for storage identity.
 
 Content addressing is **tenant-scoped**. The same content in two tenants produces two rows with the same hash but different `tenant_id`. Insert paths use `INSERT … ON CONFLICT (tenant_id, content_hash) DO NOTHING`, so one tenant's writes can neither collide with nor reveal another tenant's content. There is no unique-violation, timing or existence path across tenants. Deduplication saves less storage than global deduplication; that cost is accepted, because global dedup is incompatible with RLS and leaks existence information. Hashes are plain SHA-256 of canonical content (not secret). They are never used as access tokens, and every lookup is also filtered by tenant under RLS.
 
@@ -180,22 +188,45 @@ Content addressing is **tenant-scoped**. The same content in two tenants produce
 | **Materialization** | One transaction: insert entity versions and manifest entries (idempotent), insert the revision, and, if the change set targets a branch head, compare-and-swap the branch. All or nothing. Keyed by the change set's idempotency key, so a retried job returns the existing revision. |
 | Branch update | `UPDATE branches SET head=$new WHERE id=$b AND head=$expected`; zero rows means `409 stale-base` |
 | Change-set composition | Composition produces a new change set (ops copied, provenance recorded); materialized like any other. Inputs are never mutated. |
-| Analysis/scenario run | Short transactions only: create the run (pins manifests, engine versions and profile versions), append results/events in batches, and finalize. Engine calls happen **outside** DB transactions. |
-| Job claim/settle | ADR-0006 lease protocol; settle is conditional on the lease token |
+| Analysis/scenario run | Short transactions only: create the run (pins manifests, engine versions, profile versions and the sealed check plan), append results/events, and seal. Engine calls happen **outside** DB transactions. |
+| Job claim/settle | ADR-0006 lease protocol; claim increments `attempt` (the fencing generation) |
+| **Every published effect** (Project Phase 3.1, DATA-02) | One transaction that locks the job row and the run row and requires `job.attempt = caller attempt AND job.state = 'claimed' AND run.state = 'RUNNING'`. Applies to check results, scenario events, intermediate artifacts and blob bindings, cache writes, external engine results, outbox rows (webhooks, notifications, exports) and the terminal seal. A write that fails the fence changes nothing. |
+| Logical-op identity | Every published effect carries a stable logical identity (`run, question` for results; `run, logical_op` for events; effect ID for outbox rows). An identical replay is idempotent; a different payload under the same identity is a conflict, recorded, and the check becomes `NOT_EVALUATED (conflict)`. |
+| External effects | Written only as outbox rows under the fence; a delivery process reads the outbox. A retried attempt can never create a second logical effect. |
+| Terminal seal | Compare-and-set from `RUNNING` in the same transaction that computes the aggregate from committed rows ([SIMULATION_FIDELITY §5.2.3](SIMULATION_FIDELITY.md)). After the seal, every fence fails. |
+
+Reference model and races: `diagnostics/phase3_1/fencing.py`, run on SQLite and PostgreSQL by
+`tests/test_p31_verdict_and_fencing.py` (expired-lease writer, duplicate and conflicting results,
+25 concurrent cancel/finalize races).
 
 ### 6.3 Cache correctness (F-02)
 
 A cached engine result may be reused only if **every input that can change the result** is identical. The cache key is:
 
-`(tenant_id, engine, engine_version_or_image_digest, manifest_id(s), inputs_digest)`
+`(workspace_id, engine, engine_version_or_image_digest, effective_state_digest, inputs_digest)`
+
+*Corrected in Project Phase 3.1 (SIM-01, DATA-01).* `effective_state_digest` covers the manifest
+**and** the scenario overlay and assumptions ([SIMULATION_ENGINE §5.2](SIMULATION_ENGINE.md)); for
+a plain validation run with no overlay it is a function of the manifest alone. The Project Phase 2
+key used `manifest_id(s)` and the tenant.
 
 `inputs_digest = sha256(canonical JSON of {question/check ids and parameters, profile id@version, vendor-profile ids@versions in scope, hardware-profile versions, assumption overrides and their values, seed, redaction epochs of configs in scope, engine configuration})`.
 
-Rules: no cross-tenant reuse, even for identical manifests; a vendor-profile or assumption change invalidates by construction; cache entries record the run that produced them; a cache hit is noted in the envelope (`coverage.cache_hits`).
+Rules: no cross-workspace reuse, even for identical manifests; a vendor-profile or assumption change invalidates by construction; cache entries record the run that produced them; a cache hit is noted in the envelope (`coverage.cache_hits`).
 
-### 6.4 Garbage collection (F-04)
+### 6.4 Garbage collection (F-04; revised Project Phase 3.1, DATA-01)
 
-Mark-and-sweep **per tenant**, as a maintenance job that sets the tenant for its transaction:
+**Project Phase 4: destructive garbage collection is disabled.** The collector runs in report-only
+mode: it computes and reports the unreferenced set and deletes nothing. Storage growth is bounded
+by the synthetic reference estate and by workspace deletion (§6.5). Enabling destructive collection
+is gated: it needs (a) workspace-scoped storage (§6.1), (b) binding and sweeping serialized by the
+same per-workspace lock, (c) a final re-check of references inside the sweep transaction, and
+(d) a concurrency test that binds and unbinds while the collector runs and finds every pinned object
+readable (`tests/test_p31_security_and_storage.py`, `PinnedStorageTest`). The Project Phase 2
+design below is kept as history; the Project Phase 3 review showed that a tenant-shared object
+could be rebound from another workspace between mark and sweep.
+
+Project Phase 2 design: mark-and-sweep **per tenant**, as a maintenance job that sets the tenant for its transaction:
 1. **Roots:** branch heads, all revisions (history is never collected), change sets in non-terminal states, runs and checkpoints within retention, pinned evidence.
 2. **Mark:** manifests referenced by roots → entity versions and blobs referenced by those manifests or runs.
 3. **Sweep:** delete unmarked objects **older than a grace period** (default 24 h).
@@ -205,7 +236,14 @@ Revisions are retained (history). Retention policy may archive runs and checkpoi
 
 ### 6.5 Workspace deletion (F-13)
 
-Deletion is a tracked job that removes all tenant-scoped rows for the workspace (revisions, manifests, entity versions not referenced by another workspace of the same tenant, runs, events, caches, jobs, observations), deletes blobs, Batfish snapshots and lab artifacts, and destroys the workspace DEKs and redaction keys (crypto-shredding: residual copies in backups become unreadable). Audit records are retained per the audit retention policy, with identifiers only. Completion is recorded and verifiable (AC-O.12).
+Deletion is a tracked job that removes all tenant-scoped rows for the workspace (revisions, manifests, entity versions not referenced by another workspace of the same tenant, runs, events, caches, jobs, observations), deletes blobs, Batfish snapshots and lab artifacts, and destroys the workspace DEKs and redaction keys. Audit records are retained per the audit retention policy, with identifiers only. Completion is recorded and verifiable (AC-O.12).
+
+**Deletion guarantees (corrected in Project Phase 3.1: SEC-02).** The Project Phase 2 text claimed
+that crypto-shredding made residual copies in backups unreadable. That holds only if no backup or
+restore path can bring the wrapped keys back. The corrected statement is in
+[SECURITY_AND_ISOLATION §4.3](SECURITY_AND_ISOLATION.md): the product reports deletion as
+`DELETED_FROM_LIVE_SYSTEM` with the backup expiry date, and claims irreversible deletion only where
+key custody is outside the database backup and the key-destruction record is enforced on restore.
 
 ## 7. Frontend–backend contracts
 
@@ -248,10 +286,10 @@ Sizing figures (Batfish memory, run times) are **not yet measured**. They come f
 
 | Mechanism | Form | Trust |
 |---|---|---|
-| Engines | `Engine` protocol + registry ([ADR-0014](adr/0014-engine-contract-and-capability-registry.md)); in-process, service or lab class | Operator-installed code; conformance suite required |
-| Import adapters | Entry points `cyberforge.ingest` | Operator-installed |
+| Engines | `Engine` protocol + **static** capability registry compiled into the release ([ADR-0014](adr/0014-engine-contract-and-capability-registry.md)); in-process, service or lab class | Release code; conformance suite required. No plugin loading in Project Phase 4 (Project Phase 3.1 simplification) |
+| Import adapters | Modules listed in the static registry (entry-point loading deferred) | Release code |
 | Vendor profiles | YAML + JSON Schema | Admin-uploaded data; fidelity claims require reference cases |
-| Checks | Entry points `cyberforge.checks` with declared fidelity and scope selector | Operator-installed |
+| Checks | Modules listed in the static registry with declared fidelity and scope selector (entry-point loading deferred) | Release code |
 | Invariants, scenarios, playbooks, exercises | Declarative YAML | Reviewed workspace data |
 | Outbound | Signed webhooks, report exports, OCSF NDJSON | – |
 | CI | `cyberforge validate` | Scoped token |
