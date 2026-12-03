@@ -27,13 +27,13 @@ EXPLICIT GATE · BLOCKED · DISPUTED WITH EVIDENCE.
 | SEC-02 | P1 | CONDITIONALLY CORRECTED | No (customer deletion and DR claims only) |
 | SEC-03 | P2 | CONDITIONALLY CORRECTED | No (evidence-integrity claim only) |
 | SEC-04 | P3 | CORRECTED — READY FOR INDEPENDENT REVIEW | No (stable ingest format only) |
-| REL-01 | P1 | BLOCKED | No (image publication and release) |
+| REL-01 | P1 | CORRECTED — READY FOR INDEPENDENT REVIEW (SQLite removed from the image; scan green on one image ID) | No (image publication and release) |
 | GOV-01 | P2 | CORRECTED — READY FOR INDEPENDENT REVIEW | No (owner decisions remain open) |
 
 No finding is disputed. Commits on `architecture/phase-3-remediation`: `000833a` (CI image evidence),
 `0ce04f1` (diagnostic fixtures), `16c0180` (specification corrections), `a1e8009` (decision
-statuses), `1dbc0c3` (checker anchors), `f1113a2` (GOV-01 checker rule), and the commit that adds
-this directory.
+statuses), `1dbc0c3` (checker anchors), `f1113a2` (GOV-01 checker rule), `d696fe6` (this directory), `593a3d0` and later evidence commits,
+and `6d67909` (REL-01: SQLite removed from the production image).
 
 ---
 
@@ -391,6 +391,48 @@ this directory.
 - **Independent verification required.** A second adapter author reproduces the vectors.
 
 ## REL-01 · The reviewed image gate is red and D-14 lacks artifact-level disposition
+
+**Status (2026-12-03, `6d67909`): CORRECTED — READY FOR INDEPENDENT REVIEW.** The text below the
+line "Original remediation entry" is kept unchanged as the record of the earlier BLOCKED status.
+
+- **Correction.** SQLite is removed from the production image, the option listed under
+  "Blocker" below. It was implemented at the repository owner's request in the authoring session
+  ("Fix all", after the author offered this option). That request is **not** a recorded D-14
+  decision: PRODUCT_OWNER_DECISIONS §3 is unchanged and the security owner still has to confirm it.
+  - `security/install_runtime_libs.sh` re-declares Python's apk virtual package `.python-rundeps`
+    without `so:libsqlite3.so.0`, so apk purges `sqlite-libs` and the package database stays
+    accurate for the SBOM and the scanner. It deletes `_sqlite3*.so` and the stdlib `sqlite3`
+    package, then asserts that none of them remain.
+  - `security/build_backports.sh` (the local SQLite backport) is deleted.
+  - The image is PostgreSQL-only. Without `CYBERFORGE_DATABASE_URL` it refuses to start with a
+    clear reason. The Helm chart requires `databaseSecret`; its SQLite PVC mode is removed.
+    `scripts/run.sh` requires `CYBERFORGE_DATABASE_SECRET`.
+  - Source installs keep SQLite for development and tests. `store.py` imports it lazily;
+    `migrate.py` (SQLite → PostgreSQL) runs from a source install.
+  - The service-continuity "database" training fixture is an in-memory round trip.
+- **Gate.** Unchanged: `severity-cutoff: high`, `only-fixed: false`, `fail-build: true`. No ignore
+  rule, VEX, allowlist or exception was added.
+- **Evidence.** [VERIFICATION_EVIDENCE](VERIFICATION_EVIDENCE.md) §4a. Pull request run
+  47207728139 and push run 47207717962: every job succeeds. Image
+  `sha256:d5744925…` is the same ID in the build, runtime smoke, image evidence, scanner read and
+  scan summary; no High or Critical match.
+- **Tests.** `tests/test_sqlite_optional.py` (6 tests) runs the application with `sqlite3` made
+  unimportable. `scripts/verify_image.sh` checks that `import sqlite3` fails in the image, that the
+  image refuses to start without a database URL, and runs the HTTP smoke test against a disposable
+  PostgreSQL.
+- **Product impact.** Operators who ran the image with SQLite on a volume must migrate to
+  PostgreSQL with `python -m cyberforge.migrate` from a source install before upgrading.
+- **Remaining limitations.**
+  - Grype reports 23 matches below High (Medium or lower) in this image. They are not blocking under
+    the unchanged threshold and were not triaged here; the scan artifact could not be downloaded
+    from the authoring environment.
+  - The OrbStack path (`scripts/run.sh`) now needs a PostgreSQL Secret and was not run locally.
+- **Independent verification required.**
+  - The security owner confirms the removal as the D-14 disposition in PRODUCT_OWNER_DECISIONS §3.
+  - A reviewer checks the `image-evidence` and `container-scan` artifacts of run 47207728139
+    against the same image ID.
+
+### Original remediation entry (status BLOCKED, kept as history)
 
 - **Root cause.** The Grype version match on `sqlite-libs 3.54.1-r100` blocks the gate. The
   affected code is in the SQLite CLI recovery extension. No released fix exists, and the earlier

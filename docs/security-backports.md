@@ -1,4 +1,31 @@
-# Temporary runtime library backports (2026-11-27, OpenSSL retired 2026-12-02)
+# Temporary runtime library backports (2026-11-27, OpenSSL retired 2026-12-02, SQLite removed 2026-12-03)
+
+## 2026-12-03: SQLite removed from the production image; no backports remain
+
+This section adds to the record below; the earlier sections are unchanged.
+
+**Change (`6d67909`).** The image no longer ships SQLite, so CVE-2026-119586 has no package to match.
+- `security/install_runtime_libs.sh` re-declares Python's apk virtual package `.python-rundeps`
+  without `so:libsqlite3.so.0`. apk then purges `sqlite-libs` (CI log: `Purging sqlite-libs
+  (3.53.4-r0)`), so the package database, SBOM and scanner see the same contents as the filesystem.
+  The script also deletes `lib-dynload/_sqlite3*.so` and the stdlib `sqlite3` package, and fails the
+  build if any SQLite package, file or importable module remains. The OpenSSL floor (≥ 3.5.10, no
+  `-r100` package) is kept.
+- `security/build_backports.sh` is deleted. No locally built package remains in the image.
+- The image is PostgreSQL-only and refuses to start without `CYBERFORGE_DATABASE_URL`. Source installs
+  keep SQLite for development and tests; `python -m cyberforge.migrate` runs from a source install.
+
+**Gate.** Unchanged: `severity-cutoff: high`, `only-fixed: false`, `fail-build: true`. No ignore rule,
+VEX or exception.
+
+**Result.** CI run 47207728139 (pull request #9) and 47207717962 (push): every job succeeds. Image
+`sha256:d574492516cf88af5b7b96861301ced54192f93d26976fbcd4a28eea5d32cba9` is the same ID in build,
+runtime smoke, image evidence, scanner read and scan summary. Grype 0.122.1 (DB v6.1.10) reports 23
+matches across 99 packages, none High or Critical. Details:
+`docs/reviews/phase-3-remediation/VERIFICATION_EVIDENCE.md` §4a.
+
+**Authority.** Implemented at the repository owner's request in the authoring session. D-14 is still
+to be recorded by the security owner in `docs/reviews/PRODUCT_OWNER_DECISIONS.md` §3.
 
 ## 2026-12-02: OpenSSL backport retired; SQLite backport kept behind a version floor
 

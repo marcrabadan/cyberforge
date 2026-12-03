@@ -50,6 +50,8 @@ output. No expected value was changed to match model output.
 | `python -m unittest discover -s tests` | Local, SQLite | 179 tests OK, 9 skipped (PostgreSQL-only cases) |
 | Same, with `CYBERFORGE_DATABASE_URL` | Local, PostgreSQL 16.15, fresh schema | **179 tests OK, 0 skipped** |
 | Same | CI 47186978692 (`1dbc0c3`, 176 tests at that commit) | OK, 9 skipped; PostgreSQL step OK |
+| Same, after SQLite removal (`6d67909`) | Local, SQLite and PostgreSQL 16.15 (fresh schema) | **185 tests OK** (9 skipped on SQLite; 0 skipped on PostgreSQL), including 6 in `test_sqlite_optional.py` |
+| Same | CI 47207728139 (`6d67909`) | 185 tests OK, 9 skipped; PostgreSQL step OK (44 p31 tests) |
 | `python3 scripts/check_architecture_docs.py` | Local, every commit | `OK` (42 documents, 124 requirements, 160 acceptance criteria, 66 brief requirements, 15 ADRs) |
 | Checker mutation tests (`tests/test_architecture_docs.py`) | Local | 20 OK, including two new GOV-01 rules |
 
@@ -98,6 +100,31 @@ upstream check-in was not reachable from here.
 
 The gate was not changed, and no VEX, ignore rule or exception was added.
 
+## 4a. REL-01 after SQLite removal (`6d67909`)
+
+The production image no longer contains SQLite (REMEDIATION_REGISTER, REL-01). Results from pull
+request run 47207728139, job 144616452644; push run 47207717962 has the same job results.
+
+| Item | Result |
+|---|---|
+| Build (`docker build --pull`) | success; `install_runtime_libs.sh` logs `Purging sqlite-libs (3.53.4-r0)` and `PASS: loaded OpenSSL 3.5.10 1 Dec 2026 and no SQLite`; image ID `sha256:d574492516cf88af5b7b96861301ced54192f93d26976fbcd4a28eea5d32cba9` |
+| Runtime (`verify_image.sh`) | success: non-root, CA trust, OpenSSL 3.5.10, `import sqlite3` fails, no SQLite file; start without `CYBERFORGE_DATABASE_URL` refused with a clear reason; HTTP smoke test against disposable `postgres:16` |
+| Image evidence | success; `image_id` = the build ID; platform `linux/amd64`; "no SQLite package and no sqlite3 executable", "python sqlite3 module: absent", "no SQLite module, library or file in the image" |
+| SBOM | success; artifact `cyberforge_ci.spdx.json` sha256 `0609a1caab8c09a987b5839c77ab1c3077a5ecb30a698b0d959d61d207c336c9` |
+| Scanner read digest | `sha256:d5744925…` (Grype "completed image read digest") |
+| Scan summary `scanned image_id` | `sha256:d5744925…` |
+| Scanner | Grype 0.122.1, DB v6.1.10 (built `2026-12-03T06:27:31Z`) |
+| Scan step | **success**. Threshold `high`, `only-fixed: false`, `fail-build: true`, unchanged. Grype: "found 23 vulnerability matches across 99 packages"; the summary step lists no High or Critical match |
+| Artifacts | `image-evidence` sha256 `c0377740063db704362d9014c850625bdba63e03797e5dda73683bd4912bc8ca`; `container-scan` sha256 `62cbbb8052628627aac315049e358dc38dd7612f4cc16fc6d1d9a82056ad3102` |
+
+The 23 matches below High were not triaged; the scan artifact could not be downloaded from the
+authoring environment. No ignore rule, VEX or exception exists in the repository.
+
+Before the push, the same Dockerfile steps were reproduced locally on `python:3.12.16-alpine3.23`
+(image assembled step by step with `docker commit`, because `docker build` cannot reach the package
+mirrors through the authoring proxy). `scripts/image_evidence.sh` and `scripts/verify_image.sh`
+passed on it. That local image is not the image of record; the CI image above is.
+
 ## 5. CI jobs
 
 | Run (commit) | test | dependency-audit | protocol-lab | kubernetes-isolation |
@@ -106,12 +133,15 @@ The gate was not changed, and no VEX, ignore rule or exception was added.
 | 47186978692 (`1dbc0c3`, branch) | **failure: image scan only (D-14)**; steps 1 – 30 success, including unit, PostgreSQL, backup/restore, HTTP smoke, Chromium E2E, Keycloak SSO, `node --check`, `helm template` / `helm lint`, production chart guardrails, build, runtime smoke, image evidence, SBOM | success | success | success |
 | 47188342171 (`d696fe6`, pull request #9) | **failure: image scan only (D-14)**; 179 unit tests and 44 p31 PostgreSQL tests OK; image `sha256:60194617dd68f1df5ccab5c621b5a6627f8153c5089af65d19989e630243f535` identical in build, image evidence, scanner read and scan summary; artifacts `image-evidence` `sha256:2b743ddd…`, `container-scan` `sha256:147a25fa…`, SBOM `sha256:997a925a…` | success | success | success |
 | 47188508601 (`dc16346`, pull request #9) | failure: image scan only (D-14) | success | success | success |
+| 47207728139 (`6d67909`, pull request #9) | **success**, all 33 steps, including the unchanged image scan (§4a) | success | success | success |
+| 47207717962 (`6d67909`, push) | success | success | success | success |
 
 `libsqlite3.so.3.54.1` has the same sha256 (`b9201458…`) and no recovery markers in the images of
 runs 47186978692 and 47188342171, so the backport build is reproducible across runs.
 
-The `test` job's only failing step on every run is "Scan image for high and critical
-vulnerabilities". CI is therefore **red**, by design, until D-14 is decided.
+Up to `dc16346`, the `test` job's only failing step on every run was "Scan image for high and
+critical vulnerabilities", and CI was red. From `6d67909`, with SQLite removed from the image, every
+job succeeds with the gate unchanged.
 
 ## 6. Local checks
 

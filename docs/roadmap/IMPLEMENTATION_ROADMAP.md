@@ -65,7 +65,7 @@ The **longest-risk item** on the path is the Batfish spike: failure narrows the 
 | Batfish cloud (AWS) support is usable | Cloud F2 stays `NOT_EVALUATED`; FR-124 F2 re-planned | Spike S5 |
 | Kernel + F1 + Workbench meet interactive latency at the declared size | Narrow the Workbench envelope; incremental recomputation work | Spike K1 |
 | Customers can supply L1 data, flows, durations and demands | More assumptions in envelopes; suggestion features prioritized | Pilots |
-| SQLite CLI CVE (D-14) resolved by decision or upstream fix | Image publication blocked. Project Phase 3.1 evidence: the vulnerable recovery code is present only in the CLI binary, not in the shipped `libsqlite3`, but no fixed upstream release exists and the scanner matches by version; the gate stays red (docs/security-backports.md) | D-14 (security owner), REL-01 |
+| SQLite CLI CVE (D-14) resolved by decision or upstream fix | Image publication blocked. Project Phase 3.1 evidence: the vulnerable recovery code is present only in the CLI binary, not in the shipped `libsqlite3`, but no fixed upstream release exists and the scanner matches by version; the gate stayed red. **2026-12-03 (`6d67909`): SQLite removed from the production image; the unchanged gate passes** (docs/security-backports.md). The security owner's record is still open | D-14 (security owner), REL-01 |
 
 ## Project Phase 4 scope and entry gates (Project Phase 3.1)
 
@@ -98,7 +98,7 @@ the corresponding E-experiment passes on the product code.
 **Not gates for Project Phase 4 (synthetic data only), but gates for later stages:** SEC-02 and
 SEC-03 (AC-O.15, AC-O.16) before any customer erasure, retention or independent-audit claim;
 DATA-03 (AC-O.17) before any legacy migration; SEC-04 (AC-2.29) before a stable redaction format is
-published; REL-01 / D-14 before any image is published.
+published; the D-14 owner record before any image is published (the REL-01 gate is green from `6d67909`).
 
 ---
 
@@ -265,7 +265,7 @@ published; REL-01 / D-14 before any image is published.
 | O-4 | Platform DB backup/restore with measured RPO/RTO; upgrade rehearsal | First pilot |
 | O-5 | Measured performance envelope (NFR-02/03) incl. analysis and simulation jobs | GA |
 | O-6 | Platform SLIs and alerts (job lag, workers, Batfish, pool, webhooks, retention, KEK unwrap anomalies) | GA |
-| O-7 | Retire custom OS backports when vendor packages pass gates. **OpenSSL backport retired 2026-12-02** (vendor 3.5.10-r0 supersedes it; `docs/security-backports.md`); the SQLite backport self-retires once vendor `sqlite-libs` ≥ 3.54.1 | When available |
+| O-7 | Retire custom OS backports when vendor packages pass gates. **OpenSSL backport retired 2026-12-02** (vendor 3.5.10-r0 supersedes it; `docs/security-backports.md`); **the SQLite backport retired 2026-12-03** (SQLite removed from the production image) | When available |
 | O-8 | Lab-tier isolation probe on the target host | Increment 8 in production |
 | O-9 | Licence review: GPL tooling in the lab tier; Sigma rule content (DRL) and pySigma (LGPL) | Increment 6 (Sigma) / Increment 8 customer release |
 | O-10 | Image vulnerability gate green without unapproved suppressions (D-14 for CVE-2026-119586) | First pilot; any image publication |

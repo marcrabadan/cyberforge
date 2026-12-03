@@ -106,6 +106,11 @@ owner's decision and does not make it.
 - **Recommended:** (1) a scoped VEX `not_affected / vulnerable_code_not_present` for this CVE × `sqlite-libs` × `3.54.1-r100`, with a 30-day expiry, enforced by the existing CLI-absence assertion; (2) remove SQLite from the production image in Increment 0.
 - **Alternatives:** wait for an upstream fix (CI and image publication stay blocked); remove SQLite now (a product change outside this PR).
 - **If approved:** the CI `test` job can become green without weakening any other finding. **If rejected:** CI stays red until upstream fixes it.
+- **Update 2026-12-03 (Project Phase 3.1, not a decision).** Alternative "remove SQLite now" was
+  implemented in `6d67909` at the repository owner's request in the authoring session. The image is
+  PostgreSQL-only, and CI run 47207728139 passes the unchanged gate on one image ID
+  (`docs/reviews/phase-3-remediation/VERIFICATION_EVIDENCE.md` §4a). A VEX is no longer needed for
+  this CVE. The security owner still records the disposition in §3; this update does not.
 
 ## 3. Decision record (to be completed by the product owner / security owner)
 

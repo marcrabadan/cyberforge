@@ -72,7 +72,7 @@ Evidence references point to [AUDIT_REVIEW](../architecture/AUDIT_REVIEW.md) (A#
 | Browser console (`static/*.js`, ~2,000 lines vanilla JS) | **FREEZE**. New workflows in a TypeScript SPA (strangler). | 1+ | D-04 (REQUIRES EXPERIMENTAL EVIDENCE; not approved, corrected in Project Phase 3.1, GOV-01), [ADR-0012](../architecture/adr/0012-frontend-strangler-typescript-spa.md). |
 | Example environments (`static/samples`, `scripts/samples`) | **REFACTOR**: add device configs to 3 examples. Atomic load. | 2 | They are the reference cases for acceptance tests. |
 | Product website/demo (`website/`) | **KEEP**, separate from product evidence | – | A27. |
-| Dockerfile OS backports (`security/build_backports.sh`) | **REPLACE** with vendor packages when gates pass | Track O | A25. |
+| Dockerfile OS backports (`security/build_backports.sh`) | **REPLACE** with vendor packages when gates pass | Track O | A25. Done 2026-12-03: OpenSSL is the vendor package; SQLite is removed from the image and `build_backports.sh` is deleted. |
 | Helm chart | **KEEP**, extend (worker, Batfish) | 1–2 | – |
 | CI workflows | **KEEP**, extend with reference-case suites | 0+ | – |
 

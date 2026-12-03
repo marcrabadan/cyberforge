@@ -8,7 +8,7 @@ Rows are ordered by what they block.
 
 | # | Risk | Blocks | Owner role | What would close it |
 |---|---|---|---|---|
-| B1 | **REL-01 / D-14.** The image scan gate fails on CVE-2026-119586 (`sqlite-libs 3.54.1-r100`). No released fix exists. The evidence indicates that the vulnerable code is not in the shipped library, but that is a disposition, and it is not the author's to make. | Image publication, pilots, release | Security owner | Owner decision (wait, remove SQLite from the production image, or a scoped and expiring VEX), or an upstream fixed release; then build, runtime and scan repeated on one digest |
+| B1 | **REL-01 / D-14 (reduced 2026-12-03).** Until `dc16346` the image scan gate failed on CVE-2026-119586 (`sqlite-libs 3.54.1-r100`). From `6d67909` SQLite is removed from the production image and the unchanged gate passes on one image ID (VERIFICATION_EVIDENCE §4a). What remains: the security owner has not recorded D-14 in PRODUCT_OWNER_DECISIONS §3; 23 matches below High are untriaged; no image has been published or promoted. | Image publication, pilots, release | Security owner | Owner record confirming removal as the D-14 disposition; triage of the sub-High matches as the release policy requires; promotion of the scanned digest |
 | B2 | **D-01.** No master specification in the repository. Requirements completeness cannot be validated against it. | Increment 1 scope sign-off | Product owner | Supply the specification or formally adopt a replacement baseline |
 | B3 | **No owner decisions recorded.** D-02 – D-13 are PROPOSED, CONDITIONAL or REQUIRE EXPERIMENTAL EVIDENCE. | Each decision's stated commitment (adr/README register) | Product owner, security owner | Dated entries in PRODUCT_OWNER_DECISIONS §3 |
 

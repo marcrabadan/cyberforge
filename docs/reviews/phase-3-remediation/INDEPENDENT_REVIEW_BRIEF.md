@@ -20,6 +20,7 @@ finding.
 | Decision statuses | adr/README register, PRODUCT_OWNER_DECISIONS §1, FEATURE_DECISIONS; checker rule 11 |
 | Diagnostics | `diagnostics/phase3_1/` (reference models), `tests/fixtures/phase3_1/` (oracles), `tests/test_p31_*.py` |
 | CI | Image evidence step and artifact (REL-01); p31 tests in the PostgreSQL step. Gate and thresholds unchanged. |
+| REL-01 product change (`6d67909`) | SQLite removed from the production image: `Dockerfile`, `security/install_runtime_libs.sh`, `security/build_backports.sh` (deleted), `scripts/verify_image.sh`, `scripts/image_evidence.sh`, Helm chart (`databaseSecret` required), `scripts/run.sh`, `cyberforge/store.py`, `migrate.py`, `service_lab.py`, `settings.py`, `tests/test_sqlite_optional.py` |
 | History | Project Phase 2 rules are kept in the specifications and marked superseded. `docs/reviews/phase-3/` is unchanged. |
 
 ## Suggested procedure
@@ -54,9 +55,13 @@ finding.
      | head -c 16 | base32 | tr -d '='      # expect 2JHZ2MMO2CDQQEETRYT66KTLAY
    ```
 5. **REL-01.**
-   - Open the `image-evidence` artifact of the pull request's CI run.
-   - Check that its `image_id` equals the ID that the scan summary prints.
-   - Judge whether the evidence supports the "vulnerable code not present" claim.
+   - Open the `image-evidence` and `container-scan` artifacts of run 47207728139 (`6d67909`).
+   - Check that the `image_id` equals the ID that the scan summary prints (`sha256:d5744925…`).
+   - Check that the image contains no SQLite package, library, Python module or executable, and that
+     the gate configuration in `.github/workflows/ci.yml` is unchanged from `main`.
+   - Check that SQLite was removed through apk (the package database matches the files), not by
+     deleting files behind the scanner's back.
+   - The earlier "vulnerable code not present" evidence (VERIFICATION_EVIDENCE §4) is now history.
 
    This review does not decide D-14: the security owner does.
 
@@ -87,7 +92,9 @@ finding.
 - No contract is verified on product code.
 - DATA-03 and SEC-02 have no executable evidence.
 - The REL-01 artifact files could not be downloaded by the author. Their content was read from CI
-  logs.
+  logs. The 23 scan matches below High were not triaged.
+- The REL-01 correction was implemented at the repository owner's request in the authoring session;
+  it is not a recorded D-14 decision.
 - The repository's architecture checker proves structural consistency only.
 
 ## Out of scope for this review

@@ -275,7 +275,7 @@ Two separate planes. **Platform telemetry** (request metrics, job lag, queue dep
 
 | Profile | Components | Notes |
 |---|---|---|
-| Developer | `serve` + SQLite; no Batfish | F2 gating checks are `NOT_EVALUATED`, so preflight rejects network profiles or the aggregate is `INCOMPLETE`. Never `PASS`. |
+| Developer | `serve` + SQLite from a source install (the container image ships no SQLite); no Batfish | F2 gating checks are `NOT_EVALUATED`, so preflight rejects network profiles or the aggregate is `INCOMPLETE`. Never `PASS`. |
 | Single node | Compose: app (API + worker), PostgreSQL, Batfish, filesystem blobs, file-based KEK on a separate volume | Evaluation, small teams, air-gapped |
 | Enterprise | Helm: API ×2+, workers, Batfish StatefulSet, PostgreSQL, S3-compatible blobs, KMS, NetworkPolicies | Production |
 | Lab tier (Increment 8) | Dedicated host(s) with the lab runner agent | Opt-in, isolated |
