@@ -30,10 +30,50 @@ EXPLICIT GATE · BLOCKED · DISPUTED WITH EVIDENCE.
 | REL-01 | P1 | CORRECTED — READY FOR INDEPENDENT REVIEW (SQLite removed from the image; scan green on one image ID) | No (image publication and release) |
 | GOV-01 | P2 | CORRECTED — READY FOR INDEPENDENT REVIEW | No (owner decisions remain open) |
 
+**Project Phase 3.2 corrections (2026-12-03, `b8f22ec`).** The Codex review of PR #9 found three
+defects in the DATA-02 / ENG-01 reference model `diagnostics/phase3_1/fencing.py`. They are
+corrected; see "Project Phase 3.2: Codex review corrections" below. ENG-01 and DATA-02 keep the
+status CORRECTED — READY FOR INDEPENDENT REVIEW. These corrections are the author's claim and are
+not independently verified.
+
 No finding is disputed. Commits on `architecture/phase-3-remediation`: `000833a` (CI image evidence),
 `0ce04f1` (diagnostic fixtures), `16c0180` (specification corrections), `a1e8009` (decision
 statuses), `1dbc0c3` (checker anchors), `f1113a2` (GOV-01 checker rule), `d696fe6` (this directory), `593a3d0` and later evidence commits,
 and `6d67909` (REL-01: SQLite removed from the production image).
+
+
+## Project Phase 3.2: Codex review corrections (`b8f22ec`)
+
+Review comments on PR #9 at `02d38db`, all on `diagnostics/phase3_1/fencing.py`. Each defect was
+reproduced on the unfixed model before the fix ([VERIFICATION_EVIDENCE](VERIFICATION_EVIDENCE.md)
+§2a).
+
+| Codex finding | Root cause | Correction | Regression tests (`tests/test_p31_fencing_regressions.py`) |
+|---|---|---|---|
+| Bind the fencing check to the job's actual run (ENG-01, DATA-02) | `_fenced()` and the worker seal checked the attempt but never `jobs.run_id`. Both runs' workers held attempt 1, so job A's token published into run B and sealed it `PASS`. | Every worker operation (result, event, outbox effect, worker-initiated seal) requires an existing job and run and `job.run_id = run`. Missing job or run, mismatch, stale attempt and an invalid token are refused with no side effect. | `SqliteBindingTest`, `PostgresBindingTest`: six cases across two independent runs, each asserting an unchanged snapshot of every table |
+| Acquire job and run locks in a consistent order (DATA-02) | Publication locked job → run; the seal locked run → jobs. On PostgreSQL the two could deadlock, and neither retried. | One order everywhere: run row, then job rows by id. Applied to claim, lease expiry, publication, events, effects, cancellation, finalization and settlement. | `SqliteLockOrderTest`, `PostgresLockOrderTest`: controlled interleavings, with the first transaction held at `run-locked`, `job-locked` or `before-commit` and the second confirmed waiting (`pg_blocking_pids`). Covers publication vs cancellation and finalization (both orders), events, effects, claim vs seal (both orders), lease expiry vs publication. `test_superseded_lock_order_deadlocks` shows that the old order deadlocks. |
+| Reject unknown verdicts before storing SQL results (ENG-01) | SQL `publish_result` did not check `QUESTION_VERDICTS`; `check_verdict()` fell through to `PASS`. `TYPO` sealed COMPLETED / PASS / exit 0. | Validation before storage (exact strings only), aligned with `Run.publish`. Defensive aggregation: an invalid stored verdict or a witness-less stored `FAIL` counts as `NOT_EVALUATED`, and an unknown run state as `ERROR`. SQL publication now takes `coverage`, as the in-memory model does. | `SqliteVerdictTest`, `PostgresVerdictTest`, `InMemoryVerdictTest`: 14 malformed values (incl. `TYPO`, null, lower-case, padded, non-strings), corrupted rows written behind the API, SQL / in-memory agreement on 8 hand-stated sequences |
+
+**Analogous defects found in the narrow review** (same commit; `AnalogousDefectTest` and the cases above):
+- An outbox effect ID could be reused by another run's worker; now refused (`rejected:effect-of-another-run`).
+- `seal()` raised on a missing job; now refused.
+- `claim()` could claim a job of a terminal run; now refused (normally unreachable because the seal settles jobs).
+- `kernel.py` settled malformed engine answers (`TYPO` gave `UP`); now rejected as `malformed`, so the epoch is `NOT_EVALUATED`.
+- `authz.py` let a job of another workspace take over an existing artifact ID, and raised on unknown jobs; both are now `DENY`.
+
+**Contracts changed:** TARGET_ARCHITECTURE §6.2 (binding; new "Lock order" row), SIMULATION_FIDELITY §5.2
+(malformed verdicts, defensive aggregation), AC-1.45 and AC-1.46 (extended). No ADR changed.
+
+**Remaining limitations:**
+- These are reference models, not product code.
+- The interleavings cover the listed pairs at three lock points, not every possible schedule.
+- On SQLite, "waiting" is inferred: the second transaction has not passed `BEGIN IMMEDIATE`.
+- Worker identity (which worker holds the lease) is not modelled; "unauthorized" means a request without a valid job, run and attempt token.
+
+**Independent verification required:**
+- Re-derive the expected outcomes from the contract text.
+- Re-run the PostgreSQL interleavings.
+- Confirm that no other operation acquires locks in another order.
 
 ---
 

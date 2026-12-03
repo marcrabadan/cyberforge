@@ -43,6 +43,31 @@ SEC-04 vectors were computed with OpenSSL 3.0.13 and coreutils `base32`, not wit
 the original. One fixture typo was fixed: the hex of V4's UTF-8 secret, checked against `printf`
 output. No expected value was changed to match model output.
 
+## 2a. Project Phase 3.2 corrections (`b8f22ec`, Codex review of PR #9)
+
+**Reproduction on the unfixed model** (`fencing.py` and `verdict.py` at `02d38db`, SQLite):
+
+| Finding | Observed before the fix |
+|---|---|
+| Job-to-run binding | `publish_result('job-A', 1, 'B', 'g1', 'PASS')` → `accepted`; `seal('B', COMPLETED, 'job-A', 1)` → `PASS`, although B's job was never claimed |
+| Malformed verdict | `publish_result(…, 'g1', 'TYPO')` → `accepted`; seal → `COMPLETED`, `PASS`, exit 0 |
+| Lock order | `PostgresLockOrderTest.test_superseded_lock_order_deadlocks`: job-then-run against run-then-jobs → PostgreSQL `DeadlockDetected` |
+| `kernel.py` (analogous) | every engine answer `TYPO` → epochs t = 0, 10, 20 all `UP` |
+| `authz.py` (analogous) | a W2 job publishing `art-x` replaced W1's artifact; W1's editor was then denied |
+
+**After the fix:**
+
+| Run | Where | Result |
+|---|---|---|
+| `tests/test_p31_*.py` | Local, SQLite | **76 tests OK** (20 PostgreSQL-only skipped) |
+| `tests/test_p31_*.py` | Local, PostgreSQL 16.15 | **76 tests OK, 0 skipped** |
+| `tests/test_p31_fencing_regressions.py` | Local, PostgreSQL 16.15, three consecutive runs | 32 tests OK each time |
+| Full suite | Local, SQLite | **219 tests OK** (23 skipped) |
+| Full suite | Local, PostgreSQL 16.15, fresh schema | **219 tests OK, 0 skipped** |
+| `scripts/check_architecture_docs.py` | Local | OK |
+
+GitHub Actions for `b8f22ec`: see §5.
+
 ## 3. Repository test suite and documentation checks
 
 | Check | Where | Result |

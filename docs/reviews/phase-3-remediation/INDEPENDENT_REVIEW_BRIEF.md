@@ -65,6 +65,18 @@ finding.
 
    This review does not decide D-14: the security owner does.
 
+## Project Phase 3.2 focused acceptance review
+
+The three Codex findings on `diagnostics/phase3_1/fencing.py` were corrected in `b8f22ec`
+(REMEDIATION_REGISTER, "Project Phase 3.2: Codex review corrections"). Suggested checks:
+1. From TARGET_ARCHITECTURE §6.2 and SIMULATION_FIDELITY §5.2 alone, state the expected outcome of
+   each case in `tests/test_p31_fencing_regressions.py` before reading the model.
+2. Confirm that every operation in `fencing.py` that locks both a run and a job takes the run first.
+3. Run the regressions on PostgreSQL:
+   `CYBERFORGE_DATABASE_URL=… python -m unittest -v tests.test_p31_fencing_regressions`.
+4. Try a schedule the tests do not cover, for example publication against worker-initiated
+   `ERROR`, or two publishers of different questions racing a seal.
+
 ## Questions the author wants challenged
 
 1. **ENG-01:**
