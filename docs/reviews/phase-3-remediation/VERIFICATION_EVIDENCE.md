@@ -103,7 +103,7 @@ The gate was not changed, and no VEX, ignore rule or exception was added.
 | Run (commit) | test | dependency-audit | protocol-lab | kubernetes-isolation |
 |---|---|---|---|---|
 | 47181547288 (`7f136ed`, main baseline) | failure: image scan only (D-14) | success | success | success |
-| 47186978692 (`1dbc0c3`, branch) | **failure: image scan only (D-14)**; steps 1 – 30 success, including unit, PostgreSQL, backup/restore, HTTP smoke, Chromium E2E, Keycloak SSO, `node --check`, `helm template` / `helm lint`, production chart guardrails, build, runtime smoke, image evidence, SBOM | success | success | see the pull request (in progress when this file was written) |
+| 47186978692 (`1dbc0c3`, branch) | **failure: image scan only (D-14)**; steps 1 – 30 success, including unit, PostgreSQL, backup/restore, HTTP smoke, Chromium E2E, Keycloak SSO, `node --check`, `helm template` / `helm lint`, production chart guardrails, build, runtime smoke, image evidence, SBOM | success | success | success |
 
 The `test` job's only failing step on both runs is "Scan image for high and critical
 vulnerabilities". CI is therefore **red**, by design, until D-14 is decided.
