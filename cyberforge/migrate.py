@@ -1,14 +1,14 @@
 """Offline SQLite to PostgreSQL migration; no overwrite, atomic and idempotent."""
 import argparse
 import json
-import sqlite3
 from pathlib import Path
 from . import store
 
 def migrate(source,apply=False):
     if not store.postgres(): raise ValueError("Set CYBERFORGE_DATABASE_URL")
     uri=Path(source).resolve().as_uri()+"?mode=ro"
-    with sqlite3.connect(uri,uri=True) as db:
+    # The source is a SQLite file, so this tool runs from a source install, not the container image.
+    with store.sqlite().connect(uri,uri=True) as db:
         rows=db.execute("SELECT id,data FROM projects ORDER BY id").fetchall()
     for ident,raw in rows:
         p=json.loads(raw)
