@@ -77,15 +77,18 @@ The levels are not a ranking of usefulness. Results combine levels. The envelope
     "not_evaluated": [{"check": "l2.stp", "reason": "engine not available in this deployment", "gating": false}],
     "coverage": {"reachability.declared_flows": {"evaluated": 40, "total": 40}, "spof.delta": {"evaluated": 415, "total": 415}},
     "pinned": {"profile_versions": {"network-change": 1}, "vendor_profiles": {"paloalto.panos.10": "1.3.0"}, "seed": 42},
-    "run_state": "completed | cancelled | budget_exhausted | engine_failure",
+    "run_state": "completed | cancelled | error",
+    "terminal": {"sealed_at": "…", "plan_digest": "sha256…", "result_set_digest": "sha256…", "attempt": 2},
     "cache_hits": ["reachability.declared_flows"],
     "generated_at": "…", "inputs_digest": "sha256…"
   },
-  "result": { "aggregate": "PASS | FAIL | UNKNOWN | INCOMPLETE", "checks": [ … ] }
+  "result": { "aggregate": "PASS | FAIL | UNKNOWN | INCOMPLETE | ERROR", "checks": [ … ] }
 }
 ```
 
 **Revision identity in the envelope.** `revision_id` identifies the history node that was analysed (who and when, ancestry). `manifest_id` identifies the content. Engines compute from content only, so cached engine results are keyed by workspace, **effective-state digest** (manifest plus scenario overlay plus assumptions, §5.2.2), engine version and parameters ([ADR-0002](adr/0002-revision-history-and-content-manifests.md); corrected in Project Phase 3.1, SIM-01: a key of `manifest_id` alone returned pre-failure results after a simulated failure).
+
+**Project Phase 3.1 (ENG-01).** `run_state` has three terminal values; `budget_exhausted` and `engine_failure` are reasons on `NOT_EVALUATED` checks, not run states. `terminal` is the sealed record of §5.2.3, and every surface renders it unchanged.
 
 **Rendering rules.** (a) Approval and simulation views render fidelity, assumptions, unknowns and not-evaluated items adjacent to verdicts. (b) Exports and webhooks carry the envelope unchanged. (c) The UI never joins results with current model state; it fetches the referenced revision.
 
