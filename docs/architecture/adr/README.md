@@ -24,23 +24,32 @@ Format: context, decision, alternatives, consequences, verification. **All recor
 
 **History.** On 2026-12-02 the product owner replied "Approve all" in the authoring session, and the first PR revision then marked everything Accepted/Approved. That was premature (no independent review, unresolved findings, master specification unseen, no spike), and the corrective review reverted all statuses to Proposed. That reply is recorded as a provisional preference only. **No decision below is approved.** Approval is recorded in `docs/reviews/PRODUCT_OWNER_DECISIONS.md` by the product owner, not by the author.
 
-Classification: **READY FOR APPROVAL** (evidence sufficient; needs only a human decision) · **CONDITIONAL** (approvable now, effective only when a stated condition holds) · **BLOCKED** (cannot be decided: required input missing) · **REQUIRES TECHNICAL VALIDATION** (needs spike or measurement results first) · **SUPERSEDED**.
+**Project Phase 3.1 reclassification (GOV-01).** The Project Phase 3 review found that other
+documents described D-04 and D-06 as "approved" although no approval record exists. Those claims
+were corrected (FEATURE_DECISIONS). The decision record in PRODUCT_OWNER_DECISIONS §3 is still empty,
+so **no decision is APPROVED**. The classification now uses the categories below; the former
+"READY FOR APPROVAL" becomes PROPOSED, and decisions that the review tied to experiment results
+become REQUIRES EXPERIMENTAL EVIDENCE.
+
+Classification: **APPROVED** (approval recorded in PRODUCT_OWNER_DECISIONS §3 by the authorized owner, with date and exact option; none at present) · **PROPOSED** (recommendation stated; awaits the owner's decision) · **CONDITIONAL** (approvable, effective only when a stated condition holds) · **BLOCKED** (cannot be decided: required input missing) · **REQUIRES EXPERIMENTAL EVIDENCE** (needs spike or experiment results first) · **SUPERSEDED**.
+
+*Superseded classification (Project Phase 2):* READY FOR APPROVAL · CONDITIONAL · BLOCKED · REQUIRES TECHNICAL VALIDATION · SUPERSEDED.
 
 | ID | Question | Recommendation | Classification | Blocks independent review? | Blocks implementation? |
 |---|---|---|---|---|---|
-| D-01 | Reconcile the master product specification | Supply the text; reconcile requirement by requirement | **BLOCKED** (text not supplied in any session) | No, but the reviewer cannot validate requirements completeness against it | Increment 1 scope sign-off |
-| D-02 | Removals (ADR-0013) | Approve | READY FOR APPROVAL | No | Increment 0 |
-| D-03 | Initial vendor profiles | Cisco IOS/IOS-XE, Arista EOS, PAN-OS, FRR | REQUIRES TECHNICAL VALIDATION (spike S1) | No | Increment 2 |
-| D-04 | Frontend stack | TypeScript SPA (ADR-0012) | READY FOR APPROVAL | No | Increment 1 UI |
-| D-05 | L2 / spanning tree | In-house L2 engine; domains in Increment 2, STP and loops in Increment 5 (ADR-0015). *Supersedes the first draft's "NOT_EVALUATED indefinitely".* | CONDITIONAL (L2 extraction depends on spike S3) | No | Increment 2 (domains), 5 (STP) |
-| D-06 | AI providers | Registry off by default, never in validation or simulation paths | READY FOR APPROVAL | No | No |
-| D-07 | Emulation tier | Internal calibration harness from Increment 2; customer tier as advanced optional in Increment 8 | READY FOR APPROVAL | No | Increment 8 |
-| D-08 | Deployment model | Self-hosted first | READY FOR APPROVAL | No | Track O sequencing |
-| D-09 | Batfish risk acceptance | Decide after spike S1–S5 | REQUIRES TECHNICAL VALIDATION | No | Increment 2 Batfish-dependent tasks |
-| D-10 | MVP boundary | Increments 0–3; DR is a candidate pull-in (+~6 weeks, estimate) | READY FOR APPROVAL | No | Release planning |
-| D-11 | Professional training | Reinstate as an Increment 7 capability | READY FOR APPROVAL | No | Increment 7 |
-| D-12 | Redaction key custody | KMS/HSM for enterprise; file KEK on a separate volume for air-gapped installs | READY FOR APPROVAL | No | Increment 2 (before customer configs) |
-| D-13 | Risk-acceptance policy | Allowed for UNKNOWN/INCOMPLETE with `change:accept-risk`; forbidden for FAIL on critical invariants; expiry required | READY FOR APPROVAL | No | Increment 1 |
-| D-14 | Blocking scan finding CVE-2026-119586 (SQLite CLI; no fix) | Scoped, expiring VEX now; remove SQLite from the production image in Increment 0 | READY FOR APPROVAL (**security owner**) | No (architecture); yes for green CI | Image publication |
+| D-01 | Reconcile the master product specification | Supply the text; reconcile requirement by requirement | **BLOCKED** (master specification not supplied in any session) | No, but the reviewer cannot validate requirements completeness against it | Increment 1 scope sign-off |
+| D-02 | Removals (ADR-0013) | Approve | PROPOSED (owner decision pending; removals stay reversible (freeze and export) until decided) | No | Increment 0 |
+| D-03 | Initial vendor profiles | Cisco IOS/IOS-XE, Arista EOS, PAN-OS, FRR | REQUIRES EXPERIMENTAL EVIDENCE (spike S1 and experiment E04 per vendor, version and question) | No | Increment 2 |
+| D-04 | Frontend stack | TypeScript SPA (ADR-0012) | REQUIRES EXPERIMENTAL EVIDENCE (one Workbench evidence-to-edit task (E08) and a support-cost estimate) | No | Increment 1 UI |
+| D-05 | L2 / spanning tree | In-house L2 engine; domains in Increment 2, STP and loops in Increment 5 (ADR-0015). *Supersedes the first draft's "NOT_EVALUATED indefinitely".* | REQUIRES EXPERIMENTAL EVIDENCE (spike S3 extraction and experiment E05 forwarding evidence) | No | Increment 2 (domains), 5 (STP) |
+| D-06 | AI providers | Registry off by default, never in validation or simulation paths | PROPOSED (owner decision pending; the registry stays off by default meanwhile) | No | No |
+| D-07 | Emulation tier | Internal calibration harness from Increment 2; customer tier as advanced optional in Increment 8 | PROPOSED (owner decision pending; customer tier deferred to Increment 8) | No | Increment 8 |
+| D-08 | Deployment model | Self-hosted first | PROPOSED (owner decision pending) | No | Track O sequencing |
+| D-09 | Batfish risk acceptance | Decide after spike S1–S5 | REQUIRES EXPERIMENTAL EVIDENCE (spikes S1 – S5 and experiments E04, E12) | No | Increment 2 Batfish-dependent tasks |
+| D-10 | MVP boundary | Increments 0–3; DR is a candidate pull-in (+~6 weeks, estimate) | REQUIRES EXPERIMENTAL EVIDENCE (measured sizing (E12) and design-partner input) | No | Release planning |
+| D-11 | Professional training | Reinstate as an Increment 7 capability | PROPOSED (owner decision pending) | No | Increment 7 |
+| D-12 | Redaction key custody | KMS/HSM for enterprise; file KEK on a separate volume for air-gapped installs | CONDITIONAL (approvable once restore and deletion rights are defined (SECURITY_AND_ISOLATION §4.3, AC-O.15); effective before any customer configuration) | No | Increment 2 (before customer configs) |
+| D-13 | Risk-acceptance policy | Allowed for UNKNOWN/INCOMPLETE with `change:accept-risk`; forbidden for FAIL on critical invariants; expiry required | CONDITIONAL (approvable once approval binding and invalidation (CHANGE_VALIDATION §1.2, AC-1.54) are verified) | No | Increment 1 |
+| D-14 | Blocking scan finding CVE-2026-119586 (SQLite CLI; no fix) | Scoped, expiring VEX now; remove SQLite from the production image in Increment 0 | **BLOCKED** (awaits the security owner's disposition or an upstream fixed release; no exception has been granted (REL-01)) | No (architecture); yes for green CI | Image publication |
 
 Full option analysis: [PRODUCT_OWNER_DECISIONS](../../reviews/PRODUCT_OWNER_DECISIONS.md).

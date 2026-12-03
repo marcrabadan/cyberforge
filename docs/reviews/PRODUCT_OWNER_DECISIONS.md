@@ -7,19 +7,26 @@
 | ID | Decision | Recommended | Classification | Blocks Project Phase 3 review? | Blocks implementation? |
 |---|---|---|---|---|---|
 | D-01 | Supply and reconcile the master product specification | Supply it | **BLOCKED** | No (reviewer told it is missing) | Increment 1 scope sign-off |
-| D-02 | Remove misleading/low-value features (ADR-0013) | Approve | Ready | No | Increment 0 |
-| D-03 | Initial vendor profiles | IOS/IOS-XE, EOS, PAN-OS, FRR | Requires technical validation | No | Increment 2 |
-| D-04 | Frontend stack | TypeScript SPA | Ready | No | Increment 1 UI |
-| D-05 | L2 / STP approach | In-house L2 engine | Conditional (spike S3) | No | Increments 2, 5 |
-| D-06 | AI providers | Off by default | Ready | No | No |
-| D-07 | Emulation tier | Calibration now, customer tier later | Ready | No | Increment 8 |
-| D-08 | Deployment model | Self-hosted first | Ready | No | Track O |
-| D-09 | Accept Batfish dependency | After spikes S1–S5 | Requires technical validation | No | Increment 2 Batfish tasks |
-| D-10 | MVP boundary | Increments 0–3 | Ready | No | Release planning |
-| D-11 | Professional training | Reinstate (Increment 7) | Ready | No | Increment 7 |
-| D-12 | Redaction key custody | KMS/HSM; file KEK for air-gapped | Ready | No | Before customer configs |
-| D-13 | Risk-acceptance policy | As proposed | Ready | No | Increment 1 |
-| D-14 | CVE-2026-119586 in the image gate | Scoped expiring VEX + remove SQLite from the production image | Ready (security owner) | No | Image publication; green CI |
+| D-02 | Remove misleading/low-value features (ADR-0013) | Approve | PROPOSED | No | Increment 0 |
+| D-03 | Initial vendor profiles | IOS/IOS-XE, EOS, PAN-OS, FRR | REQUIRES EXPERIMENTAL EVIDENCE | No | Increment 2 |
+| D-04 | Frontend stack | TypeScript SPA | REQUIRES EXPERIMENTAL EVIDENCE | No | Increment 1 UI |
+| D-05 | L2 / STP approach | In-house L2 engine | REQUIRES EXPERIMENTAL EVIDENCE | No | Increments 2, 5 |
+| D-06 | AI providers | Off by default | PROPOSED | No | No |
+| D-07 | Emulation tier | Calibration now, customer tier later | PROPOSED | No | Increment 8 |
+| D-08 | Deployment model | Self-hosted first | PROPOSED | No | Track O |
+| D-09 | Accept Batfish dependency | After spikes S1–S5 | REQUIRES EXPERIMENTAL EVIDENCE | No | Increment 2 Batfish tasks |
+| D-10 | MVP boundary | Increments 0–3 | REQUIRES EXPERIMENTAL EVIDENCE | No | Release planning |
+| D-11 | Professional training | Reinstate (Increment 7) | PROPOSED | No | Increment 7 |
+| D-12 | Redaction key custody | KMS/HSM; file KEK for air-gapped | CONDITIONAL | No | Before customer configs |
+| D-13 | Risk-acceptance policy | As proposed | CONDITIONAL | No | Increment 1 |
+| D-14 | CVE-2026-119586 in the image gate | Scoped expiring VEX + remove SQLite from the production image | **BLOCKED** | No | Image publication; green CI |
+
+*Project Phase 3.1 (GOV-01).* Classifications use the categories of the
+[decision register](../architecture/adr/README.md#decision-register): APPROVED, PROPOSED,
+CONDITIONAL, BLOCKED, REQUIRES EXPERIMENTAL EVIDENCE, SUPERSEDED. No row in §3 is filled, so no
+decision is APPROVED; the earlier "Ready" became PROPOSED. For D-14, independent evidence from
+Project Phase 3.1 is in [security-backports](../security-backports.md); it informs the security
+owner's decision and does not make it.
 
 ## 2. Decisions in detail
 

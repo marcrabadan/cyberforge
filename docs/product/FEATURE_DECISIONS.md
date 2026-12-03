@@ -52,7 +52,7 @@ Evidence references point to [AUDIT_REVIEW](../architecture/AUDIT_REVIEW.md) (A#
 | Investigation workspace (`investigation.py`) | **KEEP** → evidence workspace for Increment 6 | 6 | Provenance model is correct. |
 | Scenario authoring and SDK (`authoring.py`, `lab_sdk.py`) | **CONSOLIDATE** into the scenario DSL (custom scenarios, Increment 1) and exercise format (Increment 7) | 1, 7 | One scenario contract. |
 | AI mentor (`mentor.py`) | **REMOVE** | 0 | A20. |
-| AI provider registry (`ai_providers.py`) | **FREEZE** behind a flag, off by default | – | D-06 (approved): off by default. |
+| AI provider registry (`ai_providers.py`) | **FREEZE** behind a flag, off by default | – | D-06 (PROPOSED; not approved, corrected in Project Phase 3.1, GOV-01): off by default. |
 
 ## 3. Governance, platform and delivery
 
@@ -69,7 +69,7 @@ Evidence references point to [AUDIT_REVIEW](../architecture/AUDIT_REVIEW.md) (A#
 | Storage (`store.py`) | **REPLACE** model persistence. **KEEP** connection, pool and transaction utilities. | 1 | A3. |
 | Migrations (`migrations.py`, `migrate.py`) | **KEEP**, extend | 1 | – |
 | API module (`api.py`, 988 lines, ~75 routes) | **REFACTOR**: routers per bounded context; `/api/v2` | 1 | Single file owns schemas, auth, orchestration and reporting. |
-| Browser console (`static/*.js`, ~2,000 lines vanilla JS) | **FREEZE**. New workflows in a TypeScript SPA (strangler). | 1+ | D-04 (approved), [ADR-0012](../architecture/adr/0012-frontend-strangler-typescript-spa.md). |
+| Browser console (`static/*.js`, ~2,000 lines vanilla JS) | **FREEZE**. New workflows in a TypeScript SPA (strangler). | 1+ | D-04 (REQUIRES EXPERIMENTAL EVIDENCE; not approved, corrected in Project Phase 3.1, GOV-01), [ADR-0012](../architecture/adr/0012-frontend-strangler-typescript-spa.md). |
 | Example environments (`static/samples`, `scripts/samples`) | **REFACTOR**: add device configs to 3 examples. Atomic load. | 2 | They are the reference cases for acceptance tests. |
 | Product website/demo (`website/`) | **KEEP**, separate from product evidence | – | A27. |
 | Dockerfile OS backports (`security/build_backports.sh`) | **REPLACE** with vendor packages when gates pass | Track O | A25. |
