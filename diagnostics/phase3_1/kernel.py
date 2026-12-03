@@ -22,6 +22,7 @@ import hashlib
 import json
 
 from .scope import reachable
+from .verdict import valid_verdict
 
 OWNERS = {"link_state": "kernel", "node_state": "kernel", "flow_verdict": "l3", "service_state": "f1"}
 PRIORITY = {"link_down": 10, "link_up": 20}
@@ -111,6 +112,9 @@ class Kernel:
         for a in arrivals:
             if a is None:            # deadline reached: the barrier closes
                 break
+            if not valid_verdict(a.get("verdict")):   # Project Phase 3.2: never settle a malformed answer
+                self.rejected.append({"t": self.clock, "question": a.get("question"), "reason": "malformed"})
+                continue
             match = next((r for r in pending if identity(r) == identity(a)), None)
             if match is None or a["question"] in settled:
                 self.rejected.append({"t": self.clock, "question": a["question"], "reason": "stale-or-unrequested"})

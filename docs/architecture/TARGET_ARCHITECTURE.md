@@ -190,14 +190,16 @@ Content addressing is **tenant-scoped**. The same content in two tenants produce
 | Change-set composition | Composition produces a new change set (ops copied, provenance recorded); materialized like any other. Inputs are never mutated. |
 | Analysis/scenario run | Short transactions only: create the run (pins manifests, engine versions, profile versions and the sealed check plan), append results/events, and seal. Engine calls happen **outside** DB transactions. |
 | Job claim/settle | ADR-0006 lease protocol; claim increments `attempt` (the fencing generation) |
-| **Every published effect** (Project Phase 3.1, DATA-02) | One transaction that locks the job row and the run row and requires `job.attempt = caller attempt AND job.state = 'claimed' AND run.state = 'RUNNING'`. Applies to check results, scenario events, intermediate artifacts and blob bindings, cache writes, external engine results, outbox rows (webhooks, notifications, exports) and the terminal seal. A write that fails the fence changes nothing. |
+| **Every published effect** (Project Phase 3.1, DATA-02) | One transaction that locks the job row and the run row and requires `job.attempt = caller attempt AND job.state = 'claimed' AND run.state = 'RUNNING'`. Applies to check results, scenario events, intermediate artifacts and blob bindings, cache writes, external engine results, outbox rows (webhooks, notifications, exports) and the terminal seal. A write that fails the fence changes nothing. **Project Phase 3.2:** the fence also requires that the job and the run exist and that `job.run_id` equals the target run, so a worker of one run can never write into or seal another; a request without a valid job, run and attempt is refused. |
 | Logical-op identity | Every published effect carries a stable logical identity (`run, question` for results; `run, logical_op` for events; effect ID for outbox rows). An identical replay is idempotent; a different payload under the same identity is a conflict, recorded, and the check becomes `NOT_EVALUATED (conflict)`. |
 | External effects | Written only as outbox rows under the fence; a delivery process reads the outbox. A retried attempt can never create a second logical effect. |
 | Terminal seal | Compare-and-set from `RUNNING` in the same transaction that computes the aggregate from committed rows ([SIMULATION_FIDELITY §5.2.3](SIMULATION_FIDELITY.md)). After the seal, every fence fails. |
+| **Lock order** (Project Phase 3.2) | Every transaction that touches a run and its jobs locks the run row first, then job rows in ascending id order: claim, lease expiry, every published effect, cancellation, finalization and settlement. Two such transactions then queue on the run row and cannot deadlock. |
 
 Reference model and races: `diagnostics/phase3_1/fencing.py`, run on SQLite and PostgreSQL by
 `tests/test_p31_verdict_and_fencing.py` (expired-lease writer, duplicate and conflicting results,
-25 concurrent cancel/finalize races).
+25 concurrent cancel/finalize races) and `tests/test_p31_fencing_regressions.py` (Project Phase 3.2:
+cross-run binding, malformed verdicts, controlled publication/cancellation/finalization interleavings).
 
 ### 6.3 Cache correctness (F-02)
 

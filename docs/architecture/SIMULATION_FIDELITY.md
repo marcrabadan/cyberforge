@@ -125,6 +125,11 @@ Consequences:
 - **Only rule 7 yields `PASS`.** A missing, late, rejected, partial, conflicting or cancelled result
   can never produce `PASS` (fixture `tests/fixtures/phase3_1/verdict_truth_table.json`, T01 – T22).
 - A `FAIL` without a witness is rejected at publication and the check stays `NOT_EVALUATED`.
+- *(Project Phase 3.2)* A result whose verdict is not one of `PASS`, `FAIL`, `UNKNOWN`,
+  `NOT_EVALUATED`, `NOT_APPLICABLE` (exact strings) is rejected at publication as malformed. The
+  aggregator is defensive: a stored result with an invalid verdict, or a stored `FAIL` without a
+  witness, counts as `NOT_EVALUATED`, and an unknown run state yields `ERROR`. Invalid data can never
+  produce `PASS`.
 - `NOT_APPLICABLE` needs a recorded scoping proof (0 / 0 coverage alone is not a proof); without one,
   the check counts as `NOT_EVALUATED`.
 - Two accepted results for the same check that disagree are a conflict; the check counts as

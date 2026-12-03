@@ -41,7 +41,9 @@ class World:
         return "ALLOW"
 
     def claim(self, job_id, t):
-        j = self.jobs[job_id]
+        j = self.jobs.get(job_id)
+        if j is None:
+            return "DENY"
         if not self.allowed(j["actor"], j["workspace"], "run", t):
             j["state"] = "REVOKED"
             return "REVOKED"
@@ -50,7 +52,12 @@ class World:
         return "CACHE_HIT" if hit else "CLAIMED"
 
     def publish(self, job_id, artifact_id, inputs_used, t):
-        j = self.jobs[job_id]
+        j = self.jobs.get(job_id)
+        if j is None:
+            return "DENY"
+        prior = self.artifacts.get(artifact_id)
+        if prior is not None and prior["job"] != job_id:
+            return "DENY"            # Project Phase 3.2: an artifact ID is bound to one job and workspace
         if j["state"] != "claimed" or not self.allowed(j["actor"], j["workspace"], "run", t) \
                 or not self._refs_ok(j["workspace"], inputs_used):
             j["state"] = "REFUSED" if j["state"] == "claimed" else j["state"]
