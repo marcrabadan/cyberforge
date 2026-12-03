@@ -161,6 +161,9 @@ passed on it. That local image is not the image of record; the CI image above is
 | 47188508601 (`dc16346`, pull request #9) | failure: image scan only (D-14) | success | success | success |
 | 47207728139 (`6d67909`, pull request #9) | **success**, all 33 steps, including the unchanged image scan (§4a) | success | success | success |
 | 47207717962 (`6d67909`, push) | success | success | success | success |
+| 47223487161 / 47223478793 (`b8f22ec`, pull request / push) | success | success | success | success |
+| 47223606032 (`4af8ab9`, pull request #9) | **success**; unit 219 tests OK (23 skipped); PostgreSQL step: p31 76 tests OK, including every `PostgresBindingTest`, `PostgresVerdictTest` and `PostgresLockOrderTest` case (the service log's `deadlock detected` is the expected reproduction of the superseded order); build, runtime smoke, image evidence ("no SQLite"), SBOM and the unchanged scan pass on image `sha256:1002c3b5…` | success | success | success |
+| 47223597741 (`4af8ab9`, push) | success | success | success | success |
 
 `libsqlite3.so.3.54.1` has the same sha256 (`b9201458…`) and no recovery markers in the images of
 runs 47186978692 and 47188342171, so the backport build is reproducible across runs.

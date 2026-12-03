@@ -439,7 +439,10 @@ class PostgresLockOrderTest(_LockOrderCases, unittest.TestCase):
         errors, done = [], threading.Event()
         try:
             for c in (pub, seal):
-                c.execute("SET deadlock_timeout = '200ms'")
+                try:
+                    c.execute("SET deadlock_timeout = '200ms'")   # needs superuser; else the 1 s default
+                except psycopg.errors.InsufficientPrivilege:
+                    pass
                 c.execute("BEGIN")
             pub.execute("SELECT 1 FROM jobs WHERE id = %s FOR UPDATE", (job_id,))       # old _fenced(): job first
             seal.execute("SELECT 1 FROM runs WHERE id = %s FOR UPDATE", (run_id,))      # seal(): run first
