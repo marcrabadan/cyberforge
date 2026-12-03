@@ -84,6 +84,60 @@ class VerdictTruthTableTest(unittest.TestCase):
             V.render(None, "cli")
 
 
+class SupersededRuleTest(unittest.TestCase):
+    """Runs the Project Phase 2 aggregate (SIMULATION_FIDELITY §5.2 before Project Phase 3.1) on the same
+    event sequences, as a surface that recomputes from every result it has received would. The
+    expected outputs below were derived by hand from the old rule text, not by running it.
+
+    Old rule as implemented here: a check's verdict is the worst of the results received for it
+    (FAIL > NOT_EVALUATED > UNKNOWN > PASS > NOT_APPLICABLE; a PASS with partial coverage is
+    NOT_EVALUATED); checks with no received result are not considered; there is no plan, no seal,
+    no ERROR state and no rule for cancellation; results for unknown questions are ignored.
+    """
+    OLD = {"T01": "PASS", "T02": "PASS", "T03": "FAIL", "T04": "FAIL", "T05": "PASS", "T06": "PASS",
+           "T07": "PASS", "T08": "UNKNOWN", "T09": "INCOMPLETE", "T10": "INCOMPLETE", "T11": "INCOMPLETE",
+           "T12": "PASS", "T13": "PASS", "T14": "PASS", "T15": "FAIL", "T16": "INCOMPLETE", "T17": "FAIL",
+           "T18": "FAIL", "T19": "FAIL", "T20": "PASS", "T21": "PASS", "T22": "PASS"}
+    RANK = {"FAIL": 4, "NOT_EVALUATED": 3, "UNKNOWN": 2, "PASS": 1, "NOT_APPLICABLE": 0}
+
+    def old_aggregate(self, case):
+        owner = {q: c for c in TABLE["_plans"][case["plan"]] for q in c["questions"]}
+        got = {}
+        for ev in case["events"]:
+            if ev[0] != "publish" or ev[1] not in owner:
+                continue
+            v = ev[2]
+            opts = ev[3] if len(ev) > 3 else {}
+            if v == "PASS" and "coverage" in opts and opts["coverage"][0] < opts["coverage"][1]:
+                v = "NOT_EVALUATED"
+            cid = owner[ev[1]]["id"]
+            if cid not in got or self.RANK[v] > self.RANK[got[cid]]:
+                got[cid] = v
+        gating = [v for cid, v in got.items() if next(c for c in TABLE["_plans"][case["plan"]] if c["id"] == cid)["gating"]]
+        if "FAIL" in gating:
+            return "FAIL"
+        if "NOT_EVALUATED" in gating:
+            return "INCOMPLETE"
+        if "UNKNOWN" in gating:
+            return "UNKNOWN"
+        if "PASS" in gating:
+            return "PASS"
+        return "INCOMPLETE"
+
+    def test_old_rule_reproduces_the_review_defects_and_the_new_table_differs(self):
+        differs, false_pass = set(), set()
+        for case in TABLE["cases"]:
+            old = self.old_aggregate(case)
+            with self.subTest(case=case["id"]):
+                self.assertEqual(old, self.OLD[case["id"]])
+            if old != case["expect"]["aggregate"]:
+                differs.add(case["id"])
+                if old == "PASS":
+                    false_pass.add(case["id"])
+        self.assertEqual(differs, {"T05", "T07", "T12", "T13", "T17", "T18", "T19", "T20", "T21"})
+        self.assertEqual(false_pass, {"T05", "T07", "T12", "T13", "T20", "T21"})
+
+
 class _SqlContract:
     """Shared SQL cases; subclasses provide make_store()."""
 

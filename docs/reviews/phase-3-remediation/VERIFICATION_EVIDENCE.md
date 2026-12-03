@@ -1,0 +1,123 @@
+# Verification evidence (Project Phase 3.1)
+
+This file records results that were actually observed, with the commit, run and environment that
+produced each one. A check that could not be run is listed as not run, with the reason. Nothing is
+inferred from a check that did not run.
+
+Base: `main` at `7f136ed7a7760035356536b8419293a2bfce749b`. Branch:
+`architecture/phase-3-remediation`. The pull request's own CI run is listed in the pull request; the
+newest results at the time of writing are in §5.
+
+## 1. Environments
+
+| Environment | Details |
+|---|---|
+| Local (authoring container) | Linux; Python 3.12.3 (venv from `requirements.txt`); PostgreSQL 16.15, disposable, `127.0.0.1:55432`; OpenSSL 3.0.13; GNU coreutils 9.4; Node v22.23.5; Docker daemon available but cannot build the Dockerfile (§6); no `helm`, no `k3d` |
+| GitHub Actions | `ubuntu-24.04`, Python 3.12.16, `postgres:16` service, workflow `.github/workflows/ci.yml` |
+
+## 2. Diagnostic fixtures (`tests/test_p31_*.py`)
+
+| Run | Where | Result |
+|---|---|---|
+| p31 tests, SQLite only | Local, branch head before this file | 44 tests; the 6 PostgreSQL fencing cases skip without `CYBERFORGE_DATABASE_URL` |
+| p31 tests, PostgreSQL 16.15 | Local | **44 tests OK**, PostgreSQL cases included |
+| p31 tests, PostgreSQL 16 | CI run 47186978692 (`1dbc0c3`), step "PostgreSQL tests" | **43 tests OK** (the superseded-rule test was added after `1dbc0c3`) |
+
+The superseded rules were run against the same fixtures and fail as the review reported:
+- **ENG-01 (`SupersededRuleTest`).** The Project Phase 2 aggregate differs from the corrected rule on
+  T05, T07, T12, T13, T17, T18, T19, T20 and T21. Of these, T05, T07, T12, T13, T20 and T21 are false
+  `PASS`. The old outputs were derived by hand first; the test asserts both the old outputs and the
+  difference set.
+- **NET-01.** `legacy_selector` omits F1 in N3.
+- **SIM-01.** `naive_manifest_cache_run` gives `UP` for [0, 30) where the oracle says `DOWN` for
+  [10, 20).
+- **DATA-01.** `TenantSharedNaiveStore` loses a bound object.
+- **DOM-03.** `naive_package_exposure` reports `REMEDIATED` for H1 and H3.
+- **SEC-04.** The Project Phase 2 26-character slice token `…KTLAZ` is rejected by the canonical
+  parser.
+
+SEC-04 vectors were computed with OpenSSL 3.0.13 and coreutils `base32`, not with Python. V1
+(`2JHZ2MMO2CDQQEETRYT66KTLAY`) equals the value in ARCHITECTURAL_FINDINGS SEC-04.
+
+**Oracle discipline.** One test error was found and fixed: the "forged" audit history was equal to
+the original. One fixture typo was fixed: the hex of V4's UTF-8 secret, checked against `printf`
+output. No expected value was changed to match model output.
+
+## 3. Repository test suite and documentation checks
+
+| Check | Where | Result |
+|---|---|---|
+| `python -m unittest discover -s tests` | Local, SQLite | 179 tests OK, 9 skipped (PostgreSQL-only cases) |
+| Same, with `CYBERFORGE_DATABASE_URL` | Local, PostgreSQL 16.15, fresh schema | **179 tests OK, 0 skipped** |
+| Same | CI 47186978692 (`1dbc0c3`, 176 tests at that commit) | OK, 9 skipped; PostgreSQL step OK |
+| `python3 scripts/check_architecture_docs.py` | Local, every commit | `OK` (42 documents, 124 requirements, 160 acceptance criteria, 66 brief requirements, 15 ADRs) |
+| Checker mutation tests (`tests/test_architecture_docs.py`) | Local | 20 OK, including two new GOV-01 rules |
+
+Note on a local re-run. Running the full suite twice against the **same** local PostgreSQL database
+fails `test_store.StoreTest.test_persistence_and_rollback` with a duplicate key on project `one`.
+That test is not idempotent against a persistent database. After the schema was reset, the suite
+passed. CI uses a fresh service container, and nothing in this branch changed that test.
+
+The documentation checker globs `docs/reviews/*.md` (immediate children). It therefore does not
+check this directory; links here were checked by hand.
+
+## 4. REL-01 image evidence (same image ID for build, runtime, evidence, SBOM and scan)
+
+| Item | Main `7f136ed`, run 47181547288 | Branch `1dbc0c3`, run 47186978692 |
+|---|---|---|
+| Image ID (build step) | `sha256:f03ab8812ea029b7a6f309d6d36015879ae881666486df73e4027a6623cb2fe4` | `sha256:87c7699cf464fe0074ad478a44950ff722e48306832d02a36255b73abe28628c` |
+| Runtime smoke (`verify_image.sh`) | success | success |
+| Image evidence step | (step did not exist) | success; `image_id` = the build ID above; platform `linux/amd64` |
+| SBOM | success | success; artifact `cyberforge_ci.spdx.json` sha256 `d4e82584ae5d584393d0a6271cf89d962a6afe541d9dd2bdf71079b056a827a7` |
+| Scanner read digest | `sha256:f03ab881…` | `sha256:87c7699c…` (Grype log "completed image read digest") |
+| Scan summary `scanned image_id` | (line did not exist) | `sha256:87c7699c…` |
+| Scanner | Grype 0.122.1, DB v6.1.10 | Grype 0.122.1, DB v6.1.10 (`2026-12-03T00:28:24Z` build) |
+| Blocking findings | `CVE-2026-119586 sqlite-libs 3.54.1-r100 High` (no fix) | **identical, only finding** |
+| Scan step | failure (gate) | **failure (gate)**; threshold `high`, `only-fixed: false`, unchanged |
+| Artifacts | — | `image-evidence` sha256 `2ef636bd524cb9d437ef92733273ee2f54320763de0ffcd1e195eada497128e8`; `container-scan` sha256 `76ff319a24f9caf6f456438e1d539299947fb9210b249b1fdaea914b18c8bb2c` |
+
+The image evidence recorded inside image `sha256:87c7699c…` (from the job log) shows:
+- installed package `sqlite-libs-3.54.1-r100`, which contains only `usr/lib/libsqlite3.so.0` and
+  `usr/lib/libsqlite3.so.3.54.1`
+- no `sqlite3` executable anywhere
+- Python `_sqlite3` (sha256 `c969cf81…`) linked to `/usr/lib/libsqlite3.so.0`, loaded SQLite version
+  3.54.1
+- `libsqlite3.so.3.54.1` sha256 `b9201458da4e3cd608014f623df38891dece140597fbd6dcd7ec843e0c7415c3`,
+  1,664,912 bytes, **no** recovery-extension markers (`sqlite_dbdata`, `recover_methods`,
+  `CREATE TABLE recovery.`, `lost_and_found`)
+
+For comparison, the vendor CLI binary from Alpine edge contains all four markers. The full vendor
+comparison is in `docs/security-backports.md`.
+
+**What this evidence shows.** The scanned artifact does not ship the CLI. Its library does not
+contain the strings of the vulnerable recovery code.
+
+**What it does not show.** That the CVE cannot be reached by any path. A marker scan is string-based
+evidence, not a proof. The vulnerable code paths were identified from the advisory text, because the
+upstream check-in was not reachable from here.
+
+The gate was not changed, and no VEX, ignore rule or exception was added.
+
+## 5. CI jobs
+
+| Run (commit) | test | dependency-audit | protocol-lab | kubernetes-isolation |
+|---|---|---|---|---|
+| 47181547288 (`7f136ed`, main baseline) | failure: image scan only (D-14) | success | success | success |
+| 47186978692 (`1dbc0c3`, branch) | **failure: image scan only (D-14)**; steps 1 – 30 success, including unit, PostgreSQL, backup/restore, HTTP smoke, Chromium E2E, Keycloak SSO, `node --check`, `helm template` / `helm lint`, production chart guardrails, build, runtime smoke, image evidence, SBOM | success | success | see the pull request (in progress when this file was written) |
+
+The `test` job's only failing step on both runs is "Scan image for high and critical
+vulnerabilities". CI is therefore **red**, by design, until D-14 is decided.
+
+## 6. Local checks
+
+| Check | Result |
+|---|---|
+| `pip-audit -r requirements.txt` | No known vulnerabilities found |
+| `bash -n scripts/run.sh scripts/down.sh scripts/image_evidence.sh` | OK |
+| `node --check cyberforge/static/*.js` | OK (8 files) |
+| `scripts/image_evidence.sh` on `python:3.12.16-alpine3.23` | PASS (vendor `sqlite-libs` 3.53.4; library sha256 `31cb64c4…`; no markers; no CLI) |
+| `docker build` of the repository Dockerfile | **Not run successfully.** `apk upgrade` fails: the container does not trust the proxy CA. `sqlite.org`, `distfiles.alpinelinux.org` and the Grype DB hosts return 403. CI is the source of same-image evidence. |
+| `helm lint`, `helm template` | **Not run locally** (helm not installed); passed in CI (§5) |
+| Kubernetes isolation (`verify_isolation.sh`, k3d) | **Not run locally** (no k3d); CI job |
+| Grype scan | **Not run locally** (DB host blocked); CI only |
+| SBOM and scan artifact download | **Not possible** (artifact host returns 403); contents taken from job logs; artifact digests from the API |

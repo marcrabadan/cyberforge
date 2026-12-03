@@ -130,10 +130,13 @@ Consequences:
 - Non-gating `UNKNOWN`/`NOT_EVALUATED` results never change the aggregate. They are always listed.
 - **Verdicts are technical and never edited by humans.** There is no "waiver" that turns a verdict into `PASS`. Accepting a change whose aggregate is not `PASS` is a separate, audited **risk acceptance** in the change lifecycle ([CHANGE_VALIDATION §1.1](CHANGE_VALIDATION.md)). The verdict stays as computed in every report, export and webhook.
 
-*History.* The Project Phase 2 table had five rules, no `ERROR`, and no treatment of missing results
-or cancellation in the aggregate itself. The Project Phase 3 review (finding ENG-01) showed six
-truth-table cases where it yields `PASS` or the wrong terminal state (T05, T07, T12, T13, T19,
-T20); `tests/test_p31_verdict_and_fencing.py` reproduces them against the old rule.
+*History.* The Project Phase 2 table had five rules, no `ERROR`, no plan, no seal, and no treatment
+of missing results or cancellation in the aggregate itself. The Project Phase 3 review (finding
+ENG-01) showed that it could yield `PASS` for a cancelled run. Run on the Project Phase 3.1 truth
+table by a surface that recomputes from the results it has received, it differs from the corrected
+rule in nine cases. Six are false `PASS` (T05, T07, T12, T13, T20, T21). Three are `FAIL` where the
+corrected rule gives `PASS` after a sealed run or `INCOMPLETE` (T17, T18, T19).
+`SupersededRuleTest` in `tests/test_p31_verdict_and_fencing.py` reproduces this.
 
 ### 5.2.1 Partial results, failures and cancellation (Project Phase 2 finalization: F-07, F-08, F-10; revised Project Phase 3.1)
 
