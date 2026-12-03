@@ -120,6 +120,15 @@ class ArchitectureDocsCheckerTest(unittest.TestCase):
         self.edit("docs/architecture/adr/README.md", "**BLOCKED** (master specification not supplied in any session)", "Ready")
         self.assertDetected(r"D-01 must be BLOCKED")
 
+    def test_unrecorded_approval_is_detected(self):  # GOV-01
+        self.edit("docs/product/FEATURE_DECISIONS.md", "D-06 (PROPOSED; not approved, corrected in Project Phase 3.1, GOV-01)", "D-06 (approved)")
+        self.assertDetected(r"FEATURE_DECISIONS.md: shows D-06 as approved without an owner decision record")
+
+    def test_unrecorded_approved_classification_is_detected(self):  # GOV-01
+        self.edit("docs/reviews/PRODUCT_OWNER_DECISIONS.md", "| D-08 | Deployment model | Self-hosted first | PROPOSED |",
+                  "| D-08 | Deployment model | Self-hosted first | APPROVED |")
+        self.assertDetected(r"shows D-08 as approved without an owner decision record")
+
 
 if __name__ == "__main__":
     unittest.main()

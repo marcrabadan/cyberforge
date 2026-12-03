@@ -58,9 +58,10 @@ not download them (artifact host blocked), so their contents were read from the 
   Project Phase 3.1 pull request is recorded in
   `docs/reviews/phase-3-remediation/VERIFICATION_EVIDENCE.md`.
 
-**Upstream fix and backport.** No fixed SQLite release or Alpine package was found: Alpine 3.23
-ships 3.53.4-r0 and edge ships 3.54.1-r0, both in the affected range. sqlite.org could not be reached
-from the authoring environment, so the upstream check-in could not be inspected. A source backport
+**Upstream fix and backport.** The Project Phase 3 review cites an upstream source check-in for the
+CLI. No SQLite release or Alpine package containing it was found: Alpine 3.23 ships 3.53.4-r0 and
+edge ships 3.54.1-r0, both in the affected range. sqlite.org could not be reached from the
+authoring environment, so the check-in itself could not be inspected here. A source backport
 into the library is **not justified**: the affected code is not compiled into the shipped library,
 so a patch would change no shipped byte that matters, and the scanner matches by package version, so
 the gate would stay red.

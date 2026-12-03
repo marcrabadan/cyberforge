@@ -215,6 +215,19 @@ def check(root):
         if not re.search(r"^\| D-01 \|[^\n]*BLOCKED", reg, re.M):
             errors.append("decision register: D-01 must be BLOCKED while no master specification is in the repository")
 
+    # 11. GOV-01: a decision may be shown as approved only if the owner's decision record has a row for it.
+    po = root / "docs/reviews/PRODUCT_OWNER_DECISIONS.md"
+    if po.exists():
+        record = po.read_text().split("## 3.", 1)[-1]
+        recorded = {d for d, rest in re.findall(r"^\| (D-\d\d) \|([^\n]*)$", record, re.M)
+                    if any(c.strip() for c in rest.split("|")[:3])}
+        claim = re.compile(r"\b(D-\d\d) \((?i:approved)\b|^\| (D-\d\d) \|(?:[^|\n]*\|){2} \**APPROVED\b", re.M)
+        for p, t in text.items():
+            for m in claim.finditer(t):
+                d = m.group(1) or m.group(2)
+                if d not in recorded:
+                    errors.append(f"{rel(p)}: shows {d} as approved without an owner decision record")
+
     summary = f"checked {len(files)} documents, {len(defined_fr)} requirements, {len(defined_ac)} acceptance criteria, {len(pb_rows)} brief requirements, {len(adr_files)} ADRs"
     return summary, errors
 
