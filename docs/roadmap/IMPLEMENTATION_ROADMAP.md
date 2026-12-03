@@ -127,7 +127,7 @@ published; REL-01 / D-14 before any image is published.
 - **Dependencies:** Increment 0; RLS design (O-1) agreed. No customer data yet.
 - **Architectural decisions:** ADR-0001, 0002, 0003, 0005, 0006, 0008, 0012, 0014.
 - **Tasks:** (1) entity schemas, canonical serialization, content hashing; (2) manifest/revision store with digest chain and no-op rule; (3) whole-revision validator; (4) change-set ops and materialization; (5) project → workspace migration with equivalence check; (6) engine contract, registry, conformance kit; (7) logical engine v2; (8) temporal kernel, checkpoints, lifecycle machines, scenario DSL; (9) profiles, preflight, aggregation, risk acceptance, invariants; (10) reports; (11) API v2 and SSE; (12) UI: Workbench, change editor, diff, report.
-- **Acceptance criteria:** AC-1.1 … AC-1.44.
+- **Acceptance criteria:** AC-1.1 … AC-1.54 (AC-1.45 – AC-1.54 added in Project Phase 3.1).
 - **Automated testing:** property tests (hash/diff/apply/revert round trips; aggregation truth table); migration equivalence on all 10 examples plus reference graphs; job crash/retry; OpenAPI contract tests; kernel determinism and checkpoint equivalence; engine conformance suite with a fake engine; Playwright E2E for both the propose → validate → report and scenario → timeline flows.
 - **Security:** INSERT-only revisions and audit for the runtime role; `change:approve` vs `change:accept-risk`; change-set and scenario size limits; run bounds.
 - **Migration:** on-demand workspace migration; legacy model routes become read-only per migrated project.
@@ -152,7 +152,7 @@ published; REL-01 / D-14 before any image is published.
   7. Checks and ops (CHANGE_VALIDATION §4.5 Increment 2 row); F2 invariants; HA config-variant support in the kernel.
   8. Examples 03, 07 and 08 extended with configs (fictional addressing).
   9. UI views; post-change verification; CLI.
-- **Acceptance criteria:** AC-2.1 … AC-2.28.
+- **Acceptance criteria:** AC-2.1 … AC-2.29 (AC-2.29 added in Project Phase 3.1).
 - **Automated testing:** per-profile reference cases cross-checked against harness results; Batfish service-container CI job; golden normalized results; redaction canary scan; dictionary-resistance test; key-separation tests; 300-device performance baseline (recorded, not claimed).
 - **Security:** O-1, O-2; Batfish isolation; no key material outside the ingest worker; KEK unwrap audit.
 - **Migration:** legacy network assets get generic profiles until configs are imported.

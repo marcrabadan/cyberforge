@@ -52,8 +52,8 @@ class ArchitectureDocsCheckerTest(unittest.TestCase):
         self.assertDetected(r"duplicate FR identifier FR-001")
 
     def test_undefined_acceptance_criterion(self):
-        self.edit("docs/roadmap/IMPLEMENTATION_ROADMAP.md", "AC-2.1 … AC-2.28", "AC-2.1 … AC-2.30")
-        self.assertDetected(r"cites undefined AC-2\.29")
+        self.edit("docs/roadmap/IMPLEMENTATION_ROADMAP.md", "AC-2.1 … AC-2.29", "AC-2.1 … AC-2.31")
+        self.assertDetected(r"cites undefined AC-2\.30")
 
     def test_untraced_requirement(self):
         p = self.root / "docs/architecture/REQUIREMENTS_TRACEABILITY.md"
@@ -117,7 +117,7 @@ class ArchitectureDocsCheckerTest(unittest.TestCase):
         self.assertDetected(r"PB-60: undefined FR-999")
 
     def test_d01_cannot_close_without_specification(self):
-        self.edit("docs/architecture/adr/README.md", "**BLOCKED** (text not supplied in any session)", "Ready")
+        self.edit("docs/architecture/adr/README.md", "**BLOCKED** (master specification not supplied in any session)", "Ready")
         self.assertDetected(r"D-01 must be BLOCKED")
 
 
