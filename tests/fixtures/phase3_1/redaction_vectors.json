@@ -1,0 +1,30 @@
+{
+  "_contract": "SEC-04 (corrected, Project Phase 3.1). Tags were produced OUTSIDE Python with OpenSSL 3.0.13 and GNU coreutils base32 9.4: printf 'cf-redact-v1\\0%s\\0%s' KIND SECRET | openssl dgst -sha256 -mac HMAC -macopt hexkey:KEY -binary | head -c 16 | base32 | tr -d '='. Vector V1 also equals the independent Phase 3 reviewer's value (ARCHITECTURAL_FINDINGS SEC-04).",
+  "keys": {
+    "K0": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "K42": "4242424242424242424242424242424242424242424242424242424242424242"
+  },
+  "vectors": [
+    {"id": "V1", "key": "K0", "kind": "psk", "epoch": 1, "secret_utf8": "phase3-fixture", "tag": "2JHZ2MMO2CDQQEETRYT66KTLAY", "source": "openssl + Phase 3 reviewer"},
+    {"id": "V2", "key": "K0", "kind": "snmp-community", "epoch": 1, "secret_utf8": "public", "tag": "AOB6I7XDMIEGCQI265WSBONHW4", "source": "openssl"},
+    {"id": "V3", "key": "K42", "kind": "psk", "epoch": 2, "secret_utf8": "phase3-fixture", "tag": "ASKU27RDSG5RFQQ3A7RYRPS6EE", "source": "openssl"},
+    {"id": "V4", "key": "K0", "kind": "password", "epoch": 1, "secret_utf8": "contraseña", "secret_hex": "636f6e7472617365c3b161", "tag": "FCY6MG4D5MLB6OSEJHUWZBFJY4", "source": "openssl"},
+    {"id": "V5", "key": "K0", "kind": "psk", "epoch": 1, "secret_utf8": "phase3-fixture ", "tag": "EBJHE4LE2JCE5356VWU7PVNI7M", "source": "openssl; trailing space is significant, no normalization"}
+  ],
+  "rejected_tokens": [
+    {"token": "<<redacted:v1:psk:k1:2JHZ2MMO2CDQQEETRYT66KTLAZ>>", "why": "Phase 2 pipeline encoding (26 chars sliced from the full digest): non-canonical final character"},
+    {"token": "<<redacted:v1:psk:k1:2JHZ2MMO2CDQQEETRYT66KTLAY======>>", "why": "padding is not part of the token"},
+    {"token": "<<redacted:v1:psk:k1:2jhz2mmo2cdqqeetryt66ktlay>>", "why": "lower-case tag"},
+    {"token": "<<redacted:v2:psk:k1:2JHZ2MMO2CDQQEETRYT66KTLAY>>", "why": "unknown format version"},
+    {"token": "<<redacted:v1:psk:k01:2JHZ2MMO2CDQQEETRYT66KTLAY>>", "why": "leading zero in epoch"},
+    {"token": "<<redacted:psk:k1:2JHZ2MMO2CDQQEETRYT66KTLAY>>", "why": "Phase 2 grammar without the version field"},
+    {"token": "<<redacted:v1:PSK:k1:2JHZ2MMO2CDQQEETRYT66KTLAY>>", "why": "upper-case kind"}
+  ],
+  "comparisons": [
+    {"a": "<<redacted:v1:psk:k1:2JHZ2MMO2CDQQEETRYT66KTLAY>>", "b": "<<redacted:v1:psk:k1:2JHZ2MMO2CDQQEETRYT66KTLAY>>", "expect": "EQUAL"},
+    {"a": "<<redacted:v1:psk:k1:2JHZ2MMO2CDQQEETRYT66KTLAY>>", "b": "<<redacted:v1:psk:k1:EBJHE4LE2JCE5356VWU7PVNI7M>>", "expect": "DIFFERENT"},
+    {"a": "<<redacted:v1:psk:k1:2JHZ2MMO2CDQQEETRYT66KTLAY>>", "b": "<<redacted:v1:psk:k2:ASKU27RDSG5RFQQ3A7RYRPS6EE>>", "expect": "INCOMPARABLE", "why": "different epochs"},
+    {"a": "<<redacted:v1:psk:k1:2JHZ2MMO2CDQQEETRYT66KTLAY>>", "b": "<<redacted:v1:psk:k1:2JHZ2MMO2CDQQEETRYT66KTLAZ>>", "expect": "INCOMPARABLE", "why": "unparseable token"},
+    {"a": "<<redacted:v1:psk:k1:2JHZ2MMO2CDQQEETRYT66KTLAY>>", "b": "<<redacted:v1:snmp-community:k1:AOB6I7XDMIEGCQI265WSBONHW4>>", "expect": "INCOMPARABLE", "why": "different kinds"}
+  ]
+}

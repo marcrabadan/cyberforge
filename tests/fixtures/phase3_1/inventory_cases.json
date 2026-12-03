@@ -1,0 +1,95 @@
+{
+  "_contract": "DOM-01, DOM-02, DOM-03 (corrected, Project Phase 3.1). Every expected value was written by hand from the contract rules before the reference model was run.",
+  "identity": {
+    "records": [
+      {"t": 0, "system": "netbox", "instance": "madrid-dc", "native_id": "101", "name": "edge01", "site": "madrid", "serial": "SN-A1", "interfaces": ["ge-0/0/0", "ge-0/0/1"]},
+      {"t": 0, "system": "netbox", "instance": "bilbao-dc", "native_id": "101", "name": "edge01", "site": "bilbao", "serial": "SN-B1", "interfaces": ["ge-0/0/0", "ge-0/0/1"]},
+      {"t": 0, "system": "kubernetes", "instance": "cluster-primary", "native_id": "uid-a", "name": "default/orders"},
+      {"t": 0, "system": "kubernetes", "instance": "cluster-recovery", "native_id": "uid-b", "name": "default/orders"},
+      {"t": 0, "system": "csv-upload", "instance": "operator-sheet", "native_id": "", "name": "edge01"}
+    ],
+    "expect": {
+      "asset_count": 4,
+      "name_collisions": {"edge01": 2, "default/orders": 2},
+      "review_reasons": ["no-native-identity"],
+      "reimport_same_records_changes_nothing": true
+    },
+    "lifecycle": {
+      "subject": ["netbox", "madrid-dc", "101"],
+      "link": {"interface": "ge-0/0/1", "peer": "core01:xe-1/0/1", "t": 1},
+      "evidence": {"t": 3, "what": "restore-readback-2026-11"},
+      "rename": {"t": 5, "name": "edge01-mad"},
+      "serial_observed_without_operation": {"t": 6, "serial": "SN-A2"},
+      "incomplete_replacement": {"t": 8, "serial": "SN-A2", "port_map": {"ge-0/0/0": "et-0/0/0"}},
+      "replacement": {"t": 8, "serial": "SN-A2", "port_map": {"ge-0/0/0": "et-0/0/0", "ge-0/0/1": "et-0/0/1"}},
+      "expect": {
+        "at_4": {"name": "edge01", "serial": "SN-A1", "interfaces": ["ge-0/0/0", "ge-0/0/1"], "links": [["ge-0/0/1", "core01:xe-1/0/1"]]},
+        "at_7": {"name": "edge01-mad", "serial": "SN-A1", "interfaces": ["ge-0/0/0", "ge-0/0/1"], "links": [["ge-0/0/1", "core01:xe-1/0/1"]]},
+        "at_9": {"name": "edge01-mad", "serial": "SN-A2", "interfaces": ["et-0/0/0", "et-0/0/1"], "links": [["et-0/0/1", "core01:xe-1/0/1"]]},
+        "review_after_serial_observation": ["no-native-identity", "possible-replacement"],
+        "incomplete_replacement_reason": "unmapped linked interface ge-0/0/1",
+        "evidence_serial": "SN-A1",
+        "asset_id_unchanged": true
+      }
+    }
+  },
+  "imports": {
+    "existing": {"R1": "madrid", "R2": "madrid", "R3": "bilbao", "R4": "bilbao"},
+    "batches": [
+      {"id": "I1", "why": "authoritative source returns page 1 of 2 then times out",
+       "authority_scope": ["madrid", "bilbao"],
+       "completeness": {"scope": ["madrid", "bilbao"], "pages_expected": 2, "pages_received": [1], "terminal_marker": false, "declared_total": 4},
+       "items": [{"id": "R1", "scope": "madrid"}, {"id": "R2", "scope": "madrid"}],
+       "expect": {"completeness": "PARTIAL", "proposed_deletions": [], "unobserved": ["R3", "R4"], "warnings": []}},
+      {"id": "I2", "why": "the same partial result repeated does not confirm a removal",
+       "authority_scope": ["madrid", "bilbao"],
+       "completeness": {"scope": ["madrid", "bilbao"], "pages_expected": 2, "pages_received": [1], "terminal_marker": false, "declared_total": 4},
+       "items": [{"id": "R1", "scope": "madrid"}, {"id": "R2", "scope": "madrid"}],
+       "expect": {"completeness": "PARTIAL", "proposed_deletions": [], "unobserved": ["R3", "R4"], "warnings": []}},
+      {"id": "I3", "why": "complete scoped collection of madrid proves R2 is gone; bilbao is out of scope",
+       "authority_scope": ["madrid", "bilbao"],
+       "completeness": {"scope": ["madrid"], "pages_expected": 1, "pages_received": [1], "terminal_marker": true, "declared_total": 1},
+       "items": [{"id": "R1", "scope": "madrid"}],
+       "expect": {"completeness": "COMPLETE", "proposed_deletions": [{"id": "R2", "rule": "complete-scoped-absence", "batch": "I3"}], "unobserved": [], "warnings": []}},
+      {"id": "I4", "why": "explicit authoritative tombstone inside a partial collection",
+       "authority_scope": ["madrid", "bilbao"],
+       "completeness": {"scope": ["madrid", "bilbao"], "pages_expected": 2, "pages_received": [1], "terminal_marker": false, "declared_total": 4},
+       "items": [{"id": "R1", "scope": "madrid"}, {"id": "R2", "scope": "madrid"}],
+       "tombstones": ["R4"],
+       "expect": {"completeness": "PARTIAL", "proposed_deletions": [{"id": "R4", "rule": "explicit-tombstone", "batch": "I4"}], "unobserved": ["R3"], "warnings": []}},
+      {"id": "I5", "why": "a complete collection from a non-authoritative source only warns",
+       "authority_scope": [],
+       "completeness": {"scope": ["madrid", "bilbao"], "pages_expected": 1, "pages_received": [1], "terminal_marker": true, "declared_total": 1},
+       "items": [{"id": "R1", "scope": "madrid"}],
+       "expect": {"completeness": "COMPLETE", "proposed_deletions": [], "unobserved": [], "warnings": ["R2", "R3", "R4"]}},
+      {"id": "I6", "why": "a terminal marker with a count mismatch is not complete",
+       "authority_scope": ["madrid", "bilbao"],
+       "completeness": {"scope": ["madrid"], "pages_expected": 1, "pages_received": [1], "terminal_marker": true, "declared_total": 2},
+       "items": [{"id": "R1", "scope": "madrid"}],
+       "expect": {"completeness": "PARTIAL", "proposed_deletions": [], "unobserved": ["R2"], "warnings": []}}
+    ]
+  },
+  "kernels": {
+    "fixed_version": "5.15.0-105",
+    "order": ["5.15.0-100", "5.15.0-105"],
+    "common": [{"t": 0, "kind": "package_installed", "version": "5.15.0-100"}, {"t": 0, "kind": "booted", "version": "5.15.0-100"},
+               {"t": 0, "kind": "health", "status": "OK"}, {"t": 1, "kind": "package_installed", "version": "5.15.0-105"},
+               {"t": 2, "kind": "boot_target_set", "version": "5.15.0-105"}],
+    "hosts": {
+      "H1": {"why": "staged only, not rebooted", "extra": [],
+             "expect": {"active": "5.15.0-100", "health": "OK", "rollback": false, "exposure": "VULNERABLE"}},
+      "H2": {"why": "rebooted into the fix, healthy", "extra": [{"t": 3, "kind": "reboot"}, {"t": 4, "kind": "booted", "version": "5.15.0-105"}, {"t": 5, "kind": "health", "status": "OK"}],
+             "expect": {"active": "5.15.0-105", "health": "OK", "rollback": false, "exposure": "REMEDIATED"}},
+      "H3": {"why": "failed boot of the fix, fell back to the old entry", "extra": [{"t": 3, "kind": "reboot"}, {"t": 4, "kind": "boot_failed", "version": "5.15.0-105"}, {"t": 5, "kind": "fallback", "version": "5.15.0-100"}, {"t": 6, "kind": "health", "status": "OK"}],
+             "expect": {"active": "5.15.0-100", "health": "OK", "rollback": true, "exposure": "VULNERABLE"}},
+      "H4": {"why": "rebooted, nothing observed since", "extra": [{"t": 3, "kind": "reboot"}],
+             "expect": {"active": null, "health": "UNKNOWN", "rollback": false, "exposure": "UNKNOWN"}}
+    },
+    "expect": {
+      "installed_identical": true,
+      "naive_package_exposure_all": "REMEDIATED",
+      "quorum": {"3": "UP", "4": "UNKNOWN"},
+      "counts": {"VULNERABLE": 2, "REMEDIATED": 1, "UNKNOWN": 1}
+    }
+  }
+}
