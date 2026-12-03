@@ -90,6 +90,14 @@ jobs:
         run: docker build --pull -t cyberforge:ci .
       - name: Smoke test hardened runtime image
         run: ./scripts/verify_image.sh cyberforge:ci
+      - name: Record digest-bound image evidence (D-14 / REL-01)
+        run: ./scripts/image_evidence.sh cyberforge:ci image-evidence.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: image-evidence
+          path: image-evidence.txt
+          if-no-files-found: warn
       - name: Generate image SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
@@ -109,6 +117,7 @@ jobs:
       - name: Summarize blocking image findings
         if: always()
         run: |
+          echo "scanned image_id: $(docker image inspect --format '{{.Id}}' cyberforge:ci)"
           if [ -f image-scan.json ]; then
             python -c 'import json; d=json.load(open("image-scan.json")); [print(m["vulnerability"]["id"], m["artifact"]["name"], m["artifact"]["version"], m["vulnerability"]["severity"], m["vulnerability"].get("fix")) for m in d.get("matches",[]) if m["vulnerability"]["severity"] in ("High","Critical")]'
           fi
