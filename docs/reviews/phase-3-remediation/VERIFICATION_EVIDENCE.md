@@ -104,8 +104,13 @@ The gate was not changed, and no VEX, ignore rule or exception was added.
 |---|---|---|---|---|
 | 47181547288 (`7f136ed`, main baseline) | failure: image scan only (D-14) | success | success | success |
 | 47186978692 (`1dbc0c3`, branch) | **failure: image scan only (D-14)**; steps 1 – 30 success, including unit, PostgreSQL, backup/restore, HTTP smoke, Chromium E2E, Keycloak SSO, `node --check`, `helm template` / `helm lint`, production chart guardrails, build, runtime smoke, image evidence, SBOM | success | success | success |
+| 47188342171 (`d696fe6`, pull request #9) | **failure: image scan only (D-14)**; 179 unit tests and 44 p31 PostgreSQL tests OK; image `sha256:60194617dd68f1df5ccab5c621b5a6627f8153c5089af65d19989e630243f535` identical in build, image evidence, scanner read and scan summary; artifacts `image-evidence` `sha256:2b743ddd…`, `container-scan` `sha256:147a25fa…`, SBOM `sha256:997a925a…` | success | success | success |
+| 47188508601 (`dc16346`, pull request #9) | failure: image scan only (D-14) | success | success | success |
 
-The `test` job's only failing step on both runs is "Scan image for high and critical
+`libsqlite3.so.3.54.1` has the same sha256 (`b9201458…`) and no recovery markers in the images of
+runs 47186978692 and 47188342171, so the backport build is reproducible across runs.
+
+The `test` job's only failing step on every run is "Scan image for high and critical
 vulnerabilities". CI is therefore **red**, by design, until D-14 is decided.
 
 ## 6. Local checks
