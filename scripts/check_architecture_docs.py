@@ -209,18 +209,23 @@ def check(root):
         if allowed and pb in pb_disp and pb_disp[pb] not in allowed:
             errors.append(f"classification: capability #{num} is {cls.strip()} but {pb} is {pb_disp[pb]}")
 
-    # 10. D-01 must not be reported closed while no master specification exists.
-    if not (root / "docs/product/MASTER_SPECIFICATION.md").exists():
-        reg = (adr_dir / "README.md").read_text()
-        if not re.search(r"^\| D-01 \|[^\n]*BLOCKED", reg, re.M):
-            errors.append("decision register: D-01 must be BLOCKED while no master specification is in the repository")
-
-    # 11. GOV-01: a decision may be shown as approved only if the owner's decision record has a row for it.
+    # Owner decision record (PRODUCT_OWNER_DECISIONS §3): a row counts only with decision, decider and date.
     po = root / "docs/reviews/PRODUCT_OWNER_DECISIONS.md"
+    recorded = set()
     if po.exists():
         record = po.read_text().split("## 3.", 1)[-1]
         recorded = {d for d, rest in re.findall(r"^\| (D-\d\d) \|([^\n]*)$", record, re.M)
-                    if any(c.strip() for c in rest.split("|")[:3])}
+                    if all(c.strip() for c in rest.split("|")[:3])}
+
+    # 10. D-01 must not be reported closed while no master specification exists, unless the owner has
+    # recorded a decision for it (alternative (a): adopt the brief-stated baseline).
+    if not (root / "docs/product/MASTER_SPECIFICATION.md").exists() and "D-01" not in recorded:
+        reg = (adr_dir / "README.md").read_text()
+        if not re.search(r"^\| D-01 \|[^\n]*BLOCKED", reg, re.M):
+            errors.append("decision register: D-01 must be BLOCKED while no master specification is in the repository and no owner decision is recorded")
+
+    # 11. GOV-01: a decision may be shown as approved only if the owner's decision record has a row for it.
+    if po.exists():
         claim = re.compile(r"\b(D-\d\d) \((?i:approved)\b|^\| (D-\d\d) \|(?:[^|\n]*\|){2} \**APPROVED\b", re.M)
         for p, t in text.items():
             for m in claim.finditer(t):

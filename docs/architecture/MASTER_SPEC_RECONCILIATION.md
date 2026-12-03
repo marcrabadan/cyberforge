@@ -2,7 +2,16 @@
 
 **Status:** Proposed. Part of the corrective architectural review of PR #7. **Owner:** Product + Architecture.
 
-## 1. Status of D-01: BLOCKED
+## 1. Status of D-01: APPROVED (alternative (a), 2026-12-03)
+
+**Resolution.** On 2026-12-03 the repository owner chose alternative (a) of D-01 and recorded it in
+PRODUCT_OWNER_DECISIONS §3: the brief-stated requirements PB-01 – PB-66 (§8) and this specification
+set are the product baseline. No master specification is in the repository, and none was reconciled.
+The owner accepted the risk that the specification contained requirements not captured here. If a
+master specification is supplied later, §9 still applies. The table and consequence below are the
+earlier record.
+
+### 1.1 Earlier record (BLOCKED)
 
 | Source | Available? | Searched |
 |---|---|---|

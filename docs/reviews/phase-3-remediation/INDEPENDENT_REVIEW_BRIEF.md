@@ -93,15 +93,15 @@ finding.
 - DATA-03 and SEC-02 have no executable evidence.
 - The REL-01 artifact files could not be downloaded by the author. Their content was read from CI
   logs. The 23 scan matches below High were not triaged.
-- The REL-01 correction was implemented at the repository owner's request in the authoring session;
-  it is not a recorded D-14 decision.
+- The REL-01 correction was implemented at the repository owner's request in the authoring session.
+- The owner decisions in PRODUCT_OWNER_DECISIONS §3 were given as answers in the authoring session and
+  written down by the author. A reviewer may ask the owner to confirm them in a PR review comment.
 - The repository's architecture checker proves structural consistency only.
 
 ## Out of scope for this review
 
 The following are out of scope:
-- approving ADRs or Product Owner decisions
-- deciding D-14
+- approving ADRs or Product Owner decisions (owner decisions are recorded; ADRs stay Proposed)
 - authorizing Project Phase 4, customer data or production use
 
 Record your outcome per finding with the vocabulary used in the Project Phase 3 review.

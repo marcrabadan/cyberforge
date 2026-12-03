@@ -4,7 +4,7 @@
 
 ## 1. Business requirements
 
-Source: the product requirements stated in the corrective-review brief (2026-12-02) and `docs/product-strategy.md`. **Column "Master spec ref" stays "pending D-01" because D-01 is BLOCKED (specification text not supplied).** The brief-stated requirements PB-01 – PB-66 that each BR serves are listed in MASTER_SPEC_RECONCILIATION §8 (column BR). Each master-spec requirement must then map to a BR here, or create a new one.
+Source: the product requirements stated in the corrective-review brief (2026-12-02) and `docs/product-strategy.md`. **Column "Master spec ref" stays "pending D-01": no master specification exists. D-01 was resolved on 2026-12-03 by adopting the brief-stated baseline (alternative (a)), so this column is filled only if a specification is supplied later.** The brief-stated requirements PB-01 – PB-66 that each BR serves are listed in MASTER_SPEC_RECONCILIATION §8 (column BR). Each master-spec requirement must then map to a BR here, or create a new one.
 
 | ID | Business requirement | Pillar | Master spec ref |
 |---|---|---|---|

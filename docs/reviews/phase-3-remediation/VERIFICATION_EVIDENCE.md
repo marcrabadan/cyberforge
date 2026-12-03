@@ -54,6 +54,7 @@ output. No expected value was changed to match model output.
 | Same | CI 47207728139 (`6d67909`) | 185 tests OK, 9 skipped; PostgreSQL step OK (44 p31 tests) |
 | `python3 scripts/check_architecture_docs.py` | Local, every commit | `OK` (42 documents, 124 requirements, 160 acceptance criteria, 66 brief requirements, 15 ADRs) |
 | Checker mutation tests (`tests/test_architecture_docs.py`) | Local | 20 OK, including two new GOV-01 rules |
+| Same, after recording the owner decisions (2026-12-03) | Local, SQLite and PostgreSQL 16.15 | Full suite **187 tests OK** on both; checker mutation tests 22 OK (rule 10 accepts a non-BLOCKED D-01 only with a complete owner record; blanking any approved decision's record is detected) |
 
 Note on a local re-run. Running the full suite twice against the **same** local PostgreSQL database
 fails `test_store.StoreTest.test_persistence_and_rollback` with a duplicate key on project `one`.

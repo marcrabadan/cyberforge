@@ -65,7 +65,7 @@ The **longest-risk item** on the path is the Batfish spike: failure narrows the 
 | Batfish cloud (AWS) support is usable | Cloud F2 stays `NOT_EVALUATED`; FR-124 F2 re-planned | Spike S5 |
 | Kernel + F1 + Workbench meet interactive latency at the declared size | Narrow the Workbench envelope; incremental recomputation work | Spike K1 |
 | Customers can supply L1 data, flows, durations and demands | More assumptions in envelopes; suggestion features prioritized | Pilots |
-| SQLite CLI CVE (D-14) resolved by decision or upstream fix | Image publication blocked. Project Phase 3.1 evidence: the vulnerable recovery code is present only in the CLI binary, not in the shipped `libsqlite3`, but no fixed upstream release exists and the scanner matches by version; the gate stayed red. **2026-12-03 (`6d67909`): SQLite removed from the production image; the unchanged gate passes** (docs/security-backports.md). The security owner's record is still open | D-14 (security owner), REL-01 |
+| SQLite CLI CVE (D-14) resolved by decision or upstream fix | Image publication blocked. Project Phase 3.1 evidence: the vulnerable recovery code is present only in the CLI binary, not in the shipped `libsqlite3`, but no fixed upstream release exists and the scanner matches by version; the gate stayed red. **2026-12-03 (`6d67909`): SQLite removed from the production image; the unchanged gate passes** (docs/security-backports.md). D-14 recorded as APPROVED (PRODUCT_OWNER_DECISIONS §3) | D-14 (security owner), REL-01 |
 
 ## Project Phase 4 scope and entry gates (Project Phase 3.1)
 
@@ -98,7 +98,7 @@ the corresponding E-experiment passes on the product code.
 **Not gates for Project Phase 4 (synthetic data only), but gates for later stages:** SEC-02 and
 SEC-03 (AC-O.15, AC-O.16) before any customer erasure, retention or independent-audit claim;
 DATA-03 (AC-O.17) before any legacy migration; SEC-04 (AC-2.29) before a stable redaction format is
-published; the D-14 owner record before any image is published (the REL-01 gate is green from `6d67909`).
+published; triage of sub-High image findings before any image is published (the REL-01 gate is green from `6d67909`; D-14 recorded).
 
 ---
 

@@ -397,8 +397,8 @@ line "Original remediation entry" is kept unchanged as the record of the earlier
 
 - **Correction.** SQLite is removed from the production image, the option listed under
   "Blocker" below. It was implemented at the repository owner's request in the authoring session
-  ("Fix all", after the author offered this option). That request is **not** a recorded D-14
-  decision: PRODUCT_OWNER_DECISIONS §3 is unchanged and the security owner still has to confirm it.
+  ("Fix all", after the author offered this option). The owner then recorded it as the D-14
+  decision (PRODUCT_OWNER_DECISIONS §3, 2026-12-03), stating that they act as security owner.
   - `security/install_runtime_libs.sh` re-declares Python's apk virtual package `.python-rundeps`
     without `so:libsqlite3.so.0`, so apk purges `sqlite-libs` and the package database stays
     accurate for the SBOM and the scanner. It deletes `_sqlite3*.so` and the stdlib `sqlite3`
@@ -428,7 +428,6 @@ line "Original remediation entry" is kept unchanged as the record of the earlier
     from the authoring environment.
   - The OrbStack path (`scripts/run.sh`) now needs a PostgreSQL Secret and was not run locally.
 - **Independent verification required.**
-  - The security owner confirms the removal as the D-14 disposition in PRODUCT_OWNER_DECISIONS §3.
   - A reviewer checks the `image-evidence` and `container-scan` artifacts of run 47207728139
     against the same image ID.
 
@@ -488,7 +487,12 @@ line "Original remediation entry" is kept unchanged as the record of the earlier
 - **Requirements and ACs.** No change.
 - **Diagnostic evidence.** Checker mutation tests: reintroducing "D-06 (approved)", or an APPROVED
   classification for D-08, is detected.
-- **Remaining limitations.** Every decision remains undecided. D-01 is BLOCKED (no master
-  specification). D-14 is BLOCKED.
-- **Implementation impact.** None until the owners decide.
+- **Remaining limitations.** At submission every decision was undecided, D-01 was BLOCKED and D-14
+  was BLOCKED. **Update 2026-12-03:** the repository owner's answers are recorded in
+  PRODUCT_OWNER_DECISIONS §3. D-01 (alternative (a)), D-02, D-06, D-07, D-08, D-11 and D-14 are
+  APPROVED; D-03, D-04, D-05, D-10, D-12 and D-13 are CONDITIONAL on their evidence; D-09 still
+  requires spikes. The author wrote the records down from the owner's answers and decided none.
+  Checker rule 10 now accepts a non-BLOCKED D-01 only with an owner record for it.
+- **Implementation impact.** Increment 0 removals (D-02) may proceed once Project Phase 4 is
+  authorized; conditional decisions take effect with their evidence.
 - **Independent verification required.** Check that every displayed status resolves to the record.

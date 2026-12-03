@@ -34,9 +34,9 @@ E10 and E11; they do not replace those experiments.
 ## Checkpoint 3 · before a customer pilot or release
 
 Not started and not in scope. It needs:
-- REL-01 / D-14: the gate is green from `6d67909` with SQLite removed; the security owner's record is
-  still needed
-- the owner decisions
+- REL-01: the gate is green from `6d67909` with SQLite removed; D-14 recorded as APPROVED (2026-12-03);
+  sub-High matches still to be triaged
+- the conditional owner decisions taking effect (D-03, D-04, D-05, D-10, D-12, D-13; D-09 after spikes)
 - SEC-02 and SEC-03 verification
 - Track O gates O-1, O-2, O-3, O-4 and O-10
 - a promoted artifact that matches the tested one

@@ -4,13 +4,13 @@ This file lists what Project Phase 3.1 did **not** resolve. The project-wide reg
 [TECHNICAL_RISK_REGISTER](../TECHNICAL_RISK_REGISTER.md); this file does not duplicate its rows.
 Rows are ordered by what they block.
 
-## 1. Blockers
+## 1. Blockers (B1 – B3 reduced on 2026-12-03; the remaining blocker is independent review)
 
 | # | Risk | Blocks | Owner role | What would close it |
 |---|---|---|---|---|
-| B1 | **REL-01 / D-14 (reduced 2026-12-03).** Until `dc16346` the image scan gate failed on CVE-2026-119586 (`sqlite-libs 3.54.1-r100`). From `6d67909` SQLite is removed from the production image and the unchanged gate passes on one image ID (VERIFICATION_EVIDENCE §4a). What remains: the security owner has not recorded D-14 in PRODUCT_OWNER_DECISIONS §3; 23 matches below High are untriaged; no image has been published or promoted. | Image publication, pilots, release | Security owner | Owner record confirming removal as the D-14 disposition; triage of the sub-High matches as the release policy requires; promotion of the scanned digest |
-| B2 | **D-01.** No master specification in the repository. Requirements completeness cannot be validated against it. | Increment 1 scope sign-off | Product owner | Supply the specification or formally adopt a replacement baseline |
-| B3 | **No owner decisions recorded.** D-02 – D-13 are PROPOSED, CONDITIONAL or REQUIRE EXPERIMENTAL EVIDENCE. | Each decision's stated commitment (adr/README register) | Product owner, security owner | Dated entries in PRODUCT_OWNER_DECISIONS §3 |
+| B1 | **REL-01 / D-14 (reduced 2026-12-03).** Until `dc16346` the image scan gate failed on CVE-2026-119586 (`sqlite-libs 3.54.1-r100`). From `6d67909` SQLite is removed from the production image and the unchanged gate passes on one image ID (VERIFICATION_EVIDENCE §4a). D-14 is recorded as APPROVED (SQLite removal) in PRODUCT_OWNER_DECISIONS §3, 2026-12-03. What remains: 23 matches below High are untriaged; no image has been published or promoted. | Image publication, pilots, release | Security owner | Triage of the sub-High matches as the release policy requires; promotion of the scanned digest |
+| B2 | **D-01 (resolved by adoption 2026-12-03).** No master specification exists. The owner adopted the brief-stated baseline PB-01 – PB-66 instead (alternative (a)), accepting that requirements may be missing. | Nothing now; a later specification would need §9 reconciliation | Product owner | Supply the specification later if one exists |
+| B3 | **Conditional owner decisions.** All of D-01 – D-14 are recorded (2026-12-03). D-03, D-04, D-05, D-10, D-12 and D-13 take effect only when their evidence or condition exists; D-09 still needs spikes S1 – S5. | The increments those decisions gate (adr/README register) | Product owner, security owner | The named spikes, experiments and ACs |
 
 ## 2. Contracts corrected on paper and in models, not in product code
 

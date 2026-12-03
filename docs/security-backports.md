@@ -24,8 +24,9 @@ runtime smoke, image evidence, scanner read and scan summary. Grype 0.122.1 (DB 
 matches across 99 packages, none High or Critical. Details:
 `docs/reviews/phase-3-remediation/VERIFICATION_EVIDENCE.md` §4a.
 
-**Authority.** Implemented at the repository owner's request in the authoring session. D-14 is still
-to be recorded by the security owner in `docs/reviews/PRODUCT_OWNER_DECISIONS.md` §3.
+**Authority.** Implemented at the repository owner's request in the authoring session, and recorded
+as the D-14 decision in `docs/reviews/PRODUCT_OWNER_DECISIONS.md` §3 on 2026-12-03 (owner acting as
+security owner).
 
 ## 2026-12-02: OpenSSL backport retired; SQLite backport kept behind a version floor
 
