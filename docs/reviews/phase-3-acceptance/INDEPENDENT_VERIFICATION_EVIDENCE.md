@@ -29,6 +29,23 @@ Linux x86_64, Debian 13.7, Python 3.12.14, 4 vCPU cgroup quota, 32 GiB memory li
 
 Kubernetes isolation, the protocol lab, real Keycloak browser SSO and the built-image smoke test were inspected as GitHub job/step results. This review did not execute those cluster/browser/lab scenarios locally. No OrbStack or kind cluster was needed for the diagnostic runs. No Phase 4 engine, customer workload or vendor experiment was run.
 
+## Clean-install reproduction
+
+PR #10 first published four documents on commit `8956e517d513c2e0029d2ccebbd8cf4014f54bb7`. Both its push and PR workflows failed in Python discovery and in `scripts/verify_controller.sh`. Dependency auditing and the protocol lab passed. Within the Kubernetes job the isolation check passed before controller verification failed. The test job stopped before its release-image scanning steps. The GitHub step records and annotations identify the failing commands. Access to the signed job log also returned HTTP 403 on retry, so the precise remote exception and the controller failure's cause remain unconfirmed. [PR workflow](https://github.com/marcrabadan/cyberforge/actions/runs/47394438863) · [Push workflow](https://github.com/marcrabadan/cyberforge/actions/runs/47394338841)
+
+The dependency ranges are shared by both Git revisions. The following independently executed local controls separate the effect of dependency resolution from the four added documents. The fresh `git archive` used for the controls identifies upstream `75660875a88a6eaeb1d19dc8445b6124e0844ce3` via `git get-tar-commit-id`. [Requirements](../../../requirements.txt#L1) · [API test](../../../tests/test_access_correlation.py#L15)
+
+| Source and environment | Command | Passed / failed or errored / skipped |
+|---|---|---:|
+| Initial #10 review commit, original development environment, SQLite only | `python -m unittest discover -s tests -v` | 196 / 0 / 23 |
+| Same commit, new Python 3.12.14 venv, SQLite only | `python -m venv <temp>/ci-venv`, then its Python with `-m pip install -r requirements.txt` and `-m unittest discover -s tests -v` | 176 / 20 / 23 |
+| Reviewed #9 archive, same clean venv, SQLite only | Same discovery command | 176 / 20 / 23 |
+| Reviewed #9 archive, same clean venv, disposable PostgreSQL 16.16 available | Same discovery command with `CYBERFORGE_DATABASE_URL` set | 199 / 20 / 0 |
+| Reviewed #9 archive, same clean venv, SQLite only | `python -m unittest -v tests.test_access_correlation.AccessTest.test_tenants_and_read_only` | 0 / 1 / 0 |
+| Reviewed #9 archive, same clean venv, PostgreSQL available | `python -m unittest discover -s tests -p 'test_p31_*.py' -v` | 76 / 0 / 0 |
+
+All twenty local errors have the same terminal exception from the FastAPI ASGI telemetry path invoking `get_logger` with three positional arguments. The OpenTelemetry function in that environment takes a single positional `name`, followed by keyword-only parameters. The old venv used FastAPI 0.165.0 and OpenTelemetry API/SDK 1.45.3. The clean install resolved FastAPI 0.165.1 and OpenTelemetry API/SDK 1.46.0. Its `python -m pip check` still reported no broken requirements. These observations identify an incompatible combination. They do not identify which upstream release should be chosen for the product. Require an independently repeatable, compatible install and passing API/controller/image gates before promotion. The earlier exact-head CI success remains a historical observation.
+
 ## Deriving the oracle independently
 
 Before consulting the fixtures' expected fields and diagnostic implementation, expected outcomes were recorded from the inputs and normative contracts. The recorded prediction file had SHA-256 `9fe5af782412a1005ac2fed6e638e4ef395f2467167e57cc4fde418c69ea0473`. The earlier review conversations were visible, so this was an independent derivation with known issue hypotheses. The author supplied both the reference models and their expected fixtures. Agreement with them alone cannot distinguish a shared mistake.
