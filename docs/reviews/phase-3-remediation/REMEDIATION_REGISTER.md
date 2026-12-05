@@ -10,6 +10,16 @@ verified on product code, which does not yet implement these contracts.
 Status vocabulary: CORRECTED — READY FOR INDEPENDENT REVIEW · CONDITIONALLY CORRECTED · DEFERRED WITH
 EXPLICIT GATE · BLOCKED · DISPUTED WITH EVIDENCE.
 
+## Implementation following Phase 3.2 acceptance
+
+The [independent acceptance review](https://github.com/marcrabadan/cyberforge/pull/10) requested
+changes on `75660875`. This branch now binds coverage and exemptions to the sealed question plan
+(ACC-01/02), validates cached answers and provider quorum (ACC-03/04), preserves job and artifact
+ownership across retries (ACC-05), and qualifies paginated removal proposals (ACC-06).
+The application and lab install a shared tested dependency resolution (ACC-07).
+The statuses below record the earlier remediation submission. Independent verification of the
+new revision controls entry to the integrated synthetic proof of concept.
+
 ## Summary
 
 | ID | Original severity | Status | Gates Project Phase 4? |
