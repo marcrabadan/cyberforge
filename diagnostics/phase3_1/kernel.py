@@ -8,9 +8,8 @@ Contract (SIMULATION_ENGINE §5.2 and SIMULATION_FIDELITY §5.2.2 as corrected i
     usable only for a request with the same identity. Reuse across equal identities is correct.
   * Ordering: events at one instant are applied together as one tick, ordered by the content key
     (time, priority, kind, target) -- never by input enumeration or worker arrival order.
-  * Barrier: an epoch is sealed only when every requested question has a matching answer, or its
-    deadline passes; then the missing answers are NOT_EVALUATED and the service state for the
-    interval is NOT_EVALUATED (never assumed UP). Results arriving after the seal are rejected.
+  * Barrier: missing answers at the deadline are NOT_EVALUATED. A service is UP only when enough
+    providers have every required flow positively confirmed. Late results cannot change a seal.
   * Replay: the canonical log (events, evaluations, intervals) of a cold run, a warm-cache run and a
     checkpoint/resume run are identical.
 
@@ -22,11 +21,11 @@ import hashlib
 import json
 
 from .scope import reachable
-from .verdict import valid_verdict
+from .verdict import FAIL, NOT_APPLICABLE, NOT_EVALUATED, PASS, UNKNOWN, valid_verdict
 
 OWNERS = {"link_state": "kernel", "node_state": "kernel", "flow_verdict": "l3", "service_state": "f1"}
 PRIORITY = {"link_down": 10, "link_up": 20}
-ENGINE_VERSION = "ref-l3@1"
+ENGINE_VERSION = "ref-l3@2"
 
 
 def canon(obj):
@@ -54,7 +53,21 @@ class Facts:
 class Kernel:
     def __init__(self, scenario):
         self.sc = scenario
-        self.manifest_id = digest({"links": scenario["links"], "flows": scenario["flows"]})
+        ids = [f["id"] for f in scenario["flows"]]
+        if len(set(ids)) != len(ids):
+            raise ValueError("duplicate flow identity")
+        # By default all flows (including the return direction) serve one provider.
+        service = scenario.get("service", {"providers": {"primary": ids}, "min_providers": 1})
+        self.providers = {name: tuple(flows) for name, flows in service["providers"].items()}
+        self.minimum = service["min_providers"]
+        if type(self.minimum) is not int or not 1 <= self.minimum <= len(self.providers):
+            raise ValueError("invalid service quorum")
+        groups = [frozenset(flows) for flows in self.providers.values()]
+        if len(set(groups)) != len(groups):
+            raise ValueError("providers need distinct flow evidence")
+        if set().union(*groups) != set(ids) or (ids and not all(groups)):
+            raise ValueError("provider dependencies must cover the declared flows")
+        self.manifest_id = digest({"links": scenario["links"], "flows": scenario["flows"], "service": service})
         self.overlay = {lid: "up" for lid in scenario["links"]}
         self.facts = Facts()
         self.clock = 0
@@ -78,7 +91,7 @@ class Kernel:
         """The reference L3 producer: computes from the effective state it was asked about."""
         flow = next(f for f in self.sc["flows"] if f["id"] == req["question"])
         ok = reachable(self.effective_topology(), flow)
-        return {**req, "verdict": "PASS" if ok else "FAIL"}
+        return {**req, "verdict": NOT_EVALUATED if ok is None else (PASS if ok else FAIL)}
 
     # -- execution --------------------------------------------------------------------------------
     def run(self, deliver=None, cache=None, stop_at=None):
@@ -100,36 +113,67 @@ class Kernel:
             self._epoch(deliver, cache)
         return None
 
+    def _accept_answer(self, answer, expected, source):
+        question = answer.get("question") if isinstance(answer, dict) else None
+        if not isinstance(answer, dict) or not valid_verdict(answer.get("verdict")):
+            reason = "malformed"
+        elif expected is None or any(answer.get(k) != expected[k] for k in ("question", "digest", "engine")):
+            reason = "stale-or-unrequested"
+        else:
+            return True
+        self.rejected.append({"t": self.clock, "question": question, "source": source, "reason": reason})
+        return False
+
+    def _service_state(self, answers):
+        providers = []
+        for flows in self.providers.values():
+            values = {answers[q] for q in flows}
+            if FAIL in values:
+                providers.append("DOWN")
+            elif values == {PASS}:
+                providers.append("UP")
+            elif not values or values.intersection({NOT_EVALUATED, NOT_APPLICABLE}):
+                providers.append(NOT_EVALUATED)
+            else:
+                providers.append(UNKNOWN)
+        if providers.count("UP") >= self.minimum:
+            return "UP"
+        if len(providers) - providers.count("DOWN") < self.minimum:
+            return "DOWN"
+        return NOT_EVALUATED if NOT_EVALUATED in providers else UNKNOWN
+
     def _epoch(self, deliver, cache):
         reqs = self.requests()
-        identity = lambda r: (r["question"], r["digest"], r["engine"])
+        state_digest = reqs[0]["digest"] if reqs else self.effective_digest()
+        requests = {r["question"]: r for r in reqs}
+        keys = {q: (q, r["digest"], r["engine"]) for q, r in requests.items()}
         settled = {}
-        for r in reqs:
-            if cache is not None and identity(r) in cache:
-                settled[r["question"]] = cache[identity(r)]
+        if cache is not None:
+            for q, key in keys.items():
+                if key in cache:
+                    if self._accept_answer(cache[key], requests[q], "cache"):
+                        settled[q] = cache[key]["verdict"]
+                    else:
+                        del cache[key]
         pending = [r for r in reqs if r["question"] not in settled]
         arrivals = [self.answer(r) for r in pending] if deliver is None else deliver(self, pending)
         for a in arrivals:
             if a is None:            # deadline reached: the barrier closes
                 break
-            if not valid_verdict(a.get("verdict")):   # Project Phase 3.2: never settle a malformed answer
-                self.rejected.append({"t": self.clock, "question": a.get("question"), "reason": "malformed"})
+            q = a.get("question") if isinstance(a, dict) else None
+            expected = requests.get(q) if isinstance(q, str) and q not in settled else None
+            if not self._accept_answer(a, expected, "engine"):
                 continue
-            match = next((r for r in pending if identity(r) == identity(a)), None)
-            if match is None or a["question"] in settled:
-                self.rejected.append({"t": self.clock, "question": a["question"], "reason": "stale-or-unrequested"})
-                continue
-            settled[a["question"]] = a["verdict"]
+            settled[q] = a["verdict"]
             if cache is not None:
-                cache[identity(a)] = a["verdict"]
-        verdicts = {r["question"]: settled.get(r["question"], "NOT_EVALUATED") for r in reqs}
+                cache[keys[q]] = {**expected, "verdict": a["verdict"]}
+        verdicts = {q: settled.get(q, NOT_EVALUATED) for q in requests}
         for q, v in sorted(verdicts.items()):
-            self.facts.write("l3", "flow_verdict", (q, reqs[0]["digest"]), v)
+            self.facts.write("l3", "flow_verdict", (q, state_digest), v)
             self.log.append(["eval", self.clock, q, v])
-        vs = set(verdicts.values())
-        state = "NOT_EVALUATED" if "NOT_EVALUATED" in vs else ("DOWN" if "FAIL" in vs else "UP")
+        state = self._service_state(verdicts)
         self.facts.write("f1", "service_state", self.clock, state)
-        self.epochs.append({"t": self.clock, "digest": reqs[0]["digest"], "state": state})
+        self.epochs.append({"t": self.clock, "digest": state_digest, "state": state})
         self.log.append(["seal", self.clock, state])
 
     # -- results, checkpoint, replay -------------------------------------------------------------

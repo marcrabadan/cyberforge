@@ -1,5 +1,5 @@
 {
-  "_contract": "SIM-01. Hand-computed half-open service intervals. The service is UP iff every listed flow has a path over links that are up; NOT_EVALUATED if any flow answer is missing at the epoch seal.",
+  "_contract": "SIM-01. Hand-computed half-open service intervals. These cases use one provider that requires every listed flow. Missing decisive evidence yields NOT_EVALUATED, and uninterpretable decisive input yields UNKNOWN.",
   "single_path": {
     "_diagram": "A -L1- R -L2- B. Only transit path for both directions.",
     "links": {"L1": ["A", "R"], "L2": ["R", "B"]},
