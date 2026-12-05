@@ -53,11 +53,11 @@ action)` against the grant **in force at that moment**:
 | Stage | Rule |
 |---|---|
 | API | Request authorized against the workspace grant. Every referenced ID is resolved within that workspace; a foreign ID returns not-found (no existence disclosure). |
-| Queue | A job row binds `(tenant, workspace, actor, purpose, authorization epoch)`, set by the API from the authenticated principal and immutable. |
+| Queue | A job row binds `(tenant, workspace, actor, purpose, authorization epoch)`, set by the API from the authenticated principal and immutable. Conflicting reuse of a job ID is refused atomically. An authorized identical retry preserves its current state. |
 | Worker claim | Re-checks the actor's grant. If revoked, the job ends `REVOKED` and nothing executes. The worker sets both `cyberforge.tenant` and `cyberforge.workspace` before any query; RLS filters on both. |
 | Engine and cache | Inputs are resolved inside the job's workspace only. Caches are keyed by workspace (TARGET_ARCHITECTURE §6.3); there is no cross-workspace reuse in Project Phase 4. |
 | Database and blob storage | Rows and blobs carry `workspace_id`; blob keys are `tenant/workspace/hash`; per-workspace DEKs. |
-| Publication | Re-checks the grant inside the fenced publication transaction (TARGET_ARCHITECTURE §6.2). If revoked during execution, nothing becomes visible and the run is sealed `CANCELLED (authorization-revoked)`. Every input reference must belong to the job's workspace or the publication is refused. |
+| Publication | Re-checks the grant inside the fenced publication transaction (TARGET_ARCHITECTURE §6.2). If revoked during execution, nothing becomes visible and the run is sealed `CANCELLED (authorization-revoked)`. Every input must belong to the job’s workspace. An existing output must independently match both the job and workspace. Identical authorized replay emits one logical effect. An ownership conflict leaves state unchanged. |
 | Artifacts, reports, downloads | Authorized at access time, not at creation. |
 | Export links | Bound to `(principal, workspace, artifact)`, ≤ 15 min, single use, and re-checked on use; a link created before a revocation fails after it. |
 
