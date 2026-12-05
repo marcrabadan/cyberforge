@@ -52,8 +52,8 @@ class ArchitectureDocsCheckerTest(unittest.TestCase):
         self.assertDetected(r"duplicate FR identifier FR-001")
 
     def test_undefined_acceptance_criterion(self):
-        self.edit("docs/roadmap/IMPLEMENTATION_ROADMAP.md", "AC-2.1 … AC-2.28", "AC-2.1 … AC-2.30")
-        self.assertDetected(r"cites undefined AC-2\.29")
+        self.edit("docs/roadmap/IMPLEMENTATION_ROADMAP.md", "AC-2.1 … AC-2.29", "AC-2.1 … AC-2.31")
+        self.assertDetected(r"cites undefined AC-2\.30")
 
     def test_untraced_requirement(self):
         p = self.root / "docs/architecture/REQUIREMENTS_TRACEABILITY.md"
@@ -116,10 +116,39 @@ class ArchitectureDocsCheckerTest(unittest.TestCase):
                   "| PB-60 | Workbench: scenario replay | B3 | BR-10 | FR-999 |")
         self.assertDetected(r"PB-60: undefined FR-999")
 
-    def test_d01_cannot_close_without_specification(self):
-        self.edit("docs/architecture/adr/README.md", "**BLOCKED** (text not supplied in any session)", "Ready")
+    def _blank_record(self, d):
+        p = self.root / "docs/reviews/PRODUCT_OWNER_DECISIONS.md"
+        text = p.read_text(encoding="utf-8")
+        head, record = text.split("## 3.", 1)
+        record, n = re.subn(rf"^\| {d} \|[^\n]*$", f"| {d} | | | | |", record, flags=re.M)
+        self.assertEqual(n, 1, f"record row for {d} missing")
+        p.write_text(head + "## 3." + record, encoding="utf-8")
+
+    def test_d01_cannot_close_without_specification_or_record(self):
+        self._blank_record("D-01")
         self.assertDetected(r"D-01 must be BLOCKED")
 
+    def test_d01_record_needs_decider_and_date(self):
+        p = self.root / "docs/reviews/PRODUCT_OWNER_DECISIONS.md"
+        text = p.read_text(encoding="utf-8")
+        head, record = text.split("## 3.", 1)
+        record = re.sub(r"^(\| D-01 \|[^|]*\|)[^|]*\|[^|]*\|", r"\1 | |", record, flags=re.M)
+        p.write_text(head + "## 3." + record, encoding="utf-8")
+        self.assertDetected(r"D-01 must be BLOCKED")
+
+    def test_unrecorded_approval_is_detected(self):  # GOV-01
+        self._blank_record("D-06")
+        self.assertDetected(r"FEATURE_DECISIONS.md: shows D-06 as approved without an owner decision record")
+
+    def test_unrecorded_approved_classification_is_detected(self):  # GOV-01
+        self._blank_record("D-08")
+        self.assertDetected(r"shows D-08 as approved without an owner decision record")
+
+    def test_conditional_decision_promoted_without_record_is_detected(self):  # GOV-01
+        self._blank_record("D-13")
+        self.edit("docs/reviews/PRODUCT_OWNER_DECISIONS.md", "| D-13 | Risk-acceptance policy | As proposed | CONDITIONAL",
+                  "| D-13 | Risk-acceptance policy | As proposed | APPROVED")
+        self.assertDetected(r"shows D-13 as approved without an owner decision record")
 
 if __name__ == "__main__":
     unittest.main()

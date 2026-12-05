@@ -3,7 +3,6 @@ import argparse
 import json
 import socket
 import socketserver
-import sqlite3
 import struct
 import threading
 import ipaddress
@@ -37,10 +36,10 @@ class DNSHandler(socketserver.BaseRequestHandler):
 
 def check(kind,dns_port=1053):
     if kind=="database":
-        with sqlite3.connect(":memory:") as db:
-            db.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY, label TEXT)")
-            db.execute("INSERT INTO sample VALUES (1,'fictional')")
-            return db.execute("SELECT label FROM sample WHERE id=1").fetchone()[0]=="fictional"
+        # In-memory keyed table; the container image has no SQLite (REL-01).
+        sample={}
+        sample[1]={"id":1,"label":"fictional"}
+        return sample.get(1,{}).get("label")=="fictional"
     if kind=="broker":
         q=deque(maxlen=8);q.append("synthetic-event");return q.popleft()=="synthetic-event"
     if kind=="identity":
@@ -61,7 +60,7 @@ def handler(kind,dns_port,peer=None):
                 if peer and self.path!="/live":
                     with build_opener(ProxyHandler({}),NoRedirect()).open("http://"+str(ipaddress.IPv4Address(peer))+":8080/health",timeout=1) as response:
                         ok=ok and json.loads(response.read(4096)).get("ok") is True
-            except (OSError,sqlite3.Error,ValueError): ok=False
+            except (OSError,ValueError): ok=False
             payload=json.dumps({"profile":kind,"ok":ok,"data":"fictional training fixture","protocol":"DNS UDP loopback" if kind=="dns" else "HTTP + local "+kind+" fixture"}).encode()
             self.send_response(200 if ok else 503);self.send_header("Content-Type","application/json");self.send_header("Content-Length",str(len(payload)));self.end_headers();self.wfile.write(payload)
         def log_message(self,fmt,*args):

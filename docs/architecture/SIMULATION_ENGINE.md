@@ -59,10 +59,10 @@ For each entity *e*: `up(e) = base_up(e) ∧ ⋀_{r ∈ req(e)} sat(r)`, where `
 ## 5. Temporal kernel and scenario runtime (F3), Increment 1
 
 - Integer-ms simulated clock; queue ordered by `(time, priority, sequence)`; plain-data state; pure versioned handlers; seeded PCG64; checkpoints at event boundaries.
-- **Per-event processing:** pop the event; apply the handler (lifecycle machines from vendor profiles); if `base_up` changes, incrementally re-solve F1 on the affected subgraph; if a device's *active configuration* changes (HA failover to a divergent peer, `config_loss`), request F2 results for that configuration variant (precomputed at plan time where possible, otherwise the dependent flows are `UNKNOWN` for the interval); append a causal log record.
+- **Per-event processing:** pop the event; apply the handler (lifecycle machines from vendor profiles); if `base_up` changes, incrementally re-solve F1 on the affected subgraph; if the **effective state** changes (any fact in the overlay, not only the active configuration: link down, interface down, route withdrawn, HA failover, `config_loss`), compute the new effective-state digest and request the dependent F2 results for that digest; until they arrive and pass the epoch barrier (§5.2), the dependent flows are `NOT_EVALUATED` for the interval; append a causal log record. *(Corrected in Project Phase 3.1, SIM-01: the Project Phase 2 rule re-requested F2 only on an active-configuration change, so a simulated link cut kept the pre-failure flow verdict.)*
 - **Event types:** `fail`, `restore`, `degrade`, `link_down`/`link_up`, `apply_change_set` (Inc 2), `drain`, `reboot`, `firmware_upgrade`, `package_update`, `timer_expired`, `ha_failover`, `plan_step_*`, `recovery_step_*` (Inc 4), `adversary_step` (Inc 6), `exercise_inject` (Inc 7), `inject_note` (no state effect).
 - **Plans:** steps with prerequisites, declared durations and success conditions. Change plans, wave plans, recovery procedures and training timelines all use the same executor. The wave planner (Increment 3) is greedy with F1 verification; OR-Tools CP-SAT is optional if reference cases require it.
-- **Bounds:** max events (1,000,000), max simulated duration (30 days), wall-clock budget (120 s per job, configurable). Exceeding a bound ends the run `INCOMPLETE` with coverage stated.
+- **Bounds:** max events (1,000,000), max simulated duration (30 days), wall-clock budget (120 s per job, configurable). Exceeding a bound ends the run `completed` with aggregate `INCOMPLETE` and coverage stated (the unevaluated checks are `NOT_EVALUATED (budget)`).
 
 ### 5.1 Scenario DSL (custom scenarios, core MVP)
 
@@ -89,6 +89,27 @@ conditions:
 ```
 
 Workbench operations: run, pause, step, checkpoint, branch from a checkpoint ("what if"), compare runs, export the event log.
+
+### 5.2 Effective state, fact ownership and result binding (Project Phase 3.1: SIM-01)
+
+| Concept | Contract |
+|---|---|
+| **Fact ownership** | Each fact kind has exactly one producer: `link_state` and `node_state` the kernel; `flow_verdict` the L3 engine (F2 or the reference L3 model); `service_state` F1. Any other write is refused and the run ends `ERROR`. Engines never write each other's facts. |
+| **Effective-state digest** | `sha256(canonical{manifest_id, overlay, assumptions})`. The overlay is the set of kernel-owned facts in force. A link cut changes the digest while the manifest stays the same. |
+| **Engine generation** | `(engine id, engine version, image digest)` as pinned by the run ([SIMULATION_FIDELITY §5.2.2](SIMULATION_FIDELITY.md)). |
+| **Result identity** | `(question, effective-state digest, engine generation)`. Caches are keyed by workspace plus this identity. Cache hits and live answers must carry the same valid verdict and match the open request on every identity field. Discard invalid or unbound cache entries and recompute within the deadline. |
+| **Dependency identity** | A derived fact (for example a service interval) records the result identities it consumed. For a provider, each required flow must pass. One proven failed flow takes that provider down. A service is up when enough distinct providers are proven up, and down when even all unresolved providers could not satisfy its quorum. |
+| **Event ordering** | Events at the same simulated instant are applied together as one tick, ordered by the content key `(time, priority, kind, target)`, never by input order or worker arrival order. |
+| **Epoch barrier** | After a tick, the kernel issues the requests for the new digest and waits until every one has a matching answer or the deadline passes. At the deadline missing or inapplicable required flows are unevaluated. If quorum remains undecided, a missing evaluation gives `NOT_EVALUATED`; otherwise an uninterpretable input gives `UNKNOWN`. The provider groups and quorum are part of checkpoint identity. |
+| **Stale rejection** | An answer whose identity differs from an open request, or that arrives after its epoch is sealed, is rejected and logged. It never overwrites a sealed fact. |
+| **Replay** | The canonical log (events, evaluations with identities, intervals) of a cold run, a warm-cache run, a checkpoint/resume run and a run whose same-instant inputs were permuted is byte-identical. Resume is refused if the engine generation or manifest differs from the checkpoint. |
+
+Fixture: `tests/fixtures/phase3_1/simulation_timelines.json` with the reference model
+`diagnostics/phase3_1/kernel.py`. A single-path link cut at t = 10 yields `DOWN` for
+[10, 20); a dropped answer yields `NOT_EVALUATED` for [10, 20); a manifest-keyed cache (the Project Phase 2 key) yields `UP` for [0, 30), the false result the review reported.
+
+**Project Phase 4 simplification.** One synchronous kernel in the worker process; no speculative
+pre-computation of configuration variants; the only inter-step cache is the identity-keyed one above.
 
 ## 6. Failure propagation summary
 
@@ -149,7 +170,7 @@ The Workbench is the **Simulate** pillar's primary interface. It is not a debugg
 
 ## 11. Run lifecycle
 
-`created → running → (completed | cancelled | budget_exhausted | engine_failure)`. Every state is terminal except `running`, and every terminal state persists partial results with coverage. Cancellation is cooperative: the orchestrator sets the flag, engines stop at safe points, and the kernel stops at the next event boundary and writes a final checkpoint. Lab runs (F4) are additionally torn down. A run is never resumed in place. "Resume" means a new run branched from the last checkpoint, recording its parent run.
+`created → running → (completed | cancelled | error)` (*corrected in Project Phase 3.1, ENG-01*). `budget_exhausted` and `engine_failure` are no longer terminal states; they are reasons recorded on `NOT_EVALUATED` checks, and the run still ends `completed` with aggregate `INCOMPLETE`. Exactly one terminal transition is accepted, by compare-and-set from `running` in the transaction that computes the aggregate ([SIMULATION_FIDELITY §5.2.3](SIMULATION_FIDELITY.md)); every terminal state persists partial results with coverage. Cancellation is cooperative: the orchestrator sets the flag, engines stop at safe points, and the kernel stops at the next event boundary and writes a final checkpoint. Lab runs (F4) are additionally torn down. A run is never resumed in place. "Resume" means a new run branched from the last checkpoint, recording its parent run.
 
 ## 12. Extensibility check: adding an engine without changing identity or persistence
 
@@ -163,4 +184,4 @@ Worked example (the Increment 5 services engine), showing what changes and what 
 | Entity schemas | **Additive only**: new entity kinds (`DnsZone`, `ResolverConfig`) as new versioned schemas; existing kinds unchanged |
 | Engine registration, normalized result type `ResolutionResult`, checks, conformance suite, reference cases | Yes, and that is the whole change |
 
-**Deliberately not built (avoid speculative extensibility):** no out-of-process plugin RPC, no engine marketplace, no dynamic loading of user code, no generic rules language for engines. Engines are operator-installed Python packages behind one protocol. An RPC boundary is introduced only when a concrete engine needs process isolation (Batfish and lab are already separate services behind thin adapters).
+**Deliberately not built (avoid speculative extensibility):** no out-of-process plugin RPC, no engine marketplace, no dynamic loading of user code, no generic rules language for engines. Engines are Python packages compiled into the application and listed in a **static capability registry** (a versioned module, not a database table or plugin discovery); adding one is a code change and a release (*Project Phase 3.1 simplification*). An RPC boundary is introduced only when a concrete engine needs process isolation (Batfish and lab are already separate services behind thin adapters).

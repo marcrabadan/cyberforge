@@ -15,7 +15,7 @@
 | R-09 | Cross-tenant leakage through a shared component not yet identified | L | H | Security | Leakage table (SECURITY_AND_ISOLATION §3.7); cross-tenant matrix | AC-O.1, independent review | Open |
 | R-10 | Redaction misses a secret form for a vendor | M | H | Security | Profile patterns + entropy detector + canary tests; import held on findings | AC-2.7, AC-2.11 | Open |
 | R-11 | Redaction key custody unavailable (no KMS) at customers | M | M | Security | File KEK on a separate volume (air-gapped profile) | D-12 | Open |
-| R-12 | Image vulnerability gate blocked by CVE-2026-119586 (SQLite CLI; no upstream fix) | **H (current)** | M | Security owner | Scoped VEX with expiry; remove SQLite from the production image | D-14 | **Open, blocking image publication** |
+| R-12 | Image vulnerability gate blocked by CVE-2026-119586 (SQLite CLI; no upstream fix) | **H (current)** | M | Security owner | Scoped VEX with expiry; remove SQLite from the production image | D-14 | **Mitigated in code 2026-12-03** (`6d67909`: SQLite removed, gate green on one image ID); D-14 recorded as APPROVED 2026-12-03; **closed in code**, pending independent review |
 | R-13 | Future base-image updates break pinned security assumptions again | M | M | Platform | Version floors instead of exact pins (done); named assertions | CI | Mitigated |
 | R-14 | Users read `INCOMPLETE`/`UNKNOWN` as product weakness | M | M | Product | Preflight explanations; engine availability guidance | Pilots | Open |
 | R-15 | Customers lack L1 data, flow inventories, durations and demands | H | M | Product | Assumptions in envelopes; flow suggestions; zone invariants | Pilots | Open |

@@ -1,10 +1,10 @@
 image: cyberforge:dev
 existingSecret: cyberforge-token
-claimName: cyberforge-data
 labMode: kubernetes
 
-# Existing Secret with key url (PostgreSQL connection string).
-databaseSecret: ""
+# Existing Secret with key url (PostgreSQL connection string). Required: the image ships no
+# SQLite (REL-01, D-14), so every deployment uses PostgreSQL.
+databaseSecret: cyberforge-postgres
 
 labNamespace: ""
 principalsSecret: ""
