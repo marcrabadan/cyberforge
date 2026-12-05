@@ -310,6 +310,12 @@ helm lint helm/cyberforge
 
 For PostgreSQL-specific tests, point CYBERFORGE_DATABASE_URL at a disposable test database, not production.
 
+The application, protocol lab and CI use the runtime versions in `requirements-constraints.txt`.
+Refresh the constraints from a clean Python 3.12 environment and exercise API requests, the
+PostgreSQL suite, the controller and the security scan together. FastAPI's request telemetry
+depends on the OpenTelemetry logger API. Both packages may install successfully even when
+their call signatures differ.
+
 With a local server running:
 
 ```bash
