@@ -6,6 +6,11 @@
       {"id": "G2", "gating": true, "questions": ["g2"]},
       {"id": "O1", "gating": false, "questions": ["o1"]}
     ],
+    "P10": [
+      {"id": "G1", "gating": true, "questions": [{"id": "g1a", "total": 10}, "g1b"]},
+      {"id": "G2", "gating": true, "questions": ["g2"]},
+      {"id": "O1", "gating": false, "questions": ["o1"]}
+    ],
     "NA": [
       {"id": "G1", "gating": true, "questions": [], "not_applicable_proof": "selector v1: no in-scope entities in base or candidate"},
       {"id": "O1", "gating": false, "questions": ["o1"]}
@@ -61,10 +66,10 @@
     {"id": "T14", "plan": "P", "why": "an unplanned result is rejected and counts for nothing",
      "events": [["publish", "g1a", "PASS"], ["publish", "g1b", "PASS"], ["publish", "zz", "FAIL", {"witness": "w"}], ["publish", "g2", "PASS"], ["publish", "o1", "PASS"], ["finalize"]],
      "expect": {"terminal_state": "COMPLETED", "aggregate": "PASS", "exit_code": 0, "publish_outcomes": {"2": "rejected:unplanned"}}},
-    {"id": "T15", "plan": "P", "why": "partial positive witness: a violation found at 3/10 coverage is a valid FAIL",
+    {"id": "T15", "plan": "P10", "why": "partial positive witness: a violation found at 3/10 coverage is a valid FAIL",
      "events": [["publish", "g1a", "FAIL", {"witness": "w", "coverage": [3, 10]}], ["publish", "g1b", "PASS"], ["publish", "g2", "PASS"], ["finalize"]],
      "expect": {"terminal_state": "COMPLETED", "aggregate": "FAIL", "exit_code": 1}},
-    {"id": "T16", "plan": "P", "why": "partial non-witness: 3/10 coverage without a violation is NOT_EVALUATED",
+    {"id": "T16", "plan": "P10", "why": "partial non-witness: 3/10 coverage without a violation is NOT_EVALUATED",
      "events": [["publish", "g1a", "PASS", {"coverage": [3, 10]}], ["publish", "g1b", "PASS"], ["publish", "g2", "PASS"], ["publish", "o1", "PASS"], ["finalize"]],
      "expect": {"terminal_state": "COMPLETED", "aggregate": "INCOMPLETE", "exit_code": 3}},
     {"id": "T17", "plan": "P", "why": "a late gating FAIL after the seal is rejected; the seal is immutable",
@@ -82,8 +87,8 @@
     {"id": "T21", "plan": "P", "why": "cancel before any result",
      "events": [["cancel"], ["publish", "g1a", "PASS"], ["finalize"]],
      "expect": {"terminal_state": "CANCELLED", "aggregate": "INCOMPLETE", "exit_code": 3, "publish_outcomes": {"1": "rejected:terminal"}, "rejected_terminal": ["COMPLETED"]}},
-    {"id": "T22", "plan": "P", "why": "inapplicable question inside an otherwise passing gate",
+    {"id": "T22", "plan": "P", "why": "a planned question without a sealed scoping proof remains unevaluated",
      "events": [["publish", "g1a", "PASS"], ["publish", "g1b", "NOT_APPLICABLE"], ["publish", "g2", "PASS"], ["publish", "o1", "PASS"], ["finalize"]],
-     "expect": {"terminal_state": "COMPLETED", "aggregate": "PASS", "exit_code": 0}}
+     "expect": {"terminal_state": "COMPLETED", "aggregate": "INCOMPLETE", "exit_code": 3}}
   ]
 }

@@ -22,8 +22,7 @@ PG_URL = os.getenv("CYBERFORGE_DATABASE_URL")
 
 
 def plan(name):
-    return tuple(V.Check(c["id"], c["gating"], tuple(c["questions"]), c.get("not_applicable_proof", ""))
-                 for c in TABLE["_plans"][name])
+    return tuple(V.Check.from_spec(c) for c in TABLE["_plans"][name])
 
 
 def replay(case, events=None):
@@ -101,7 +100,8 @@ class SupersededRuleTest(unittest.TestCase):
     RANK = {"FAIL": 4, "NOT_EVALUATED": 3, "UNKNOWN": 2, "PASS": 1, "NOT_APPLICABLE": 0}
 
     def old_aggregate(self, case):
-        owner = {q: c for c in TABLE["_plans"][case["plan"]] for q in c["questions"]}
+        owner = {(q["id"] if isinstance(q, dict) else q): c
+                 for c in TABLE["_plans"][case["plan"]] for q in c["questions"]}
         got = {}
         for ev in case["events"]:
             if ev[0] != "publish" or ev[1] not in owner:
@@ -134,8 +134,8 @@ class SupersededRuleTest(unittest.TestCase):
                 differs.add(case["id"])
                 if old == "PASS":
                     false_pass.add(case["id"])
-        self.assertEqual(differs, {"T05", "T07", "T12", "T13", "T17", "T18", "T19", "T20", "T21"})
-        self.assertEqual(false_pass, {"T05", "T07", "T12", "T13", "T20", "T21"})
+        self.assertEqual(differs, {"T05", "T07", "T12", "T13", "T17", "T18", "T19", "T20", "T21", "T22"})
+        self.assertEqual(false_pass, {"T05", "T07", "T12", "T13", "T20", "T21", "T22"})
 
 
 class _SqlContract:
