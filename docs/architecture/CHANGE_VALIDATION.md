@@ -89,9 +89,10 @@ Matched entities become `update_entity`; new entities become `create_entity`. Us
 **Absences (corrected in Project Phase 3.1: DOM-02).** *Source authority* (which scopes a source may
 speak for, declared by an administrator) and *collection completeness* (whether a particular batch
 observed all of a scope) are separate facts. Completeness is derived per scope from collector
-evidence: every expected page received, a terminal marker, and the in-scope count equal to the
-source's declared total. Anything else, including timeouts, pagination gaps, permission errors and
-missing markers, is `PARTIAL`.
+evidence from one source instance and snapshot. Each expected page has a numbered receipt with its
+in-scope identities. Require the terminal marker, unique page numbers and unique source-scoped
+IDs across all pages. The receipt IDs must match the imported records and the declared total. Anything else, including timeouts, pagination gaps, permission errors and
+missing markers or an older import with only page numbers, is `PARTIAL`.
 
 | Authority over scope | Batch completeness for scope | Absent entity |
 |---|---|---|
@@ -99,7 +100,7 @@ missing markers, is `PARTIAL`.
 | yes | `PARTIAL` | marked `unobserved`; no deletion proposed |
 | yes | not collected | no change |
 | no | any | warning only |
-| any, explicit source tombstone | any | proposed `delete_entity` (rule `explicit-tombstone`) |
+| yes, explicit tombstone for this source instance and entity scope | any | proposed `delete_entity` (rule `explicit-tombstone`) |
 
 - An import **never deletes**. A deletion is only ever a proposed operation in a change set, applied
   through the normal lifecycle (§1), so a human or policy approves it.

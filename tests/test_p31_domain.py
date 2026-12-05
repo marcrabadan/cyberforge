@@ -3,6 +3,7 @@
 
 Expected values come from tests/fixtures/phase3_1/inventory_cases.json (hand-written).
 """
+from copy import deepcopy
 import json
 import unittest
 from pathlib import Path
@@ -72,6 +73,38 @@ class ImportCompletenessTest(unittest.TestCase):  # fixture 7
             got = I.import_batch(FIX["imports"]["existing"], b)
             if got["completeness"] != "COMPLETE":
                 self.assertTrue(all(d["rule"] == "explicit-tombstone" for d in got["proposed_deletions"]))
+
+    def test_only_unique_records_from_one_complete_snapshot_can_propose_removal(self):
+        existing = {"A": "site", "B": "site", "C": "site"}
+        first = {"number": 1, "source_instance": "source", "snapshot_id": "snap", "in_scope_ids": ["A"]}
+        second = dict(first, number=2, in_scope_ids=["B"])
+        batch = {"id": "test", "source_instance": "source", "snapshot_id": "snap", "authority_scope": ["site"],
+                 "items": [{"id": "A", "scope": "site"}, {"id": "B", "scope": "site"}],
+                 "completeness": {"scope": ["site"], "declared_total": 2, "pages_expected": 2,
+                                  "terminal_marker": True, "pages_received": [first, second]}}
+        positive = I.import_batch(existing, batch)
+        self.assertEqual([p["id"] for p in positive["proposed_deletions"]], ["C"])
+        for last_page, item_id in [(dict(second, in_scope_ids=["A"]), "A"),
+                                   (second, "A"), (dict(second, number=1), "B"),
+                                   (dict(second, snapshot_id="next"), "B"),
+                                   (dict(second, source_instance="unrelated"), "B"), (2, "B")]:
+            with self.subTest(page=last_page, item=item_id):
+                partial = deepcopy(batch)
+                partial["completeness"]["pages_received"][1] = last_page
+                partial["items"][1]["id"] = item_id
+                result = I.import_batch(existing, partial)
+                self.assertEqual(result["completeness"], "PARTIAL")
+                self.assertEqual(result["proposed_deletions"], [])
+                self.assertIn("C", result["unobserved"])
+        self.assertEqual(existing, {"A": "site", "B": "site", "C": "site"})
+
+    def test_tombstones_are_bound_to_source_and_authorized_scope(self):
+        batch = next(b for b in FIX["imports"]["batches"] if b["id"] == "I4")
+        for tombstone, authority in [({"id": "R4", "scope": "madrid", "source_instance": "synthetic-inventory"}, ["bilbao"]),
+                                     ({"id": "R4", "scope": "bilbao", "source_instance": "other"}, ["bilbao"]),
+                                     (batch["tombstones"][0], ["madrid"]), ("R4", ["bilbao"])]:
+            result = I.import_batch(FIX["imports"]["existing"], dict(batch, tombstones=[tombstone], authority_scope=authority))
+            self.assertEqual(result["proposed_deletions"], [])
 
 
 class KernelLifecycleTest(unittest.TestCase):  # fixture 10
