@@ -1,0 +1,178 @@
+{
+ "Reservations": [
+  {
+   "ReservationId": "r-i-web1",
+   "Instances": [
+    {
+     "InstanceId": "i-web1",
+     "PrivateIpAddress": "10.50.1.10",
+     "SubnetId": "subnet-web",
+     "VpcId": "vpc-0a50",
+     "State": {
+      "Code": 16,
+      "Name": "running"
+     },
+     "SecurityGroups": [
+      {
+       "GroupId": "sg-web",
+       "GroupName": "web"
+      }
+     ],
+     "NetworkInterfaces": [
+      {
+       "NetworkInterfaceId": "eni-web1",
+       "SubnetId": "subnet-web",
+       "VpcId": "vpc-0a50",
+       "PrivateIpAddress": "10.50.1.10",
+       "PrivateIpAddresses": [
+        {
+         "Primary": true,
+         "PrivateIpAddress": "10.50.1.10",
+         "Association": {
+          "PublicIp": "54.0.0.10",
+          "IpOwnerId": "amazon"
+         }
+        }
+       ],
+       "Groups": [
+        {
+         "GroupId": "sg-web",
+         "GroupName": "web"
+        }
+       ],
+       "Attachment": {
+        "InstanceId": "i-web1",
+        "Status": "attached",
+        "DeviceIndex": 0
+       },
+       "Status": "in-use",
+       "InterfaceType": "interface",
+       "Description": "",
+       "Association": {
+        "PublicIp": "54.0.0.10",
+        "IpOwnerId": "amazon"
+       }
+      }
+     ],
+     "Tags": [
+      {
+       "Key": "Name",
+       "Value": "i-web1"
+      }
+     ],
+     "PublicIpAddress": "54.0.0.10"
+    }
+   ]
+  },
+  {
+   "ReservationId": "r-i-app1",
+   "Instances": [
+    {
+     "InstanceId": "i-app1",
+     "PrivateIpAddress": "10.50.2.10",
+     "SubnetId": "subnet-app",
+     "VpcId": "vpc-0a50",
+     "State": {
+      "Code": 16,
+      "Name": "running"
+     },
+     "SecurityGroups": [
+      {
+       "GroupId": "sg-app",
+       "GroupName": "app"
+      }
+     ],
+     "NetworkInterfaces": [
+      {
+       "NetworkInterfaceId": "eni-app1",
+       "SubnetId": "subnet-app",
+       "VpcId": "vpc-0a50",
+       "PrivateIpAddress": "10.50.2.10",
+       "PrivateIpAddresses": [
+        {
+         "Primary": true,
+         "PrivateIpAddress": "10.50.2.10"
+        }
+       ],
+       "Groups": [
+        {
+         "GroupId": "sg-app",
+         "GroupName": "app"
+        }
+       ],
+       "Attachment": {
+        "InstanceId": "i-app1",
+        "Status": "attached",
+        "DeviceIndex": 0
+       },
+       "Status": "in-use",
+       "InterfaceType": "interface",
+       "Description": ""
+      }
+     ],
+     "Tags": [
+      {
+       "Key": "Name",
+       "Value": "i-app1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ReservationId": "r-i-db1",
+   "Instances": [
+    {
+     "InstanceId": "i-db1",
+     "PrivateIpAddress": "10.50.3.10",
+     "SubnetId": "subnet-db",
+     "VpcId": "vpc-0a50",
+     "State": {
+      "Code": 16,
+      "Name": "running"
+     },
+     "SecurityGroups": [
+      {
+       "GroupId": "sg-db",
+       "GroupName": "db"
+      }
+     ],
+     "NetworkInterfaces": [
+      {
+       "NetworkInterfaceId": "eni-db1",
+       "SubnetId": "subnet-db",
+       "VpcId": "vpc-0a50",
+       "PrivateIpAddress": "10.50.3.10",
+       "PrivateIpAddresses": [
+        {
+         "Primary": true,
+         "PrivateIpAddress": "10.50.3.10"
+        }
+       ],
+       "Groups": [
+        {
+         "GroupId": "sg-db",
+         "GroupName": "db"
+        }
+       ],
+       "Attachment": {
+        "InstanceId": "i-db1",
+        "Status": "attached",
+        "DeviceIndex": 0
+       },
+       "Status": "in-use",
+       "InterfaceType": "interface",
+       "Description": ""
+      }
+     ],
+     "Tags": [
+      {
+       "Key": "Name",
+       "Value": "i-db1"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

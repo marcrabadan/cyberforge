@@ -1,0 +1,43 @@
+{
+ "Subnets": [
+  {
+   "SubnetId": "subnet-web",
+   "VpcId": "vpc-0a50",
+   "CidrBlock": "10.50.1.0/24",
+   "AvailabilityZone": "us-east-1a",
+   "State": "available",
+   "Tags": [
+    {
+     "Key": "Name",
+     "Value": "subnet-web"
+    }
+   ]
+  },
+  {
+   "SubnetId": "subnet-app",
+   "VpcId": "vpc-0a50",
+   "CidrBlock": "10.50.2.0/24",
+   "AvailabilityZone": "us-east-1a",
+   "State": "available",
+   "Tags": [
+    {
+     "Key": "Name",
+     "Value": "subnet-app"
+    }
+   ]
+  },
+  {
+   "SubnetId": "subnet-db",
+   "VpcId": "vpc-0a50",
+   "CidrBlock": "10.50.3.0/24",
+   "AvailabilityZone": "us-east-1a",
+   "State": "available",
+   "Tags": [
+    {
+     "Key": "Name",
+     "Value": "subnet-db"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "VpnGateways": [
+  {
+   "VpnGatewayId": "vgw-0a50",
+   "State": "available",
+   "Type": "ipsec.1",
+   "VpcAttachments": [
+    {
+     "VpcId": "vpc-0a50",
+     "State": "attached"
+    }
+   ],
+   "Tags": []
+  }
+ ]
+}
