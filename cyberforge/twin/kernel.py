@@ -44,6 +44,7 @@ class Kernel:
         self.log, self.intervals, self.current, self.seq = [], [], {}, 0
         self.status = "RUNNING"
         self.stale = []
+        self._memo = {}   # evaluation keyed by effective-state identity (C6); valid for one kernel
 
     # ---- canonical state -------------------------------------------------------------------
     def effective_digest(self):
@@ -92,6 +93,13 @@ class Kernel:
 
     # ---- evaluation ------------------------------------------------------------------------
     def evaluate(self, t):
+        eff = self.effective_digest()
+        if eff in self._memo and not getattr(self.l3, "time_dependent", False):
+            return self._memo[eff]
+        self._memo[eff] = out = self._evaluate(t)
+        return out
+
+    def _evaluate(self, t):
         est = self.sc["estate"]
         ports = l2.apply_overlay(est["ports"], self.overlay)
         eff = self.effective_digest()
