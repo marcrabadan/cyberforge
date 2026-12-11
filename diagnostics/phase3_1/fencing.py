@@ -28,13 +28,16 @@ or database file, so tests can run concurrently against one PostgreSQL server.
 """
 import json
 import sqlite3
+from dataclasses import asdict
 
 from . import verdict as V
+
+RESULT_COLUMNS = "verdict, digest, witness, evaluated, total, scope_proof"
 
 SCHEMA = [
     "CREATE TABLE jobs (id TEXT PRIMARY KEY, run_id TEXT NOT NULL, attempt INTEGER NOT NULL, state TEXT NOT NULL, worker TEXT)",
     "CREATE TABLE runs (id TEXT PRIMARY KEY, state TEXT NOT NULL, plan TEXT NOT NULL, sealed TEXT, next_seq INTEGER NOT NULL)",
-    "CREATE TABLE results (run_id TEXT NOT NULL, question TEXT NOT NULL, verdict TEXT NOT NULL, witness TEXT, digest TEXT NOT NULL, attempt INTEGER NOT NULL, PRIMARY KEY (run_id, question))",
+    "CREATE TABLE results (run_id TEXT NOT NULL, question TEXT NOT NULL, verdict TEXT NOT NULL, witness TEXT, digest TEXT NOT NULL, attempt INTEGER NOT NULL, evaluated BIGINT, total BIGINT, scope_proof TEXT, PRIMARY KEY (run_id, question))",
     "CREATE TABLE conflicts (run_id TEXT NOT NULL, question TEXT NOT NULL, PRIMARY KEY (run_id, question))",
     "CREATE TABLE events (run_id TEXT NOT NULL, seq INTEGER NOT NULL, logical_op TEXT NOT NULL, digest TEXT NOT NULL, attempt INTEGER NOT NULL, PRIMARY KEY (run_id, seq), UNIQUE (run_id, logical_op))",
     "CREATE TABLE outbox (effect_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, digest TEXT NOT NULL, attempt INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0)",
@@ -108,12 +111,20 @@ class Store:
 
     # -- operations ------------------------------------------------------------------------------
     def create_run(self, run_id, job_id, plan):
+        model = V.Run(plan)
+        payload = json.dumps([asdict(check) for check in model.plan])
         c = self.conn()
-        payload = json.dumps([{"id": k.id, "gating": k.gating, "questions": list(k.questions),
-                               "na": k.not_applicable_proof} for k in plan])
-        c.execute(self.q("INSERT INTO runs VALUES (?, 'RUNNING', ?, NULL, 1)"), (run_id, payload))
-        c.execute(self.q("INSERT INTO jobs VALUES (?, ?, 0, 'queued', NULL)"), (job_id, run_id))
-        c.close()
+        try:
+            self._begin(c, "create_run")
+            c.execute(self.q("INSERT INTO runs VALUES (?, 'RUNNING', ?, NULL, 1)"), (run_id, payload))
+            c.execute(self.q("INSERT INTO jobs VALUES (?, ?, 0, 'queued', NULL)"), (job_id, run_id))
+            self._commit(c, "create_run")
+        finally:
+            c.close()
+
+    @staticmethod
+    def _model(payload):
+        return V.Run(tuple(V.Check.from_spec(check) for check in json.loads(payload)))
 
     def _job_run(self, c, job_id):
         """jobs.run_id is immutable, so it can be read before locking to find the run to lock first."""
@@ -194,23 +205,25 @@ class Store:
         finally:
             c.close()
 
-    def publish_result(self, job_id, attempt, run_id, question, verdict, digest, witness=None, coverage=None):
+    def publish_result(self, job_id, attempt, run_id, question, verdict, digest, witness=None,
+                       coverage=None, scope_proof=None):
         def write(c):
-            plan = json.loads(c.execute(self.q("SELECT plan FROM runs WHERE id = ?"), (run_id,)).fetchone()[0])
-            if question not in {q for k in plan for q in k["questions"]}:
-                return "rejected:unplanned"
-            if not V.valid_verdict(verdict) or not isinstance(digest, str) or not digest:
+            if digest is None:
                 return "rejected:malformed"
-            if witness is not None and not isinstance(witness, str):
-                return "rejected:malformed"
-            if verdict == V.FAIL and not witness:
-                return "rejected:fail-without-witness"
-            v = V.NOT_EVALUATED if (verdict == V.PASS and V.partial(coverage)) else verdict
-            prior = c.execute(self.q("SELECT verdict, digest FROM results WHERE run_id = ? AND question = ?"), (run_id, question)).fetchone()
+            payload = c.execute(self.q("SELECT plan FROM runs WHERE id = ?"), (run_id,)).fetchone()[0]
+            model = self._model(payload)
+            outcome = model.publish(question, verdict, digest=digest, witness=witness,
+                                    coverage=coverage, scope_proof=scope_proof)
+            if outcome != "accepted":
+                return outcome
+            record = model.results[question]
+            prior = c.execute(self.q(f"SELECT {RESULT_COLUMNS} FROM results WHERE run_id = ? AND question = ?"),
+                              (run_id, question)).fetchone()
             if prior is None:
-                c.execute(self.q("INSERT INTO results VALUES (?, ?, ?, ?, ?, ?)"), (run_id, question, v, witness, digest, attempt))
+                c.execute(self.q(f"INSERT INTO results (run_id, question, attempt, {RESULT_COLUMNS}) "
+                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"), (run_id, question, attempt, *record))
                 return "accepted"
-            if tuple(prior) == (v, digest):
+            if tuple(prior) == record:
                 return "duplicate"
             if not c.execute(self.q("SELECT 1 FROM conflicts WHERE run_id = ? AND question = ?"), (run_id, question)).fetchone():
                 c.execute(self.q("INSERT INTO conflicts VALUES (?, ?)"), (run_id, question))
@@ -277,12 +290,10 @@ class Store:
                 return Sealed(False, None, "rejected:stale-attempt")
             # Settlement: lock every job of the run, in id order, after the run row.
             c.execute(self.q("SELECT id FROM jobs WHERE run_id = ? ORDER BY id" + (" FOR UPDATE" if self.pg else "")), (run_id,)).fetchall()
-            model = V.Run(plan=tuple(V.Check(k["id"], k["gating"], tuple(k["questions"]), k["na"]) for k in json.loads(run[1])))
-            for q, v, w, d in c.execute(self.q("SELECT question, verdict, witness, digest FROM results WHERE run_id = ?"), (run_id,)).fetchall():
-                if V.valid_verdict(v) and (v != V.FAIL or w):
-                    model.results[q] = (v, d)
-                else:
-                    model.invalid.add(q)      # corrupted or witness-less row: NOT_EVALUATED, never PASS
+            model = self._model(run[1])
+            rows = c.execute(self.q(f"SELECT question, {RESULT_COLUMNS} FROM results WHERE run_id = ?"), (run_id,))
+            for question, *fields in rows.fetchall():
+                model.results[question] = V.Result(*fields)
             model.conflicts = {r[0] for r in c.execute(self.q("SELECT question FROM conflicts WHERE run_id = ?"), (run_id,)).fetchall()}
             model.state = state
             sealed = {"state": state, **V.aggregate(model)}

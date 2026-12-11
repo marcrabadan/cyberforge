@@ -1,0 +1,91 @@
+PASS ACC-01 memory unproved NA + PASS -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:unproven-scope'])
+PASS ACC-01 memory NA with invented proof on unplanned-empty question -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:invalid-coverage'])
+PASS ACC-01 memory two gating checks, PASS + unproved NA (Codex thread) -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:unproven-scope'])
+PASS ACC-01 memory proved NA + PASS -> PASS/0  got=('PASS', 0)
+PASS ACC-01 memory wrong proof text -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:unproven-scope'])
+PASS ACC-01 memory all-inapplicable gating -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted'])
+PASS ACC-02 memory coverage=[0, 0] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 memory coverage=[2, 1] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 memory coverage=[-1, -1] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 memory coverage=['1', '1'] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 memory coverage=[] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 memory coverage=[True, True] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 memory coverage=[1.0, 2.0] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 memory coverage=(3, 3) -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 memory coverage=[2, 2, 2] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 memory coverage='22' -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 memory coverage=None -> not PASS  got=('INCOMPLETE', 3, ['accepted'])
+PASS ACC-02 memory coverage=[1,2] partial -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted'])
+PASS ACC-02 memory coverage=[2,2] complete -> PASS/0  got=('PASS', 0)
+PASS ACC-01 sqlite unproved NA + PASS -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:unproven-scope'])
+PASS ACC-01 sqlite NA with invented proof on unplanned-empty question -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:invalid-coverage'])
+PASS ACC-01 sqlite two gating checks, PASS + unproved NA (Codex thread) -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:unproven-scope'])
+PASS ACC-01 sqlite proved NA + PASS -> PASS/0  got=('PASS', 0)
+PASS ACC-01 sqlite wrong proof text -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:unproven-scope'])
+PASS ACC-01 sqlite all-inapplicable gating -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted'])
+PASS ACC-02 sqlite coverage=[0, 0] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 sqlite coverage=[2, 1] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 sqlite coverage=[-1, -1] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 sqlite coverage=['1', '1'] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 sqlite coverage=[] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 sqlite coverage=[True, True] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 sqlite coverage=[1.0, 2.0] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 sqlite coverage=(3, 3) -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 sqlite coverage=[2, 2, 2] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 sqlite coverage='22' -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 sqlite coverage=None -> not PASS  got=('INCOMPLETE', 3, ['accepted'])
+PASS ACC-02 sqlite coverage=[1,2] partial -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted'])
+PASS ACC-02 sqlite coverage=[2,2] complete -> PASS/0  got=('PASS', 0)
+PASS ACC-02 sqlite stored evaluated>total -> not PASS  got='INCOMPLETE'
+PASS ACC-01 postgres unproved NA + PASS -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:unproven-scope'])
+PASS ACC-01 postgres NA with invented proof on unplanned-empty question -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:invalid-coverage'])
+PASS ACC-01 postgres two gating checks, PASS + unproved NA (Codex thread) -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:unproven-scope'])
+PASS ACC-01 postgres proved NA + PASS -> PASS/0  got=('PASS', 0)
+PASS ACC-01 postgres wrong proof text -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted', 'rejected:unproven-scope'])
+PASS ACC-01 postgres all-inapplicable gating -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted'])
+PASS ACC-02 postgres coverage=[0, 0] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 postgres coverage=[2, 1] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 postgres coverage=[-1, -1] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 postgres coverage=['1', '1'] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 postgres coverage=[] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 postgres coverage=[True, True] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 postgres coverage=[1.0, 2.0] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 postgres coverage=(3, 3) -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 postgres coverage=[2, 2, 2] -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 postgres coverage='22' -> not PASS  got=('INCOMPLETE', 3, ['rejected:invalid-coverage'])
+PASS ACC-02 postgres coverage=None -> not PASS  got=('INCOMPLETE', 3, ['accepted'])
+PASS ACC-02 postgres coverage=[1,2] partial -> INCOMPLETE/3  got=('INCOMPLETE', 3, ['accepted'])
+PASS ACC-02 postgres coverage=[2,2] complete -> PASS/0  got=('PASS', 0)
+PASS ACC-02 postgres stored evaluated>total -> not PASS  got='INCOMPLETE'
+PASS ACC-03 cold run outage at t=10  got=[(0, 'UP'), (10, 'DOWN'), (20, 'UP')]
+PASS ACC-03 warm cache with FAIL->'BOGUS' still shows outage  got=[(0, 'UP'), (10, 'DOWN'), (20, 'UP')]
+PASS ACC-03 warm cache with FAIL->None still shows outage  got=[(0, 'UP'), (10, 'DOWN'), (20, 'UP')]
+PASS ACC-03 warm cache with FAIL->'fail' still shows outage  got=[(0, 'UP'), (10, 'DOWN'), (20, 'UP')]
+PASS ACC-03 warm cache with FAIL->0 still shows outage  got=[(0, 'UP'), (10, 'DOWN'), (20, 'UP')]
+PASS ACC-03 legacy bare-string cache entries are not trusted  got=[(0, 'UP'), (10, 'DOWN'), (20, 'UP')]
+PASS ACC-03 entry with mismatched engine inside envelope rejected  got=[(0, 'UP'), (10, 'DOWN'), (20, 'UP')]
+PASS ACC-04 all-UNKNOWN single provider -> never UP  got={'UNKNOWN'}
+PASS ACC-04 all-NOT_EVALUATED single provider -> never UP  got={'NOT_EVALUATED'}
+PASS ACC-04 all-NOT_APPLICABLE single provider -> never UP  got={'NOT_EVALUATED'}
+PASS ACC-04 no answers before deadline -> NOT_EVALUATED  got={'NOT_EVALUATED'}
+PASS ACC-04 one flow PASS, return flow UNKNOWN -> not UP  got={'UNKNOWN'}
+PASS ACC-04 redundant quorum 1: one provider proven UP -> UP  got={'UP'}
+PASS ACC-04 quorum 2 with one UNKNOWN provider -> UNKNOWN  got={'UNKNOWN'}
+PASS ACC-05 alice enqueues j  got='ALLOW'
+PASS ACC-05 bob reuses j in same workspace -> DENY  got='DENY'
+PASS ACC-05 bob reuses j in other workspace -> DENY  got='DENY'
+PASS ACC-05 binding unchanged after collisions  got={'j': {'actor': 'alice', 'workspace': 'ws1', 'tenant': 't1', 'refs': (), 'cache_key': None, 'state': 'queued'}}
+PASS ACC-05 identical replay idempotent  got='ALLOW'
+PASS ACC-05 publish art1  got='ALLOW'
+PASS ACC-05 other job cannot overwrite art1  got='DENY'
+PASS ACC-05 art1 still owned by ws1/j  got={'workspace': 'ws1', 'job': 'j'}
+PASS ACC-05 re-enqueue finished j does not reset state  got=('ALLOW', 'done')
+PASS ACC-06 pages A/A items A/A -> zero removals  got=('PARTIAL', [])
+PASS ACC-06 pages A/B items A/A -> zero removals  got=('PARTIAL', [])
+PASS ACC-06 pages A/A items A/B -> zero removals  got=('PARTIAL', [])
+PASS ACC-06 pages A/B items A only -> zero removals  got=('PARTIAL', [])
+PASS ACC-06 control: genuine complete A-only proposes removing B  got=['B']
+PASS ACC-06 page from another snapshot -> PARTIAL  got='PARTIAL'
+PASS ACC-06 tombstone from another source ignored  got=[]
+
+0 failing probes

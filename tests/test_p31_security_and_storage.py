@@ -4,6 +4,8 @@ SEC-04 (canonical redaction tokens) and SEC-03 (audit checkpoint). Fixtures 11, 
 Expected values come from hand-written JSON and, for SEC-04, from vectors computed with OpenSSL
 and coreutils outside Python.
 """
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 import json
 import threading
 import unittest
@@ -56,6 +58,42 @@ class WorkspaceAuthorizationTest(unittest.TestCase):  # fixture 11
             if eff[0] == "download":
                 ws = w.artifacts[eff[1]]["workspace"]
                 self.assertIn((eff[2], ws), w.grants)
+
+    def test_job_identity_is_immutable_under_concurrent_assignment_and_replay(self):
+        w = Z.World({"W": "T", "S": "T"}, [("a", "W", "editor"), ("b", "W", "editor"), ("a", "S", "editor")])
+        barrier = threading.Barrier(2)
+        def submit(actor):
+            barrier.wait(timeout=5)
+            return w.enqueue("job", actor, "W", [], 0, "key")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = dict(zip(("a", "b"), pool.map(submit, ("a", "b"))))
+        self.assertCountEqual(outcomes.values(), ["ALLOW", "DENY"])
+        actor = w.jobs["job"]["actor"]
+        self.assertEqual(outcomes[actor], "ALLOW")
+        self.assertEqual(w.claim("job", 1), "CLAIMED")
+        before = deepcopy(w.jobs)
+        self.assertEqual(w.enqueue("job", actor, "W", [], 2, "key"), "ALLOW")
+        self.assertEqual(w.enqueue("job", actor, "W", [], 2, "other"), "DENY")
+        self.assertEqual(w.enqueue("job", "a", "S", [], 2, "key"), "DENY")
+        self.assertEqual(w.jobs, before)
+        self.assertEqual(w.publish("job", "report", [], 3), "ALLOW")
+        self.assertEqual(w.enqueue("job", actor, "W", [], 4, "key"), "ALLOW")
+        self.assertEqual(w.publish("job", "report", [], 4), "ALLOW")
+        self.assertEqual(w.claim("job", 4), "DENY")
+        self.assertEqual(w.effects, [("published", "report", "W")])
+        w.revoke(actor, "W", 5)
+        self.assertEqual(w.enqueue("job", actor, "W", [], 6, "key"), "DENY")
+        self.assertEqual(w.publish("job", "report", [], 6), "DENY")
+
+    def test_existing_artifact_ownership_is_checked_independently(self):
+        w = Z.World({"local": "T", "sibling": "T"}, [("editor", "local", "editor")])
+        w.artifacts["reserved"] = {"workspace": "sibling", "job": "fixture"}
+        w.cache[("local", "key")] = "reserved"
+        self.assertEqual(w.enqueue("fixture", "editor", "local", [], 0, "key"), "ALLOW")
+        self.assertEqual(w.claim("fixture", 1), "CLAIMED")
+        before = deepcopy((w.jobs, w.artifacts, w.cache, w.effects))
+        self.assertEqual(w.publish("fixture", "reserved", [], 2), "DENY")
+        self.assertEqual((w.jobs, w.artifacts, w.cache, w.effects), before)
 
 
 class PinnedStorageTest(unittest.TestCase):  # fixture 12

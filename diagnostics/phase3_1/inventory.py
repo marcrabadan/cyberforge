@@ -97,24 +97,63 @@ class Registry:
 
 # ---------------------------------------------------------------------------------------------- DOM-02
 def completeness(batch):
-    c = batch["completeness"]
-    in_scope = [i for i in batch["items"] if i["scope"] in c["scope"]]
-    complete = (c["terminal_marker"] and sorted(c["pages_received"]) == list(range(1, c["pages_expected"] + 1))
-                and len(in_scope) == c["declared_total"])
-    return "COMPLETE" if complete else "PARTIAL"
+    c = batch.get("completeness")
+    if not isinstance(c, dict):
+        return "PARTIAL"
+    source, snapshot = batch.get("source_instance"), batch.get("snapshot_id")
+    expected, total = c.get("pages_expected"), c.get("declared_total")
+    pages, scopes, items = c.get("pages_received"), c.get("scope"), batch.get("items")
+    if (not all(isinstance(v, str) and v.strip() for v in (source, snapshot))
+            or c.get("terminal_marker") is not True or type(expected) is not int or expected < 1
+            or type(total) is not int or total < 0 or not isinstance(pages, list) or len(pages) != expected
+            or not isinstance(scopes, list) or not scopes
+            or not all(isinstance(s, str) and s.strip() for s in scopes) or not isinstance(items, list)):
+        return "PARTIAL"
+    numbers, identities = set(), set()
+    for page in pages:
+        if (not isinstance(page, dict) or page.get("source_instance") != source
+                or page.get("snapshot_id") != snapshot):
+            return "PARTIAL"
+        n, ids = page.get("number"), page.get("in_scope_ids")
+        if (type(n) is not int or not 1 <= n <= expected or n in numbers or not isinstance(ids, list)):
+            return "PARTIAL"
+        numbers.add(n)
+        for eid in ids:
+            if not isinstance(eid, str) or not eid.strip() or eid in identities:
+                return "PARTIAL"
+            identities.add(eid)
+    observed = []
+    for item in items:
+        if not isinstance(item, dict) or not all(isinstance(item.get(k), str) and item[k].strip()
+                                                 for k in ("id", "scope")):
+            return "PARTIAL"
+        if item["scope"] in scopes:
+            observed.append(item["id"])
+    if len(identities) != total or len(observed) != total:
+        return "PARTIAL"
+    return "COMPLETE" if identities == set(observed) else "PARTIAL"
 
 
 def import_batch(existing, batch):
-    """existing: {entity_id: scope}. Returns proposals; it never deletes anything itself."""
+    """Compare one source's canonical {entity_id: scope} inventory under its granted authority."""
     status = completeness(batch)
-    seen = {i["id"] for i in batch["items"]}
+    items = batch.get("items")
+    if not isinstance(items, list):
+        items = []
+    seen = {i["id"] for i in items if isinstance(i, dict) and isinstance(i.get("id"), str)}
     auth = set(batch["authority_scope"])
-    cscope = set(batch["completeness"]["scope"])
+    evidence = batch.get("completeness")
+    scopes = evidence.get("scope") if isinstance(evidence, dict) else None
+    cscope = {s for s in scopes if isinstance(s, str)} if isinstance(scopes, list) else set()
+    source = batch.get("source_instance")
+    tombstones = {(t["id"], t["scope"]) for t in batch.get("tombstones", [])
+                  if isinstance(t, dict) and isinstance(t.get("id"), str) and isinstance(t.get("scope"), str)
+                  and isinstance(source, str) and source.strip() and t.get("source_instance") == source}
     out = {"completeness": status, "proposed_deletions": [], "unobserved": [], "warnings": []}
     for eid, scope in sorted(existing.items()):
         if eid in seen:
             continue
-        if eid in batch.get("tombstones", []) and scope in auth:
+        if (eid, scope) in tombstones and scope in auth:
             out["proposed_deletions"].append({"id": eid, "rule": "explicit-tombstone", "batch": batch["id"]})
         elif scope in auth and status == "COMPLETE" and scope in cscope:
             out["proposed_deletions"].append({"id": eid, "rule": "complete-scoped-absence", "batch": batch["id"]})

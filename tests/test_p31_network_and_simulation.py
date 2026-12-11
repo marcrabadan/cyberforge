@@ -152,6 +152,65 @@ class EffectiveStateTest(unittest.TestCase):
             perm.run()
             self.assertEqual({cold.log_digest(), warm.log_digest(), resumed.log_digest(), perm.log_digest()}, {cold.log_digest()})
 
+    def test_cache_and_engine_reject_malformed_or_wrong_identity_answers(self):
+        cache = {}
+        cold = K.Kernel(self.sp)
+        cold.run(cache=cache)
+        cut = [key for key, answer in cache.items() if answer["verdict"] == "FAIL"]
+        self.assertEqual(len(cut), 2)
+        for change in ({"verdict": "INVALID"}, {"engine": "retired"}, {"digest": "older"},
+                       {"question": "unrequested"}, None):
+            with self.subTest(change=change):
+                warm_cache = dict(cache)
+                for key in cut:
+                    warm_cache[key] = dict(cache[key], **change) if change else "PASS"
+                warm = K.Kernel(self.sp)
+                warm.run(cache=warm_cache)
+                self.assertEqual(warm.intervals(), [[0, 10, "UP"], [10, 20, "DOWN"], [20, 30, "UP"]])
+                self.assertEqual(warm.log_digest(), cold.log_digest())
+                self.assertEqual([r["source"] for r in warm.rejected], ["cache", "cache"])
+                self.assertEqual(warm_cache, cache)
+        damaged = dict(cache)
+        for key in cut:
+            damaged[key] = {"verdict": "PASS"}
+        unavailable = K.Kernel(self.sp)
+        unavailable.run(cache=damaged, deliver=lambda kernel, requests: [None])
+        self.assertEqual(unavailable.intervals()[1], [10, 20, "NOT_EVALUATED"])
+
+    def test_service_requires_proven_provider_evidence(self):
+        # The default single provider requires both directions. The explicitly redundant
+        # service has two independent providers, each requiring one flow.
+        alternatives = {"providers": {"a": ["Q1"], "b": ["Q2"]}, "min_providers": 1}
+        cases = [
+            (None, ["UNKNOWN", "UNKNOWN"], "UNKNOWN"), (None, ["PASS", None], "NOT_EVALUATED"),
+            (None, ["PASS", "NOT_APPLICABLE"], "NOT_EVALUATED"), (None, ["FAIL", "UNKNOWN"], "DOWN"),
+            (alternatives, ["PASS", "UNKNOWN"], "UP"), (alternatives, ["PASS", None], "UP"),
+            (alternatives, ["FAIL", "UNKNOWN"], "UNKNOWN"), (alternatives, ["FAIL", None], "NOT_EVALUATED"),
+            (alternatives, ["FAIL", "FAIL"], "DOWN"),
+            (dict(alternatives, min_providers=2), ["PASS", "UNKNOWN"], "UNKNOWN"),
+        ]
+        for service, outcomes, expected in cases:
+            with self.subTest(service=service, outcomes=outcomes):
+                sc = dict(self.sp, events=[])
+                if service:
+                    sc["service"] = service
+                k = K.Kernel(sc)
+                by_id = dict(zip(("Q1", "Q2"), outcomes))
+                k.run(deliver=lambda kernel, requests: [dict(r, verdict=by_id[r["question"]])
+                                                        for r in requests if by_id[r["question"]] is not None])
+                self.assertEqual(k.intervals(), [[0, 30, expected]])
+        empty = K.Kernel(dict(self.sp, flows=[], events=[]))
+        empty.run()
+        self.assertEqual(empty.intervals(), [[0, 30, "NOT_EVALUATED"]])
+
+    def test_changed_provider_quorum_cannot_reuse_a_checkpoint(self):
+        service = {"providers": {"a": ["Q1"], "b": ["Q2"]}, "min_providers": 1}
+        checkpoint = K.Kernel(dict(self.sp, service=service)).run(stop_at=10)
+        with self.assertRaises(ValueError):
+            K.Kernel(dict(self.sp, service={"providers": {"a": ["Q1"]}, "min_providers": 1}))
+        with self.assertRaises(RuntimeError):
+            K.Kernel.resume(dict(self.sp, service=dict(service, min_providers=2)), checkpoint)
+
     def test_replay_refuses_an_unavailable_engine_version(self):
         cp = K.Kernel(self.sp).run(stop_at=15)
         cp["engine"] = "ref-l3@0"

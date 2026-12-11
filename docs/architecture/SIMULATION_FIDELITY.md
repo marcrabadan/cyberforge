@@ -130,8 +130,16 @@ Consequences:
   aggregator is defensive: a stored result with an invalid verdict, or a stored `FAIL` without a
   witness, counts as `NOT_EVALUATED`, and an unknown run state yields `ERROR`. Invalid data can never
   produce `PASS`.
-- `NOT_APPLICABLE` needs a recorded scoping proof (0 / 0 coverage alone is not a proof); without one,
-  the check counts as `NOT_EVALUATED`.
+- Preflight binds each question ID to its scope cardinality. A zero-cardinality exemption also
+  records the selector evidence reference for that question in the sealed plan. A worker returning
+  `NOT_APPLICABLE` must echo that reference. A missing or mismatched proof leaves the question
+  unevaluated, including when another question in the same check passed.
+- A result carries integer counts `0 <= evaluated <= total` with `total` equal to the planned
+  cardinality. A positive verdict requires complete, nonempty coverage. One atomic answer can
+  supply its implicit 1/1. Multi-member questions require explicit coverage for success. Persist
+  the counts, proof reference, verdict, witness and digest. Compare all fields on retry and
+  validate them against the plan again when sealing. A witnessed violation can count with
+  positive partial coverage. A check with an empty question list uses its own sealed selector proof.
 - Two accepted results for the same check that disagree are a conflict; the check counts as
   `NOT_EVALUATED (conflict)`. An identical replay of the same logical result is idempotent.
 - A gating `FAIL` outranks cancellation: a confirmed witness is valid evidence even in a cancelled run.
@@ -142,7 +150,7 @@ Consequences:
 of missing results or cancellation in the aggregate itself. The Project Phase 3 review (finding
 ENG-01) showed that it could yield `PASS` for a cancelled run. Run on the Project Phase 3.1 truth
 table by a surface that recomputes from the results it has received, it differs from the corrected
-rule in nine cases. Six are false `PASS` (T05, T07, T12, T13, T20, T21). Three are `FAIL` where the
+rule in ten cases. Seven are false `PASS` (T05, T07, T12, T13, T20, T21, T22). Three are `FAIL` where the
 corrected rule gives `PASS` after a sealed run or `INCOMPLETE` (T17, T18, T19).
 `SupersededRuleTest` in `tests/test_p31_verdict_and_fencing.py` reproduces this.
 
@@ -159,7 +167,7 @@ corrected rule gives `PASS` after a sealed run or `INCOMPLETE` (T17, T18, T19).
 | Orchestrator or seal failure | run state `ERROR` | `ERROR` |
 | Input not interpretable | `UNKNOWN` | `UNKNOWN` if gating (after FAIL and INCOMPLETE rules) |
 
-No path from an unavailable engine, unsupported capability, missing configuration, exhausted budget, cancellation, missing result or partial analysis can yield `PASS`. Every check result carries `coverage = {evaluated, total}`. `PASS` requires `evaluated == total`.
+No path from an unavailable engine, unsupported capability, missing configuration, exhausted budget, cancellation, missing result or partial analysis can yield `PASS`. Every check result carries `coverage = {evaluated, total}`. `PASS` requires `evaluated == total > 0` for the planned scope.
 
 ### 5.2.2 Run pinning, effective state and cross-engine consistency (F-09; revised Project Phase 3.1: SIM-01)
 

@@ -45,9 +45,9 @@ class _Sql:
         finally:
             c.close()
 
-    def new_run(self, claim=True):
+    def new_run(self, claim=True, plan=PLAN):
         run_id, job_id = uid("run"), uid("job")
-        self.store.create_run(run_id, job_id, PLAN)
+        self.store.create_run(run_id, job_id, plan)
         attempt = self.store.claim(job_id, "worker-" + run_id) if claim else None
         return run_id, job_id, attempt
 
@@ -189,13 +189,95 @@ class _VerdictCases(_Sql):
         for verdict, witness in corrupt:
             with self.subTest(verdict=verdict, witness=witness):
                 run_id, job_id, att = self.new_run()
-                self.execute("INSERT INTO results VALUES (?, 'g1', ?, ?, 'd', ?)", (run_id, verdict, witness, att))
+                self.execute("INSERT INTO results (run_id, question, verdict, witness, digest, attempt, evaluated, total) "
+                             "VALUES (?, 'g1', ?, ?, 'd', ?, 1, 1)", (run_id, verdict, witness, att))
                 self.assertEqual(self.store.publish_result(job_id, att, run_id, "o1", "PASS", "d"), "accepted")
                 won, sealed = self.store.seal(run_id, V.COMPLETED, job_id, att)
                 self.assertTrue(won)
                 self.assertNotEqual(sealed["aggregate"], "PASS")
                 self.assertNotEqual(sealed["exit_code"], 0)
                 self.assertEqual((sealed["aggregate"], sealed["checks"]["G1"]), ("INCOMPLETE", "NOT_EVALUATED"))
+
+    def test_coverage_and_scoping_proofs_against_sealed_plan(self):
+        atomic = V.Question("q")
+        group = V.Question("q", total=2)
+        empty = V.Question("q", total=0, scope_proof="selector@candidate/no-matches")
+        cases = [
+            (atomic, V.PASS, [1, 1], None, "PASS"),
+            (atomic, V.PASS, [2, 2], None, "INCOMPLETE"),
+            (group, V.PASS, None, None, "INCOMPLETE"),
+            (group, V.PASS, [1, 2], None, "INCOMPLETE"),
+            (group, V.PASS, [2, 2], None, "PASS"),
+            (atomic, V.NOT_APPLICABLE, None, None, "INCOMPLETE"),
+            (atomic, V.NOT_APPLICABLE, None, empty.scope_proof, "INCOMPLETE"),
+            (empty, V.NOT_APPLICABLE, [0, 0], None, "INCOMPLETE"),
+            (empty, V.NOT_APPLICABLE, [0, 0], "other-plan", "INCOMPLETE"),
+            (empty, V.NOT_APPLICABLE, [0, 0], empty.scope_proof, "PASS"),
+        ]
+        for invalid in ([0, 0], [2, 1], [-1, -1], ["1", "1"], [], [1], [1, 1, 1],
+                        [True, 1], [1.0, 1], "11", {"evaluated": 1, "total": 1}):
+            cases.append((atomic, V.PASS, invalid, None, "INCOMPLETE"))
+        for question, verdict, coverage, proof, expected in cases:
+            with self.subTest(question=question, verdict=verdict, coverage=coverage, proof=proof):
+                plan = (V.Check("base", True, ("base",)), V.Check("gate", True, (question,)))
+                run, job, attempt = self.new_run(plan=plan)
+                model = V.Run(plan)
+                self.store.publish_result(job, attempt, run, "base", "PASS", "b")
+                model.publish("base", "PASS", digest="b")
+                fields = dict(coverage=coverage, scope_proof=proof)
+                outcome = self.store.publish_result(job, attempt, run, "q", verdict, "q", **fields)
+                self.assertEqual(outcome, model.publish("q", verdict, digest="q", **fields))
+                stored = self.store.read("SELECT evaluated, total, scope_proof FROM results "
+                                         "WHERE run_id = ? AND question = 'q'", (run,))
+                if outcome.startswith("rejected:"):
+                    self.assertEqual(stored, [])
+                else:
+                    counts = (0, question.total) if coverage is None else tuple(coverage)
+                    self.assertEqual(stored, [(*counts, proof)])
+                sealed = self.store.seal(run, V.COMPLETED, job, attempt)[1]
+                self.assertEqual(model.finalize(), sealed)
+                for surface in ("api", "cli", "report", "webhook"):
+                    self.assertEqual(V.render(sealed, surface)["aggregate"], expected)
+                self.assertEqual(sealed["exit_code"], 0 if expected == "PASS" else 3)
+
+    def test_proven_exemption_needs_another_successful_gate(self):
+        empty = V.Question("exempt", total=0, scope_proof="selector@empty")
+        for questions, expected in [((empty,), "INCOMPLETE"), (("ordinary", empty), "PASS")]:
+            with self.subTest(expected=expected):
+                plan = (V.Check("check", True, questions),)
+                run, job, attempt = self.new_run(plan=plan)
+                model = V.Run(plan)
+                self.store.publish_result(job, attempt, run, "exempt", "NOT_APPLICABLE", "d", scope_proof=empty.scope_proof)
+                model.publish("exempt", "NOT_APPLICABLE", digest="d", scope_proof=empty.scope_proof)
+                if "ordinary" in questions:
+                    self.store.publish_result(job, attempt, run, "ordinary", "PASS", "other")
+                    model.publish("ordinary", "PASS", digest="other")
+                sealed = self.store.seal(run, V.COMPLETED)[1]
+                self.assertEqual(model.finalize(), sealed)
+                self.assertEqual(sealed["aggregate"], expected)
+
+    def test_seal_rechecks_stored_evidence_and_scoping_proof(self):
+        empty = V.Question("exception", total=0, scope_proof="scope-7")
+        plan = (V.Check("mixed", True, ("required", empty)),)
+        for column, value, question in [("total", 3, "required"), ("evaluated", None, "required"),
+                                        ("evaluated", -1, "required"), ("scope_proof", "other", "exception"),
+                                        ("scope_proof", None, "exception")]:
+            with self.subTest(column=column, value=value):
+                run, job, attempt = self.new_run(plan=plan)
+                self.store.publish_result(job, attempt, run, "required", "PASS", "a")
+                self.store.publish_result(job, attempt, run, "exception", "NOT_APPLICABLE", "b", scope_proof="scope-7")
+                self.execute(f"UPDATE results SET {column} = ? WHERE run_id = ? AND question = ?", (value, run, question))
+                self.assertEqual(self.store.seal(run, V.COMPLETED)[1]["aggregate"], "INCOMPLETE")
+
+    def test_duplicate_digest_with_different_evidence_is_a_conflict(self):
+        plan = (V.Check("gate", True, (V.Question("q", total=3),)),)
+        run, job, attempt = self.new_run(plan=plan)
+        model = V.Run(plan)
+        for coverage, expected in [([1, 3], "accepted"), ([1, 3], "duplicate"), ([2, 3], "conflict")]:
+            self.assertEqual(self.store.publish_result(job, attempt, run, "q", "PASS", "d", coverage=coverage), expected)
+            self.assertEqual(model.publish("q", "PASS", digest="d", coverage=coverage), expected)
+        self.assertEqual(model.finalize(), self.store.seal(run, V.COMPLETED)[1])
+        self.assertEqual(model.sealed["aggregate"], "INCOMPLETE")
 
     def test_sql_and_in_memory_models_agree(self):
         # Each sequence: (question, verdict, witness, coverage, digest); expected aggregate stated by hand.
