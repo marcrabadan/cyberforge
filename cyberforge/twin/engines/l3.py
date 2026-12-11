@@ -9,7 +9,9 @@ Two adapters with one normalized answer type, FLOW(PERMIT|DENY|UNKNOWN, witness)
       the flow traverses makes the answer UNKNOWN;
     - an undefined reference on a traversed node makes the answer UNKNOWN;
     - a PAN-OS rule whose application is not `any` and which the trace matches makes it UNKNOWN.
-A required flow is PERMIT only when the forward and the return flow are both delivered.
+A required flow is PERMIT only when the forward flow is delivered and its reply is delivered.
+The reply is traced with Batfish's bidirectional traceroute, so a stateful firewall's session
+admits it; tracing the reply as a new, independent flow would wrongly deny it (found in E04).
 """
 import re
 
@@ -51,30 +53,44 @@ class BatfishAdapter:
             node = r["File_Name"].rsplit("/", 1)[-1].split(".")[0]
             self.undefined.setdefault(node, []).append(f"{r['Struct_Type']} {r['Ref_Name']}")
 
-    def _trace(self, src, dst, proto, sport, dport):
+    def _bidir(self, src, dst, proto, sport, dport):
         from pybatfish.datamodel.flow import HeaderConstraints
         node, iface, sip = self.locations[src]
         dip = self.locations[dst][2]
         hc = HeaderConstraints(srcIps=sip, dstIps=dip, ipProtocols=[proto], srcPorts=str(sport), dstPorts=str(dport))
-        fr = self.bf.q.traceroute(startLocation=f"@enter({node}[{iface}])", headers=hc).answer(snapshot=self.snap).frame()
-        traces = [t for ts in fr["Traces"] for t in ts]
-        nodes = sorted({h.node for t in traces for h in t.hops})
-        text = "\n".join(str(t) for t in traces)
-        return traces, nodes, text
+        fr = self.bf.q.bidirectionalTraceroute(startLocation=f"@enter({node}[{iface}])", headers=hc).answer(snapshot=self.snap).frame()
+        fwd = [t for r in fr.itertuples() for t in r.Forward_Traces]
+        rev = [t for r in fr.itertuples() for t in (r.Reverse_Traces or [])]
+        def summary(traces):
+            return sorted({h.node for t in traces for h in t.hops}), "\n".join(str(t) for t in traces)
+        return fwd, rev, summary(fwd), summary(rev)
+
+    def _matched_rules(self, src, dst, proto, sport, dport, nodes):
+        from pybatfish.datamodel.flow import HeaderConstraints
+        hc = HeaderConstraints(srcIps=self.locations[src][2], dstIps=self.locations[dst][2], ipProtocols=[proto],
+                               srcPorts=str(sport), dstPorts=str(dport))
+        out = set()
+        for n in nodes:
+            fr = self.bf.q.testFilters(headers=hc, nodes=n, filters="/^zone~.*~to~zone~/").answer(snapshot=self.snap).frame()
+            out |= {str(r.Line_Content) for r in fr.itertuples()}
+        return out
 
     def flow(self, src, dst, proto, dport):
         if self.red_flag:
             return {"verdict": "UNKNOWN", "witness": "snapshot red flag: " + self.red_flag[0]}
-        fwd, nodes_f, text_f = self._trace(src, dst, proto, 49152, dport)
-        rev, nodes_r, text_r = self._trace(dst, src, proto, dport, 49152)
+        fwd, rev, (nodes_f, text_f), (nodes_r, text_r) = self._bidir(src, dst, proto, 49152, dport)
         for n in sorted(set(nodes_f) | set(nodes_r)):
             if n in self.bad_lines:
                 return {"verdict": "UNKNOWN", "witness": f"unrecognized configuration on {n}: {self.bad_lines[n][0]}"}
             if n in self.undefined:
                 return {"verdict": "UNKNOWN", "witness": f"undefined reference on {n}: {self.undefined[n][0]}"}
-        for rule in self.app_id_rules:
-            if re.search(rf"\b{re.escape(rule)}\b", text_f):
-                return {"verdict": "UNKNOWN", "witness": f"rule {rule} matches on application identity, which configuration cannot decide"}
+        if self.app_id_rules:
+            # Traces do not name PAN-OS security rules, so ask which rule each zone-pair policy
+            # would match for this flow. Conservative: any matching App-ID rule makes it UNKNOWN.
+            matched = self._matched_rules(src, dst, proto, 49152, dport, nodes_f)
+            hit = sorted(matched & self.app_id_rules)
+            if hit:
+                return {"verdict": "UNKNOWN", "witness": f"rule {hit[0]} matches on application identity, which configuration cannot decide"}
         ok_f = bool(fwd) and all(t.disposition in DELIVERED for t in fwd)
         ok_r = bool(rev) and all(t.disposition in DELIVERED for t in rev)
         if ok_f and ok_r:

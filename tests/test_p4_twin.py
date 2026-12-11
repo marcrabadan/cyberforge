@@ -266,6 +266,43 @@ class E05Layer2(unittest.TestCase):
         self.assertEqual(l2.reach(P, L, "c1:eth0", gw["110"], 110), exp["unknown_mode"]["c1_reaches_gateway"])
 
 
+# ------------------------------------------------------------------------------------------- E06
+class E06Coupling(unittest.TestCase):
+    """L3 inputs are the product Batfish adapter's recorded answers from E04
+    (docs/reviews/phase-4/artifacts/e04-batfish.json), not values written for this test."""
+    E04 = json.loads((ROOT / "docs/reviews/phase-4/artifacts/e04-batfish.json").read_text())["answers"]
+
+    def run_case(self, cand="baseline", events=(), cfg=CFG):
+        ans = self.E04[cand]
+        l3 = lambda fid, eff: ans.get(fid)
+        sc = estate.scenario(imported()[0], cfg, [list(e) for e in events])
+        return kernel.Kernel(sc, l3=l3).run()
+
+    def final(self, r, svc="served"):
+        return [i for i in r["intervals"] if i[0] == "c1" and i[1] == svc][-1]
+
+    def test_cases(self):
+        exp = EXP["E06"]
+        r = self.run_case("fw-rule-removed")
+        last = self.final(r)
+        self.assertEqual(last[4], exp["fw-rule-removed"]["served_c1"])
+        app = self.final(r, "app")
+        chain = " | ".join(app[6])
+        self.assertIn("L3 c1->a1 tcp/443: DENY", chain); self.assertIn("L3 c1->a2 tcp/443: DENY", chain)
+        self.assertEqual(self.final(self.run_case(events=[[1, "node_down", "a1"]]))[4], exp["a1_down_only"]["served_c1"])
+        self.assertEqual(self.final(self.run_case(events=[[1, "node_down", "d1"]]))[4], exp["d1_down_only"]["served_c1"])
+        self.assertEqual(self.final(self.run_case(events=[[1, "node_down", "d1"], [1, "node_down", "d2"]]))[4], exp["d1_and_d2_down"]["served_c1"])
+        self.assertEqual(self.final(self.run_case("app-id"))[4], exp["app-id"]["served_c1"])
+
+    def test_dhcp_outage_keeps_existing_lease(self):
+        from cyberforge.twin.engines import f1
+        exp = EXP["E06"]["h1_down"]
+        r = self.run_case(events=[[1, "node_down", "h1"]])
+        self.assertEqual(self.final(r)[4], exp["served_c1_existing_lease"])
+        state, _, _ = f1.service_state({"h1": f1.conj([(f1.NO, "h1 not running")])}, 1)
+        self.assertEqual(state, exp["new_client_lease"])
+
+
 # ------------------------------------------------------------------------------------------- E10
 class E10Redaction(unittest.TestCase):
     def test_epochs_are_incomparable_and_equality_holds_within_one(self):
