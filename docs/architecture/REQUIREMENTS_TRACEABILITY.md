@@ -1,10 +1,10 @@
 # Requirements traceability
 
-**Status:** Proposed. Created in the corrective review; extended in Project Phase 2 finalization (BR-15 – BR-17, FR-117 – FR-139, PB links). It connects **master specification (blocked, D-01) / brief requirement (PB) → business requirement → functional requirement → architectural component → ADR → increment → acceptance criteria**, and records gaps and contradictions found while building it. Consistency is checked mechanically: every non-withdrawn FR in [FUNCTIONAL_REQUIREMENTS](../product/FUNCTIONAL_REQUIREMENTS.md) appears in §2, and every AC cited here exists in [ACCEPTANCE_CRITERIA](../testing/ACCEPTANCE_CRITERIA.md). The check script is in ARCHITECTURE_REVIEW_RESOLUTION §5.
+**Status:** Proposed. Created in the corrective review; extended in Project Phase 2 finalization (BR-15 – BR-17, FR-117 – FR-139, PB links) and in Project Phase 3.1 (acceptance criteria AC-1.45 – AC-1.54, AC-2.29, AC-O.14 – AC-O.17 for the Project Phase 3 findings; per-finding traceability in `docs/reviews/phase-3-remediation/REMEDIATION_REGISTER.md`). It connects **master specification (blocked, D-01) / brief requirement (PB) → business requirement → functional requirement → architectural component → ADR → increment → acceptance criteria**, and records gaps and contradictions found while building it. Consistency is checked mechanically: every non-withdrawn FR in [FUNCTIONAL_REQUIREMENTS](../product/FUNCTIONAL_REQUIREMENTS.md) appears in §2, and every AC cited here exists in [ACCEPTANCE_CRITERIA](../testing/ACCEPTANCE_CRITERIA.md). The check script is in ARCHITECTURE_REVIEW_RESOLUTION §5.
 
 ## 1. Business requirements
 
-Source: the product requirements stated in the corrective-review brief (2026-12-02) and `docs/product-strategy.md`. **Column "Master spec ref" stays "pending D-01" because D-01 is BLOCKED (specification text not supplied).** The brief-stated requirements PB-01 – PB-66 that each BR serves are listed in MASTER_SPEC_RECONCILIATION §8 (column BR). Each master-spec requirement must then map to a BR here, or create a new one.
+Source: the product requirements stated in the corrective-review brief (2026-12-02) and `docs/product-strategy.md`. **Column "Master spec ref" stays "pending D-01": no master specification exists. D-01 was resolved on 2026-12-03 by adopting the brief-stated baseline (alternative (a)), so this column is filled only if a specification is supplied later.** The brief-stated requirements PB-01 – PB-66 that each BR serves are listed in MASTER_SPEC_RECONCILIATION §8 (column BR). Each master-spec requirement must then map to a BR here, or create a new one.
 
 | ID | Business requirement | Pillar | Master spec ref |
 |---|---|---|---|
@@ -34,15 +34,15 @@ Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 |---|---|---|---|---|---|
 | FR-001 | BR-01, BR-10 | model | 0002 | 1 | AC-1.1, AC-1.11, AC-1.13 |
 | FR-002 | BR-01 | model | 0002 | 1 | AC-1.2 |
-| FR-003 | BR-01, BR-03 | changes, model | 0002 | 1 | AC-1.3 |
-| FR-004 | BR-10 | model | 0002 | 0, 1 | AC-0.1, AC-1.3 |
+| FR-003 | BR-01, BR-03 | changes, model | 0002 | 1 | AC-1.3, AC-1.51 |
+| FR-004 | BR-10 | model | 0002 | 0, 1 | AC-0.1, AC-1.3, AC-O.17 |
 | FR-005 | BR-03 | model | 0002 | 1 | AC-2.10 |
 | FR-006 | BR-10 | model, ingest | 0003 | 1 | AC-1.24 |
 | FR-007 | BR-01 | model | 0002 | 1 | AC-1.1 |
 | FR-008 | BR-01 | model, jobs | 0002 | 1 | AC-1.25 |
 | FR-009 | BR-10, BR-12 | model | 0002 | 1 | AC-1.12 |
 | FR-010 | BR-01, BR-13 | ingest | 0002 | 1 | AC-0.2, AC-1.3 |
-| FR-011 | BR-01, BR-13 | ingest | 0002 | 1 | AC-1.4 |
+| FR-011 | BR-01, BR-13 | ingest | 0002 | 1 | AC-1.4, AC-1.50 |
 | FR-012 | BR-01, BR-14 | ingest | 0002 | 1 | AC-1.3 |
 | FR-013 | BR-01, BR-06 | ingest, eng.network | 0004, 0011 | 2 | AC-2.6, AC-2.7 |
 | FR-014 | BR-01, BR-06 | ingest | 0015 | 2 | AC-2.16 |
@@ -50,7 +50,7 @@ Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 | FR-016 | BR-14 | ingest | 0002 | 3 | AC-3.13 |
 | FR-017 | BR-03 | ingest, changes | 0008 | 3 | AC-3.6 |
 | FR-018 | BR-05 | ingest | 0003 | 4 | AC-4.5 |
-| FR-019 | BR-01 | ingest, model | 0002 | 1 | AC-1.1, AC-1.4 |
+| FR-019 | BR-01 | ingest, model | 0002 | 1 | AC-1.1, AC-1.4, AC-1.50, AC-1.51 |
 | FR-020 | BR-01 | model | 0002, 0008 | 1–7 | covered per entity by increment ACs |
 | FR-021 | BR-02 | eng.logical | 0008 | 1 | AC-1.6 |
 | FR-022 | BR-02, BR-06 | eng.logical, eng.network | 0008, 0014 | 3 | AC-3.1, AC-3.2 |
@@ -63,14 +63,14 @@ Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 | FR-033 | BR-03, BR-06 | eng.network | 0004 | 2 | AC-2.1, AC-2.2 |
 | FR-034 | BR-03, BR-07 | eng.network | 0004 | 2 | AC-2.1 |
 | FR-035 | BR-03, BR-06 | eng.network | 0004 | 2 | AC-2.4 |
-| FR-036 | BR-02, BR-09 | eng.temporal | 0005 | 1 | AC-1.18, AC-1.20 |
+| FR-036 | BR-02, BR-09 | eng.temporal | 0005 | 1 | AC-1.18, AC-1.20, AC-1.48, AC-1.49 |
 | FR-037 | BR-14 | eng.temporal, eng.logical | 0005 | 3 | AC-3.7 |
 | FR-038 | BR-05 | eng.temporal, validation | 0005 | 4 | AC-4.1 – AC-4.4 |
 | FR-039 | BR-07 | eng.security | 0009 | 6 | AC-6.1 – AC-6.3 |
 | FR-040 | BR-07 | eng.security | 0009 | 6 | AC-6.8 |
 | FR-041 | BR-11 | eng.lab | 0007 | 8 | AC-8.1 – AC-8.4 |
 | FR-042 | BR-02, BR-09 | eng.temporal, scenarios | 0005 | 1 | AC-1.19 |
-| FR-050 | BR-07, BR-14 | vuln | 0010 | 0, 3 | AC-0.4, AC-3.8 |
+| FR-050 | BR-07, BR-14 | vuln | 0010 | 0, 3 | AC-0.4, AC-3.8, AC-1.52 |
 | FR-051 | BR-07, BR-10 | vuln | 0010 | 0 | AC-0.4 |
 | FR-052 | BR-07 | vuln | 0003 | 0 | AC-0.3 |
 | FR-053 | BR-07 | vuln, eng.network | 0014 | 3 | AC-3.10 |
@@ -78,8 +78,8 @@ Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 | FR-055 | BR-07 | vuln (existing intelligence) | – | – | existing suite (`tests/test_intelligence.py`, `tests/test_vulnerability.py`) |
 | FR-060 | BR-03 | changes | 0002 | 1 | AC-1.17, AC-1.28 |
 | FR-061 | BR-03 | changes | 0002 | 1–5 | per-op ACs: AC-1.20, AC-2.4, AC-3.4, AC-3.7, AC-4.6, AC-5.2 |
-| FR-062 | BR-03 | validation | 0003 | 1 | AC-1.15, AC-1.16 |
-| FR-063 | BR-03, BR-10 | validation | 0003 | 1 | AC-1.14, AC-1.15, AC-1.22 |
+| FR-062 | BR-03 | validation | 0003 | 1 | AC-1.15, AC-1.16, AC-1.54 |
+| FR-063 | BR-03, BR-10 | validation | 0003 | 1 | AC-1.14, AC-1.15, AC-1.22, AC-1.45, AC-1.47 |
 | FR-064 | BR-03, BR-04 | validation | 0003, 0014 | 1, 2 | AC-1.8, AC-2.5 |
 | FR-066 | BR-03 | changes, validation | 0002 | 3 | AC-3.9 |
 | FR-067 | BR-03 | changes | 0002 | 2 | AC-2.10 |
@@ -120,13 +120,13 @@ Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 | FR-111 | BR-10, BR-11 | eng.lab (CI harness) | 0007, 0003 | 2 | AC-2.17 |
 | FR-112 | BR-10 | validation | 0003, 0014 | 1 | AC-1.16 |
 | FR-113 | BR-03, BR-12 | changes | 0003 | 1 | AC-1.17 |
-| FR-114 | BR-12 | ingest, platform.keys | 0011 | 2 | AC-2.7, AC-2.11 – AC-2.15 |
+| FR-114 | BR-12 | ingest, platform.keys | 0011 | 2 | AC-2.7, AC-2.11 – AC-2.15, AC-2.29 |
 | FR-115 | BR-06, BR-07 | eng.services, eng.network | 0014 | 5 | AC-5.6 |
 | FR-116 | BR-05 | external adapter | 0014 | post-8 | none (priority W: deliberately unscheduled) |
 | FR-117 | BR-01, BR-02 | ui, changes | 0002, 0012 | 1 | AC-1.39 |
 | FR-118 | BR-02, BR-06 | ui, eng.network | 0004, 0012 | 2 | AC-2.25 |
 | FR-119 | BR-09, BR-10 | scenarios, eng.temporal | 0005 | 1 | AC-1.40 |
-| FR-120 | BR-10 | scenarios, validation, eng.contract | 0003, 0005, 0014 | 1 | AC-1.35, AC-1.36 |
+| FR-120 | BR-10 | scenarios, validation, eng.contract | 0003, 0005, 0014 | 1 | AC-1.35, AC-1.36, AC-1.45, AC-1.46 |
 | FR-121 | BR-04 | scenarios, reports | 0003 | 1, 3 | AC-1.41 |
 | FR-122 | BR-10 | ui, validation | 0003 | 1–2 | AC-1.42 |
 | FR-123 | BR-02, BR-09 | eng.temporal, changes | 0005, 0002 | 2 | AC-2.26 |
@@ -136,14 +136,14 @@ Components refer to TARGET_ARCHITECTURE §3.1 packages (`eng.` = `engines/`).
 | FR-127 | BR-16 | model, eng.network, training | 0004, 0013 | 2, 7 | AC-2.28, AC-7.5 |
 | FR-128 | BR-17 | eng.security, changes | 0009 | 6 | AC-6.9 |
 | FR-129 | BR-01, BR-05 | eng.logical, eng.capacity | 0008 | 1, 4 | AC-1.44 |
-| FR-130 | BR-12 | model, platform | 0002, 0011 | 1 | AC-1.31, AC-1.32 |
-| FR-131 | BR-01, BR-10 | model, jobs | 0002, 0006 | 1 | AC-1.33, AC-1.34 |
+| FR-130 | BR-12 | model, platform | 0002, 0011 | 1 | AC-1.31, AC-1.32, AC-O.14 |
+| FR-131 | BR-01, BR-10 | model, jobs | 0002, 0006 | 1 | AC-1.33, AC-1.34, AC-1.46, AC-1.53 |
 | FR-132 | BR-10 | validation, scenarios | 0003 | 1 | AC-1.37 |
-| FR-133 | BR-10 | validation, eng.contract | 0003, 0014 | 1 | AC-1.38 |
-| FR-134 | BR-12 | platform, jobs | 0002, 0011 | O | AC-O.12 |
-| FR-135 | BR-12 | platform | 0011 | 1 | AC-O.13 |
+| FR-133 | BR-10 | validation, eng.contract | 0003, 0014 | 1 | AC-1.38, AC-1.45 |
+| FR-134 | BR-12 | platform, jobs | 0002, 0011 | O | AC-O.12, AC-O.15 |
+| FR-135 | BR-12 | platform | 0011 | 1 | AC-O.13, AC-O.16 |
 | FR-136 | BR-12 | ingest, eng.network | 0011 | 2 | AC-2.24 |
-| FR-137 | BR-12 | jobs, platform | 0006, 0011 | 1 | AC-O.11 |
+| FR-137 | BR-12 | jobs, platform | 0006, 0011 | 1 | AC-O.11, AC-O.14 |
 | FR-138 | BR-12 | platform, reports | 0011 | 1–2 | AC-2.23 |
 | FR-139 | BR-12 | eng.network | 0004, 0011 | 2 | AC-2.22 |
 | NFR-01 | BR-10 | all engines | 0003, 0005 | 1 | AC-1.18; global DoD 5 |

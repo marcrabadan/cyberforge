@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-**Status:** Proposed. Revised in the corrective review: simulation core moved to Increment 1, MVP boundary defined (Increments 0–3), reassessed capabilities sequenced (Increments 4–8), spike status corrected. **Supersedes on approval:** `docs/roadmap.md`. Durations are planning estimates for a team of 3–4 engineers. They are not commitments and are re-estimated after each phase.
+**Status:** Proposed. Revised in the corrective review: simulation core moved to Increment 1, MVP boundary defined (Increments 0–3), reassessed capabilities sequenced (Increments 4–8), spike status corrected. Revised in Project Phase 3.1: Project Phase 4 scope, simplifications and entry gates (section below). **Supersedes on approval:** `docs/roadmap.md`. Durations are planning estimates for a team of 3–4 engineers. They are not commitments and are re-estimated after each phase.
 
 ## Principles
 
@@ -65,7 +65,40 @@ The **longest-risk item** on the path is the Batfish spike: failure narrows the 
 | Batfish cloud (AWS) support is usable | Cloud F2 stays `NOT_EVALUATED`; FR-124 F2 re-planned | Spike S5 |
 | Kernel + F1 + Workbench meet interactive latency at the declared size | Narrow the Workbench envelope; incremental recomputation work | Spike K1 |
 | Customers can supply L1 data, flows, durations and demands | More assumptions in envelopes; suggestion features prioritized | Pilots |
-| SQLite CLI CVE (D-14) resolved by decision or upstream fix | Image publication blocked | D-14 |
+| SQLite CLI CVE (D-14) resolved by decision or upstream fix | Image publication blocked. Project Phase 3.1 evidence: the vulnerable recovery code is present only in the CLI binary, not in the shipped `libsqlite3`, but no fixed upstream release exists and the scanner matches by version; the gate stayed red. **2026-12-03 (`6d67909`): SQLite removed from the production image; the unchanged gate passes** (docs/security-backports.md). D-14 recorded as APPROVED (PRODUCT_OWNER_DECISIONS §3) | D-14 (security owner), REL-01 |
+
+## Project Phase 4 scope and entry gates (Project Phase 3.1)
+
+Project Phase 4 is the proof of concept specified in the Project Phase 3 review
+(`docs/reviews/phase-3/PHASE_4_PROOF_OF_CONCEPT.md`, experiments E01 – E12). It runs on the
+**bounded synthetic reference estate only**. It does not authorize customer data ingestion, legacy
+project migration, pilots or production use.
+
+**Simplifications adopted for Project Phase 4** (the long-term product scope is unchanged):
+
+| Area | Project Phase 4 form | Deferred until |
+|---|---|---|
+| Application | One modular application (ADR-0001), one worker role, PostgreSQL | – |
+| Storage | Workspace-scoped content and blobs; no cross-workspace deduplication | A measured storage-cost need and a reviewed shared-object protocol |
+| Garbage collection | Report-only; destructive sweep disabled (TARGET_ARCHITECTURE §6.4) | AC-1.53 with the gated sweep enabled, and review |
+| Engines and checks | Static capability registry compiled into the release; no plugin or entry-point loading | A concrete out-of-tree engine |
+| Kernel | Small deterministic synchronous event kernel (SIMULATION_ENGINE §5.2); no pre-computed configuration variants | K1 measurements |
+| Workbench | Minimal: run, step, timeline, causal chain, compare | E08 results |
+| Vendors | The reference estate's profiles only | Spikes S1 – S4 per profile |
+| Emulation, customer emulation | None | Increment 8 decision |
+
+**Entry gate (independent checkpoint 1 of the review's remediation plan).** Integrated Project Phase 4
+ work starts only after an independent reviewer has re-derived the expected outcomes of the
+Project Phase 3.1 fixtures for ENG-01, SIM-01, NET-01, DOM-01, DOM-02 and DATA-02 (plus DOM-03 for
+the kernel-upgrade claim and SEC-01 for any shared job, cache or data path), and confirmed that
+destructive GC is disabled. The relevant criteria are AC-1.45 – AC-1.54 and AC-O.14. A revised
+document alone does not close an experimental gate: each contract becomes **verified** only when
+the corresponding E-experiment passes on the product code.
+
+**Not gates for Project Phase 4 (synthetic data only), but gates for later stages:** SEC-02 and
+SEC-03 (AC-O.15, AC-O.16) before any customer erasure, retention or independent-audit claim;
+DATA-03 (AC-O.17) before any legacy migration; SEC-04 (AC-2.29) before a stable redaction format is
+published; triage of sub-High image findings before any image is published (the REL-01 gate is green from `6d67909`; D-14 recorded).
 
 ---
 
@@ -94,7 +127,7 @@ The **longest-risk item** on the path is the Batfish spike: failure narrows the 
 - **Dependencies:** Increment 0; RLS design (O-1) agreed. No customer data yet.
 - **Architectural decisions:** ADR-0001, 0002, 0003, 0005, 0006, 0008, 0012, 0014.
 - **Tasks:** (1) entity schemas, canonical serialization, content hashing; (2) manifest/revision store with digest chain and no-op rule; (3) whole-revision validator; (4) change-set ops and materialization; (5) project → workspace migration with equivalence check; (6) engine contract, registry, conformance kit; (7) logical engine v2; (8) temporal kernel, checkpoints, lifecycle machines, scenario DSL; (9) profiles, preflight, aggregation, risk acceptance, invariants; (10) reports; (11) API v2 and SSE; (12) UI: Workbench, change editor, diff, report.
-- **Acceptance criteria:** AC-1.1 … AC-1.44.
+- **Acceptance criteria:** AC-1.1 … AC-1.54 (AC-1.45 – AC-1.54 added in Project Phase 3.1).
 - **Automated testing:** property tests (hash/diff/apply/revert round trips; aggregation truth table); migration equivalence on all 10 examples plus reference graphs; job crash/retry; OpenAPI contract tests; kernel determinism and checkpoint equivalence; engine conformance suite with a fake engine; Playwright E2E for both the propose → validate → report and scenario → timeline flows.
 - **Security:** INSERT-only revisions and audit for the runtime role; `change:approve` vs `change:accept-risk`; change-set and scenario size limits; run bounds.
 - **Migration:** on-demand workspace migration; legacy model routes become read-only per migrated project.
@@ -119,7 +152,7 @@ The **longest-risk item** on the path is the Batfish spike: failure narrows the 
   7. Checks and ops (CHANGE_VALIDATION §4.5 Increment 2 row); F2 invariants; HA config-variant support in the kernel.
   8. Examples 03, 07 and 08 extended with configs (fictional addressing).
   9. UI views; post-change verification; CLI.
-- **Acceptance criteria:** AC-2.1 … AC-2.28.
+- **Acceptance criteria:** AC-2.1 … AC-2.29 (AC-2.29 added in Project Phase 3.1).
 - **Automated testing:** per-profile reference cases cross-checked against harness results; Batfish service-container CI job; golden normalized results; redaction canary scan; dictionary-resistance test; key-separation tests; 300-device performance baseline (recorded, not claimed).
 - **Security:** O-1, O-2; Batfish isolation; no key material outside the ingest worker; KEK unwrap audit.
 - **Migration:** legacy network assets get generic profiles until configs are imported.
@@ -232,7 +265,7 @@ The **longest-risk item** on the path is the Batfish spike: failure narrows the 
 | O-4 | Platform DB backup/restore with measured RPO/RTO; upgrade rehearsal | First pilot |
 | O-5 | Measured performance envelope (NFR-02/03) incl. analysis and simulation jobs | GA |
 | O-6 | Platform SLIs and alerts (job lag, workers, Batfish, pool, webhooks, retention, KEK unwrap anomalies) | GA |
-| O-7 | Retire custom OS backports when vendor packages pass gates. **OpenSSL backport retired 2026-12-02** (vendor 3.5.10-r0 supersedes it; `docs/security-backports.md`); the SQLite backport self-retires once vendor `sqlite-libs` ≥ 3.54.1 | When available |
+| O-7 | Retire custom OS backports when vendor packages pass gates. **OpenSSL backport retired 2026-12-02** (vendor 3.5.10-r0 supersedes it; `docs/security-backports.md`); **the SQLite backport retired 2026-12-03** (SQLite removed from the production image) | When available |
 | O-8 | Lab-tier isolation probe on the target host | Increment 8 in production |
 | O-9 | Licence review: GPL tooling in the lab tier; Sigma rule content (DRL) and pySigma (LGPL) | Increment 6 (Sigma) / Increment 8 customer release |
 | O-10 | Image vulnerability gate green without unapproved suppressions (D-14 for CVE-2026-119586) | First pilot; any image publication |

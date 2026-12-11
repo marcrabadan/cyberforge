@@ -1,7 +1,10 @@
-"""SQLite for local use; PostgreSQL for multi-process deployments."""
+"""SQLite for local use; PostgreSQL for multi-process deployments.
+
+SQLite is optional at runtime: the container image does not ship it (REL-01, D-14), so the image
+requires CYBERFORGE_DATABASE_URL. Source installs keep SQLite for development and tests.
+"""
 import json
 import os
-import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import time
@@ -16,6 +19,22 @@ def path():
 
 def postgres():
     return bool(os.environ.get("CYBERFORGE_DATABASE_URL"))
+
+SQLITE_UNAVAILABLE = "SQLite is not available in this build; set CYBERFORGE_DATABASE_URL to a PostgreSQL database"
+
+def sqlite():
+    try:
+        import sqlite3
+    except ImportError:
+        raise RuntimeError(SQLITE_UNAVAILABLE) from None
+    return sqlite3
+
+def sqlite_available():
+    try:
+        sqlite()
+    except RuntimeError:
+        return False
+    return True
 
 class Connection:
     def __init__(self, db, pg):
@@ -54,7 +73,7 @@ def connection(initialize=False):
         db=p.getconn() if p else psycopg.connect(os.environ["CYBERFORGE_DATABASE_URL"],connect_timeout=5)
     else:
         p=None
-        db=sqlite3.connect(path(),timeout=10)
+        db=sqlite().connect(path(),timeout=10)
     try:
         conn=Connection(db,pg)
         if initialize or not settings.production():

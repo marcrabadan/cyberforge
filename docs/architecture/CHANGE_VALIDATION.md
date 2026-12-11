@@ -33,7 +33,15 @@ stateDiagram-v2
 - Reports, exports, webhooks and the CLI show the computed aggregate verdict. The approval state appears separately as `risk_accepted`.
 - Every risk acceptance is audited with request ID and run ID.
 
-### 1.2 Stale and verification
+### 1.2 Approval binding (Project Phase 3.1: ENG-01, SIM-01)
+
+An approval or risk acceptance binds to the tuple `{change_set revision, base manifest_id, candidate
+manifest_id, run_id, sealed aggregate, profile version, engine set digest}` taken from the run's
+**sealed terminal record** ([SIMULATION_FIDELITY §5.2.3](SIMULATION_FIDELITY.md)). It is refused if
+the run is not sealed, and it becomes `stale` if any element of the tuple changes. Approval never
+reads a non-sealed or recomputed verdict.
+
+### 1.3 Stale and verification
 
 - `stale`: if the branch head moves after approval or risk acceptance, the change must be rebased and revalidated.
 - `verified`/`diverged`: after implementation, the customer re-imports. Equality is a `manifest_id` comparison (content), and the diff is shown on divergence.
@@ -76,7 +84,31 @@ change_set:
 
 ## 3. Imports as change sets
 
-Matched entities become `update_entity`; new entities become `create_entity`. An entity absent from a source **with declared authority** over its scope becomes `delete_entity`; without authority, absences are warnings only. User overrides are preserved and conflicts shown.
+Matched entities become `update_entity`; new entities become `create_entity`. User overrides are preserved and conflicts shown.
+
+**Absences (corrected in Project Phase 3.1: DOM-02).** *Source authority* (which scopes a source may
+speak for, declared by an administrator) and *collection completeness* (whether a particular batch
+observed all of a scope) are separate facts. Completeness is derived per scope from collector
+evidence from one source instance and snapshot. Each expected page has a numbered receipt with its
+in-scope identities. Require the terminal marker, unique page numbers and unique source-scoped
+IDs across all pages. The receipt IDs must match the imported records and the declared total. Anything else, including timeouts, pagination gaps, permission errors and
+missing markers or an older import with only page numbers, is `PARTIAL`.
+
+| Authority over scope | Batch completeness for scope | Absent entity |
+|---|---|---|
+| yes | `COMPLETE` | proposed `delete_entity` (rule `complete-scoped-absence`) |
+| yes | `PARTIAL` | marked `unobserved`; no deletion proposed |
+| yes | not collected | no change |
+| no | any | warning only |
+| yes, explicit tombstone for this source instance and entity scope | any | proposed `delete_entity` (rule `explicit-tombstone`) |
+
+- An import **never deletes**. A deletion is only ever a proposed operation in a change set, applied
+  through the normal lifecycle (§1), so a human or policy approves it.
+- Repeated partial batches do not accumulate into a deletion.
+- The batch's completeness evidence is stored with the change set and shown with each proposed deletion.
+- Fixture: `tests/fixtures/phase3_1/inventory_cases.json` (batches I1 – I6). The Project Phase 2 rule
+  ("absent from a source with declared authority → `delete_entity`") is preserved here as history;
+  the Project Phase 3 review showed it deletes on a timed-out paginated import.
 
 ## 4. Validation pipeline
 
@@ -105,7 +137,21 @@ checks:
 
 ### 4.2 Conservative scoping (`NOT_APPLICABLE`)
 
-A check is `NOT_APPLICABLE` only if its scope selector matches **no entity in the impact set** of the change. The impact set is: entities created, modified or deleted; plus, for `network`, `l2`, `routing` and `security_policy` scopes, every device whose config changed, every entity attached to a changed `Interface`, `Link`, `Vlan`, `Prefix` or `Zone`, and every `FlowRequirement` whose endpoints or providers are in the set; plus, for `plan` scope, the targets of any plan step. When in doubt (e.g. an entity of unknown kind), the check **is** applicable. A profile in which every gating check is `NOT_APPLICABLE` aggregates to `INCOMPLETE` (SIMULATION_FIDELITY §5.2 rule 5).
+**Flow universe (corrected in Project Phase 3.1: NET-01).** Flow-based checks
+(`reachability.declared_flows`, `policy.newly_denied_required`, `policy.newly_permitted`) are not
+scoped by endpoint membership. Their question universe is **every declared `FlowRequirement`, both
+required and prohibited, in the baseline and the candidate**, each with its direction and its
+quantifier (any path or all paths). A transit change (a firewall, router, interface, link or route
+on a path between two unchanged endpoints) cannot drop an affected flow, because no flow is dropped.
+The universe may be pruned only with a recorded superset proof: an engine-produced set of flows
+whose path in baseline *and* candidate touches no changed entity, computed at the same effective
+state. **No pruning proof is accepted in Project Phase 4**; the full universe is evaluated, and a
+universe larger than the budget makes the check `NOT_EVALUATED (partial)`, never `NOT_APPLICABLE`.
+The Project Phase 2 rule below, which added a `FlowRequirement` only when its endpoints or providers
+were in the impact set, is kept as history; fixture `tests/fixtures/phase3_1/flow_scope_cases.json`
+(N1 – N4) shows it omits a flow broken by a transit firewall change.
+
+For other checks, a check is `NOT_APPLICABLE` only if its scope selector matches **no entity in the impact set** of the change. The impact set is: entities created, modified or deleted; plus, for `network`, `l2`, `routing` and `security_policy` scopes, every device whose config changed, every entity attached to a changed `Interface`, `Link`, `Vlan`, `Prefix` or `Zone`, and every `FlowRequirement` whose endpoints or providers are in the set; plus, for `plan` scope, the targets of any plan step. When in doubt (e.g. an entity of unknown kind), the check **is** applicable. A profile in which every gating check is `NOT_APPLICABLE` aggregates to `INCOMPLETE` (SIMULATION_FIDELITY §5.2 rule 6).
 
 ### 4.3 Preflight
 
@@ -113,7 +159,7 @@ Before queueing, the orchestrator asks the engine registry whether every applica
 
 ### 4.4 Execution and aggregation
 
-Order: F0 → F2 snapshot and coverage → F2 questions (L3, L2) → F1 with flow terms → F3 plan simulation → aggregation per [SIMULATION_FIDELITY §5.2](SIMULATION_FIDELITY.md): **FAIL > INCOMPLETE > UNKNOWN > PASS**. `PASS` requires every gating check to be `PASS` or `NOT_APPLICABLE`, with at least one `PASS`.
+Order: F0 → F2 snapshot and coverage → F2 questions (L3, L2) → F1 with flow terms → F3 plan simulation → aggregation per [SIMULATION_FIDELITY §5.2](SIMULATION_FIDELITY.md): **ERROR > FAIL (with witness) > INCOMPLETE (cancelled, missing, partial) > UNKNOWN > PASS**. `PASS` requires every planned gating check to have an accepted `PASS` or a proven `NOT_APPLICABLE`, with at least one `PASS`. The aggregate is computed once, when the run is sealed, and every surface projects that record.
 
 ```json
 {"check": "policy.newly_permitted", "verdict": "FAIL", "gating": true, "fidelity": "F2",

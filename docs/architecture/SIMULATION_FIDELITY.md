@@ -77,15 +77,18 @@ The levels are not a ranking of usefulness. Results combine levels. The envelope
     "not_evaluated": [{"check": "l2.stp", "reason": "engine not available in this deployment", "gating": false}],
     "coverage": {"reachability.declared_flows": {"evaluated": 40, "total": 40}, "spof.delta": {"evaluated": 415, "total": 415}},
     "pinned": {"profile_versions": {"network-change": 1}, "vendor_profiles": {"paloalto.panos.10": "1.3.0"}, "seed": 42},
-    "run_state": "completed | cancelled | budget_exhausted | engine_failure",
+    "run_state": "completed | cancelled | error",
+    "terminal": {"sealed_at": "…", "plan_digest": "sha256…", "result_set_digest": "sha256…", "attempt": 2},
     "cache_hits": ["reachability.declared_flows"],
     "generated_at": "…", "inputs_digest": "sha256…"
   },
-  "result": { "aggregate": "PASS | FAIL | UNKNOWN | INCOMPLETE", "checks": [ … ] }
+  "result": { "aggregate": "PASS | FAIL | UNKNOWN | INCOMPLETE | ERROR", "checks": [ … ] }
 }
 ```
 
-**Revision identity in the envelope.** `revision_id` identifies the history node that was analysed (who and when, ancestry). `manifest_id` identifies the content. Engines compute from content only, so cached engine results are keyed by `manifest_id` plus engine version plus parameters ([ADR-0002](adr/0002-revision-history-and-content-manifests.md)).
+**Revision identity in the envelope.** `revision_id` identifies the history node that was analysed (who and when, ancestry). `manifest_id` identifies the content. Engines compute from content only, so cached engine results are keyed by workspace, **effective-state digest** (manifest plus scenario overlay plus assumptions, §5.2.2), engine version and parameters ([ADR-0002](adr/0002-revision-history-and-content-manifests.md); corrected in Project Phase 3.1, SIM-01: a key of `manifest_id` alone returned pre-failure results after a simulated failure).
+
+**Project Phase 3.1 (ENG-01).** `run_state` has three terminal values; `budget_exhausted` and `engine_failure` are reasons on `NOT_EVALUATED` checks, not run states. `terminal` is the sealed record of §5.2.3, and every surface renders it unchanged.
 
 **Rendering rules.** (a) Approval and simulation views render fidelity, assumptions, unknowns and not-evaluated items adjacent to verdicts. (b) Exports and webhooks carry the envelope unchanged. (c) The UI never joins results with current model state; it fetches the referenced revision.
 
@@ -101,38 +104,95 @@ The levels are not a ranking of usefulness. Results combine levels. The envelope
 | `NOT_EVALUATED` | The check could not be fully evaluated: no available engine at an enabled fidelity (engine not deployed, vendor profile lacks the capability); the engine failed, crashed or timed out; the run was cancelled; or the budget was exhausted. **This includes partial coverage:** a check that evaluated less than 100 % of its scope and found no violation is `NOT_EVALUATED (partial: x/y)`, never `PASS`. |
 | `NOT_APPLICABLE` | The check's scope selector matches no entity that the change creates, modifies, deletes or affects, as computed by the conservative scoping rules of [CHANGE_VALIDATION §4.2](CHANGE_VALIDATION.md). Listed with the reason. |
 
-### 5.2 Aggregate verdict (corrected)
+### 5.2 Aggregate verdict (corrected in Project Phase 3.1: ENG-01)
 
-Evaluated over the profile's checks, in this order. **The first matching rule wins.**
+The aggregate is computed **once**, inside the transaction that seals the run (§5.2.3), over the
+**sealed check plan**: the set of gating and non-gating checks fixed when the run was created. A
+planned check with no accepted result is treated as `NOT_EVALUATED (missing)`. Rules are evaluated
+in this order; **the first matching rule wins.**
 
 | # | Condition | Aggregate |
 |---|---|---|
-| 1 | Any gating check is `FAIL` | **FAIL** |
-| 2 | Any gating check is `NOT_EVALUATED` | **INCOMPLETE** |
-| 3 | Any gating check is `UNKNOWN` | **UNKNOWN** |
-| 4 | All gating checks are `PASS` or `NOT_APPLICABLE`, and at least one gating check is `PASS` | **PASS** |
-| 5 | All gating checks are `NOT_APPLICABLE` (or the profile has no gating checks) | **INCOMPLETE** (with reason "nothing gating was evaluated") |
+| 1 | The run ended by a system error (orchestrator fault, integrity violation, seal failure) | **ERROR** |
+| 2 | Any gating check is `FAIL` **with a witness** | **FAIL** |
+| 3 | The run was cancelled | **INCOMPLETE** (reason `cancelled`) |
+| 4 | Any gating check is `NOT_EVALUATED`, partial, conflicting, or has no accepted result | **INCOMPLETE** |
+| 5 | Any gating check is `UNKNOWN` | **UNKNOWN** |
+| 6 | The plan has no gating checks, or every gating check is `NOT_APPLICABLE` | **INCOMPLETE** (reason `nothing gating was evaluated`) |
+| 7 | Every gating check is `PASS` or `NOT_APPLICABLE` with a recorded proof, and at least one is `PASS` | **PASS** |
 
 Consequences:
-- **Only rule 4 yields `PASS`.** A deployment without Batfish, or a device on a generic profile, can never produce `PASS` for a profile whose gating checks need F2. This corrects the first draft, where a gating `NOT_EVALUATED` fell through to `PASS` (Codex review comment on this file).
+- **Only rule 7 yields `PASS`.** A missing, late, rejected, partial, conflicting or cancelled result
+  can never produce `PASS` (fixture `tests/fixtures/phase3_1/verdict_truth_table.json`, T01 – T22).
+- A `FAIL` without a witness is rejected at publication and the check stays `NOT_EVALUATED`.
+- *(Project Phase 3.2)* A result whose verdict is not one of `PASS`, `FAIL`, `UNKNOWN`,
+  `NOT_EVALUATED`, `NOT_APPLICABLE` (exact strings) is rejected at publication as malformed. The
+  aggregator is defensive: a stored result with an invalid verdict, or a stored `FAIL` without a
+  witness, counts as `NOT_EVALUATED`, and an unknown run state yields `ERROR`. Invalid data can never
+  produce `PASS`.
+- Preflight binds each question ID to its scope cardinality. A zero-cardinality exemption also
+  records the selector evidence reference for that question in the sealed plan. A worker returning
+  `NOT_APPLICABLE` must echo that reference. A missing or mismatched proof leaves the question
+  unevaluated, including when another question in the same check passed.
+- A result carries integer counts `0 <= evaluated <= total` with `total` equal to the planned
+  cardinality. A positive verdict requires complete, nonempty coverage. One atomic answer can
+  supply its implicit 1/1. Multi-member questions require explicit coverage for success. Persist
+  the counts, proof reference, verdict, witness and digest. Compare all fields on retry and
+  validate them against the plan again when sealing. A witnessed violation can count with
+  positive partial coverage. A check with an empty question list uses its own sealed selector proof.
+- Two accepted results for the same check that disagree are a conflict; the check counts as
+  `NOT_EVALUATED (conflict)`. An identical replay of the same logical result is idempotent.
+- A gating `FAIL` outranks cancellation: a confirmed witness is valid evidence even in a cancelled run.
 - Non-gating `UNKNOWN`/`NOT_EVALUATED` results never change the aggregate. They are always listed.
 - **Verdicts are technical and never edited by humans.** There is no "waiver" that turns a verdict into `PASS`. Accepting a change whose aggregate is not `PASS` is a separate, audited **risk acceptance** in the change lifecycle ([CHANGE_VALIDATION §1.1](CHANGE_VALIDATION.md)). The verdict stays as computed in every report, export and webhook.
 
-### 5.2.1 Partial results, failures and cancellation (Project Phase 2 finalization: F-07, F-08, F-10)
+*History.* The Project Phase 2 table had five rules, no `ERROR`, no plan, no seal, and no treatment
+of missing results or cancellation in the aggregate itself. The Project Phase 3 review (finding
+ENG-01) showed that it could yield `PASS` for a cancelled run. Run on the Project Phase 3.1 truth
+table by a surface that recomputes from the results it has received, it differs from the corrected
+rule in ten cases. Seven are false `PASS` (T05, T07, T12, T13, T20, T21, T22). Three are `FAIL` where the
+corrected rule gives `PASS` after a sealed run or `INCOMPLETE` (T17, T18, T19).
+`SupersededRuleTest` in `tests/test_p31_verdict_and_fencing.py` reproduces this.
+
+### 5.2.1 Partial results, failures and cancellation (Project Phase 2 finalization: F-07, F-08, F-10; revised Project Phase 3.1)
 
 | Situation | Check verdict | Effect on aggregate |
 |---|---|---|
 | A violation was found before coverage completed | `FAIL` with witness, coverage recorded | `FAIL` (a confirmed witness is valid evidence) |
 | Coverage < 100 % and no violation found (budget, sampling, partial timeouts) | `NOT_EVALUATED (partial x/y)` | `INCOMPLETE` if gating |
 | Engine unavailable, crashed, OOM, timed out | `NOT_EVALUATED (engine-failure: <reason>)` | `INCOMPLETE` if gating |
+| Planned check with no accepted result at seal time | `NOT_EVALUATED (missing)` | `INCOMPLETE` if gating |
+| Result arrives after the run is terminal, from a stale attempt, or for an unplanned check | rejected and logged; not a check verdict | none |
 | Run cancelled by user or system | Completed checks keep their verdicts; others `NOT_EVALUATED (cancelled)` | `INCOMPLETE` unless a gating `FAIL` exists |
+| Orchestrator or seal failure | run state `ERROR` | `ERROR` |
 | Input not interpretable | `UNKNOWN` | `UNKNOWN` if gating (after FAIL and INCOMPLETE rules) |
 
-No path from an unavailable engine, unsupported capability, missing configuration, exhausted budget, cancellation or partial analysis can yield `PASS`. Every check result carries `coverage = {evaluated, total}`. `PASS` requires `evaluated == total`.
+No path from an unavailable engine, unsupported capability, missing configuration, exhausted budget, cancellation, missing result or partial analysis can yield `PASS`. Every check result carries `coverage = {evaluated, total}`. `PASS` requires `evaluated == total > 0` for the planned scope.
 
-### 5.2.2 Run pinning and cross-engine consistency (F-09)
+### 5.2.2 Run pinning, effective state and cross-engine consistency (F-09; revised Project Phase 3.1: SIM-01)
 
 At creation, a run pins its manifests, engine versions and digests, profile and vendor-profile versions, assumption set and seed. All engines in the run read only the pinned manifests. An engine upgraded or re-registered during the run does not affect it. If a pinned engine becomes unavailable, its pending checks become `NOT_EVALUATED (engine-failure)`. Results from different manifests or engine versions are never combined in one aggregate.
+
+Within a scenario run, pinning the manifest is not enough: simulated events change the state engines
+must answer about. Every engine request and result is therefore bound to the **effective-state
+digest** `sha256(canonical{manifest, overlay, assumptions})`, where the overlay is the set of
+simulated state facts (link down, process stopped, route withdrawn) in force at that simulated
+instant. The **result identity** is `(question, effective-state digest, engine id and version)`.
+A result is cached, reused and accepted only under that identity; a result computed for a different
+digest is stale and rejected. The event-kernel contract that produces and consumes these digests is
+in [SIMULATION_ENGINE §5.2](SIMULATION_ENGINE.md).
+
+### 5.2.3 Single authoritative terminal state (Project Phase 3.1: ENG-01)
+
+- A run has exactly one terminal record: `{state ∈ COMPLETED | CANCELLED | ERROR, aggregate, sealed_at, plan digest, result set digest}`.
+- Every transition to a terminal state is a single compare-and-set from `RUNNING` inside one
+  transaction that also computes the aggregate (§5.2) from the accepted results. Cancellation,
+  finalization and system error race through the same compare-and-set; exactly one wins and the
+  others observe the sealed record.
+- After the seal, no result, event or effect for the run is accepted
+  ([TARGET_ARCHITECTURE §6.2](TARGET_ARCHITECTURE.md)).
+- API, CLI exit code (§5.4), report, export, webhook and UI are **projections** of the sealed record
+  and never recompute a verdict.
 
 ### 5.3 Preflight
 
@@ -140,7 +200,7 @@ Before a validation or scenario run is queued, the orchestrator computes which g
 
 ### 5.4 CLI exit codes
 
-`0` PASS · `1` FAIL · `2` UNKNOWN · `3` INCOMPLETE · `10` usage or system error. There is no flag that maps a non-`PASS` aggregate to exit code 0.
+`0` PASS · `1` FAIL · `2` UNKNOWN · `3` INCOMPLETE · `10` usage error or run `ERROR`. There is no flag that maps a non-`PASS` aggregate to exit code 0.
 
 ## 6. Determinism and reproducibility
 

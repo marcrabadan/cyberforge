@@ -1,14 +1,14 @@
 #!/bin/sh
-# Final-stage runtime library policy. Vendor packages are preferred; the local signed
-# sqlite-libs backport is installed only while the vendor package is below the floor.
-# Floors are minimums, never exact pins, so a newer vendor release cannot be downgraded
-# and does not break the build.
+# Final-stage runtime library policy (bind-mounted at build time, not copied into the image).
+#  * OpenSSL comes from vendor packages, at or above a minimum version (never an exact pin).
+#  * SQLite is NOT shipped (REL-01, D-14). The production image uses PostgreSQL only. Python's
+#    runtime-dependency virtual package is re-declared without libsqlite3, which removes
+#    sqlite-libs through the package manager (so the package database stays accurate for SBOM
+#    and scanners), and the CPython sqlite3 module and its extension are removed.
 set -eu
 OPENSSL_FLOOR=3.5.10
-SQLITE_FLOOR=3.54.1
-SQLITE_BACKPORT=sqlite-libs-3.54.1-r100
-BACKPORTS=${BACKPORTS:-/tmp/backports}
-BACKPORT_KEYS=${BACKPORT_KEYS:-/tmp/backport-keys}
+PYLIB=$(python -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')
+DYNLOAD=$(python -c 'import sysconfig; print(sysconfig.get_path("platstdlib"))')/lib-dynload
 
 installed_version() {  # upstream version of an installed package, e.g. 3.5.10
   apk info -v 2>/dev/null | sed -n "s/^$1-\([0-9][0-9.]*\)-r[0-9][0-9]*\$/\1/p" | head -n 1
@@ -25,28 +25,38 @@ if apk info -v | grep -Eq '^(libcrypto3|libssl3)-.*-r100$'; then
 fi
 echo "PASS: vendor OpenSSL $openssl >= $OPENSSL_FLOOR"
 
-sqlite=$(installed_version sqlite-libs)
-if [ -n "$sqlite" ] && at_least "$sqlite" "$SQLITE_FLOOR"; then
-  echo "PASS: vendor sqlite-libs $sqlite >= $SQLITE_FLOOR; local backport not needed"
-else
-  echo "INFO: vendor sqlite-libs ${sqlite:-absent} is below $SQLITE_FLOOR; installing signed local backport"
-  (cd "$BACKPORTS" && sha256sum -c SHA256SUMS)
-  cp "$BACKPORT_KEYS"/*.rsa.pub /etc/apk/keys/
-  apk add --no-cache "$BACKPORTS/$SQLITE_BACKPORT.apk"
-  for key in "$BACKPORT_KEYS"/*.rsa.pub; do rm "/etc/apk/keys/${key##*/}"; done
-  apk info -v | grep -Fx "$SQLITE_BACKPORT"
+# Remove SQLite.
+if apk info -e .python-rundeps >/dev/null 2>&1; then
+  deps=$(apk info -R .python-rundeps 2>/dev/null | grep '^so:' | grep -v '^so:libsqlite3\.' || true)
+  test -n "$deps" || { echo "FAIL: could not read .python-rundeps dependencies" >&2; exit 1; }
+  # shellcheck disable=SC2086
+  apk add --no-network --no-cache --virtual .python-rundeps $deps
 fi
+if apk info -e sqlite-libs >/dev/null 2>&1; then
+  apk del --no-network --no-cache sqlite-libs
+fi
+rm -f "$DYNLOAD"/_sqlite3*.so
+rm -rf "$PYLIB/sqlite3"
 
-# Verify what Python actually loads, with messages that name the failing condition.
+# Verify what is shipped and what Python loads, with messages that name the failing condition.
+if apk info -v 2>/dev/null | grep -qi sqlite; then
+  echo "FAIL: a SQLite package is still installed" >&2; apk info -v | grep -i sqlite >&2; exit 1
+fi
+found=$(find / -xdev \( -path /proc -o -path /sys \) -prune -o \( -name 'libsqlite3*' -o -name '_sqlite3*' -o -name sqlite3 \) -print)
+test -z "$found" || { echo "FAIL: SQLite files remain: $found" >&2; exit 1; }
 python -c '
-import re, shutil, sqlite3, ssl, sys
+import re, ssl, sys
 v = lambda s: tuple(int(x) for x in s.split("."))
-# OPENSSL_VERSION_INFO encodes OpenSSL 3.x as (major, minor, 0, patch, status), e.g. 3.5.10 ->
-# (3, 5, 0, 10, 0), so its first three fields never carry the patch level. Parse the version string.
+# OPENSSL_VERSION_INFO encodes OpenSSL 3.x as (major, minor, 0, patch, status), so parse the string.
 m = re.match(r"OpenSSL (\d+\.\d+\.\d+)", ssl.OPENSSL_VERSION)
 assert m, "unrecognized OpenSSL version string: " + ssl.OPENSSL_VERSION
 assert v(m.group(1)) >= v(sys.argv[1]), "loaded " + ssl.OPENSSL_VERSION + " < " + sys.argv[1]
-assert sqlite3.sqlite_version_info >= v(sys.argv[2]), "loaded SQLite " + sqlite3.sqlite_version + " < " + sys.argv[2]
-assert shutil.which("sqlite3") is None, "sqlite3 CLI must not be installed"
-print("PASS: loaded", ssl.OPENSSL_VERSION, "and SQLite", sqlite3.sqlite_version)
-' "$OPENSSL_FLOOR" "$SQLITE_FLOOR"
+try:
+    import sqlite3  # noqa: F401
+except ImportError:
+    pass
+else:
+    raise AssertionError("sqlite3 is importable; the image must not ship SQLite")
+import ctypes, lzma, bz2, zlib, uuid, readline  # the remaining runtime dependencies still load
+print("PASS: loaded", ssl.OPENSSL_VERSION, "and no SQLite")
+' "$OPENSSL_FLOOR"

@@ -3,7 +3,6 @@ import binascii
 import hashlib
 import hmac
 import os
-import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4

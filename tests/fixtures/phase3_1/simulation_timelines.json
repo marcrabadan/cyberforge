@@ -1,0 +1,29 @@
+{
+  "_contract": "SIM-01. Hand-computed half-open service intervals. These cases use one provider that requires every listed flow. Missing decisive evidence yields NOT_EVALUATED, and uninterpretable decisive input yields UNKNOWN.",
+  "single_path": {
+    "_diagram": "A -L1- R -L2- B. Only transit path for both directions.",
+    "links": {"L1": ["A", "R"], "L2": ["R", "B"]},
+    "flows": [{"id": "Q1", "src": "A", "dst": "B", "proto": "tcp", "port": 5432},
+              {"id": "Q2", "src": "B", "dst": "A", "proto": "tcp", "port": 5432}],
+    "events": [{"t": 10, "kind": "link_down", "target": "L2"}, {"t": 20, "kind": "link_up", "target": "L2"}],
+    "horizon": 30,
+    "expect": {
+      "intervals": [[0, 10, "UP"], [10, 20, "DOWN"], [20, 30, "UP"]],
+      "digest_relations": {"t0_equals_t20": true, "t0_equals_t10": false},
+      "timeout_at_10_intervals": [[0, 10, "UP"], [10, 20, "NOT_EVALUATED"], [20, 30, "UP"]],
+      "naive_manifest_cache_intervals": [[0, 30, "UP"]]
+    }
+  },
+  "alternate_path": {
+    "_diagram": "A -L1- R -L2- B and A -L3- R2 -L4- B. At t=20 L2 returns and L4 fails at the same instant.",
+    "links": {"L1": ["A", "R"], "L2": ["R", "B"], "L3": ["A", "R2"], "L4": ["R2", "B"]},
+    "flows": [{"id": "Q1", "src": "A", "dst": "B", "proto": "tcp", "port": 5432}],
+    "events": [{"t": 20, "kind": "link_down", "target": "L4"}, {"t": 10, "kind": "link_down", "target": "L2"}, {"t": 20, "kind": "link_up", "target": "L2"}],
+    "horizon": 30,
+    "expect": {
+      "intervals": [[0, 30, "UP"]],
+      "epoch_states": [[0, "UP"], [10, "UP"], [20, "UP"]],
+      "sequential_application_would_show": "a zero-length DOWN at t=20 if L4 were applied and evaluated before L2"
+    }
+  }
+}

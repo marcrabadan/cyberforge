@@ -1,6 +1,6 @@
 # Migration strategy
 
-**Status:** Proposed. Revised in the corrective review (revision/manifest separation, training migration in Increment 7, key setup). **Related:** [FEATURE_DECISIONS](../product/FEATURE_DECISIONS.md), [INFRASTRUCTURE_DOMAIN_MODEL §6](../architecture/INFRASTRUCTURE_DOMAIN_MODEL.md), [IMPLEMENTATION_ROADMAP](IMPLEMENTATION_ROADMAP.md).
+**Status:** Proposed. Revised in the corrective review (revision/manifest separation, training migration in Increment 7, key setup) and in Project Phase 3.1 (DATA-03: capture fencing, write preservation on rollback, explicit gate; §3.1, §7). **Related:** [FEATURE_DECISIONS](../product/FEATURE_DECISIONS.md), [INFRASTRUCTURE_DOMAIN_MODEL §6](../architecture/INFRASTRUCTURE_DOMAIN_MODEL.md), [IMPLEMENTATION_ROADMAP](IMPLEMENTATION_ROADMAP.md).
 
 ## 1. Principles
 
@@ -34,6 +34,35 @@ Tool: `cyberforge migrate-project --project <id> [--dry-run]` (worker job). Step
 8. Mark the legacy project `migrated_to=<workspace>` and read-only for model routes.
 
 **Not migrated into the model:** labs, missions, incidents, recovery runs, learning data and regression plans. They stay in `legacy_projects`, served by the frozen `exercises` module, until Increment 7 migrates teams, learning paths, competency records and exercise history into professional training (AC-7.4). Regression plans are converted into **invariant suggestions** (`service_survives` for each plan failure) that the user can accept.
+
+### 3.1 Capture, cutover and write-preservation contract (Project Phase 3.1: DATA-03)
+
+The Project Phase 3 review (DATA-03) found that a v1 edit made between capture and cutover, or a
+v2-only edit made after cutover, could disappear: there was no source-generation check, and the
+documented rollback deleted the new workspace. The corrected contract:
+
+1. **Capture with a source generation.** Step 1 records the legacy document's version counter
+   (`legacy_projects.generation`, incremented by every v1 write) and the document digest.
+2. **Fenced cutover.** Step 8 is a single transaction that locks the legacy row, requires the
+   generation and digest captured in step 1, sets `migrated_to` and read-only, and publishes the
+   workspace's branch head. On mismatch, nothing is published, the staged workspace is discarded and
+   the migration restarts from step 1. An edit during capture is therefore either in the migrated
+   history or causes a restart; it is never lost.
+3. **Completeness, not only equivalence.** Verification compares every snapshot alias → revision,
+   entity counts per kind, the input digest of each revision and the latest legacy edit time, in
+   addition to the single-failure F1 equivalence of step 6.
+4. **Write journal after cutover.** Every v2 write to a migrated workspace is a change set and
+   revision, so it is already journalled. While the migration is reversible (until the operator
+   confirms it), the API also records each acknowledged v2 write in an exportable reverse journal
+   (`migration_journal`: change-set ID, ops, resulting manifest).
+5. **Interrupted migration.** A crash before cutover leaves the legacy project editable and the
+   staged workspace unpublished; it is discarded on restart.
+
+**Gate (explicit, closed).** Migration of customer or legacy project data is **not** part of
+Project Phase 4, which uses synthetic data only. The gate opens only when all of the following hold:
+AC-O.17 passes on PostgreSQL with an interleaved v1 edit during capture, an interrupted migration,
+a v2 edit after cutover and a rollback; the reverse journal round-trips; and the authorized owner
+approves the migration procedure. Until then `migrate-project` is not shipped in any release.
 
 ## 4. API and UI migration
 
@@ -71,7 +100,8 @@ For each feature marked **REMOVE** in FEATURE_DECISIONS:
 | Change | Rollback |
 |---|---|
 | Increment 0 fixes | Standard release rollback; no data shape change except added digests (ignored by older code) |
-| Project migration | Delete the workspace; un-mark the legacy project (legacy data untouched) |
+| Project migration (corrected in Project Phase 3.1) | Before cutover: discard the staged workspace. After cutover: **never delete** the workspace. Replay the reverse journal (§3.1 item 4) into the legacy document as a new legacy generation, verify that every acknowledged v2 write is present, then un-mark the legacy project. The workspace is retained read-only and exportable for one release. *(The Project Phase 2 rule "delete the workspace" discarded acknowledged v2 writes.)* |
+| Schema migrations (Project Phase 3.1) | Expand → dual-write or backfill → verify → contract. Every step is reversible until the contract step; the contract step ships only in a later release than its expand step, so a rollback never loses a column that holds acknowledged writes (AC-O.17). |
 | v1 freeze (S3) | Feature flag `CYBERFORGE_V1_WRITES=enabled` for one release |
 | RLS enforcement | Policy mode back to permissive (logged) |
 

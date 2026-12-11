@@ -1,0 +1,277 @@
+{
+  "_contract": "NET-01. CHANGE_VALIDATION \u00a74.2 (corrected, Project Phase 3.1). Topology, flows and every expected value were written by hand. Paths were traced manually on the diagram below.",
+  "_diagram": "C1 - S1 - FW1 - R1 - A1 ; C2 - R1 ; R1 - NTP1 ; FW1 - R2 - DB1. FW1 filters (first match, default deny). Other nodes forward everything.",
+  "flows": [
+    {
+      "id": "F1",
+      "kind": "required",
+      "src": "C1",
+      "dst": "A1",
+      "proto": "tcp",
+      "port": 443
+    },
+    {
+      "id": "F2",
+      "kind": "prohibited",
+      "src": "C1",
+      "dst": "DB1",
+      "proto": "tcp",
+      "port": 5432
+    },
+    {
+      "id": "F3",
+      "kind": "required",
+      "src": "FW1",
+      "dst": "NTP1",
+      "proto": "udp",
+      "port": 123
+    },
+    {
+      "id": "F4",
+      "kind": "required",
+      "src": "C2",
+      "dst": "A1",
+      "proto": "tcp",
+      "port": 443
+    }
+  ],
+  "baseline": {
+    "links": [
+      [
+        "C1",
+        "S1"
+      ],
+      [
+        "S1",
+        "FW1"
+      ],
+      [
+        "FW1",
+        "R1"
+      ],
+      [
+        "R1",
+        "A1"
+      ],
+      [
+        "C2",
+        "R1"
+      ],
+      [
+        "R1",
+        "NTP1"
+      ],
+      [
+        "FW1",
+        "R2"
+      ],
+      [
+        "R2",
+        "DB1"
+      ]
+    ],
+    "acls": {
+      "FW1": [
+        {
+          "src": "C1",
+          "dst": "A1",
+          "port": 443,
+          "action": "permit"
+        },
+        {
+          "src": "C1",
+          "dst": "DB1",
+          "port": 5432,
+          "action": "deny"
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "N1",
+      "why": "transit-only policy edit on FW1; neither endpoint of F1 changes",
+      "candidate_patch": {
+        "acls": {
+          "FW1": [
+            {
+              "src": "C1",
+              "dst": "DB1",
+              "port": 5432,
+              "action": "deny"
+            }
+          ]
+        }
+      },
+      "changed_entities": [
+        "FW1"
+      ],
+      "expect": {
+        "legacy_universe": [
+          "F3"
+        ],
+        "universe_flows": [
+          "F1",
+          "F2",
+          "F3",
+          "F4"
+        ],
+        "results": {
+          "F1": {
+            "baseline": "PASS",
+            "candidate": "FAIL"
+          },
+          "F2": {
+            "baseline": "PASS",
+            "candidate": "PASS"
+          },
+          "F3": {
+            "baseline": "PASS",
+            "candidate": "PASS"
+          },
+          "F4": {
+            "baseline": "PASS",
+            "candidate": "PASS"
+          }
+        },
+        "gating_candidate": "FAIL",
+        "legacy_gating_candidate": "PASS"
+      }
+    },
+    {
+      "id": "N2",
+      "why": "new S1-R2 link opens a prohibited path that bypasses FW1; endpoints C1 and DB1 are unchanged",
+      "candidate_patch": {
+        "add_links": [
+          [
+            "S1",
+            "R2"
+          ]
+        ]
+      },
+      "changed_entities": [
+        "S1",
+        "R2",
+        "link:S1-R2"
+      ],
+      "expect": {
+        "legacy_universe": [],
+        "universe_flows": [
+          "F1",
+          "F2",
+          "F3",
+          "F4"
+        ],
+        "results": {
+          "F1": {
+            "baseline": "PASS",
+            "candidate": "PASS"
+          },
+          "F2": {
+            "baseline": "PASS",
+            "candidate": "FAIL"
+          },
+          "F3": {
+            "baseline": "PASS",
+            "candidate": "PASS"
+          },
+          "F4": {
+            "baseline": "PASS",
+            "candidate": "PASS"
+          }
+        },
+        "gating_candidate": "FAIL",
+        "legacy_gating_candidate": "NOT_APPLICABLE"
+      }
+    },
+    {
+      "id": "N3",
+      "why": "transit link FW1-R1 fails with no configuration change; the Phase 2 rule's 'entities attached to a changed Link' selects FW1 and R1",
+      "candidate_patch": {
+        "down_links": [
+          [
+            "FW1",
+            "R1"
+          ]
+        ]
+      },
+      "changed_entities": [
+        "FW1",
+        "R1"
+      ],
+      "expect": {
+        "legacy_universe": [
+          "F3"
+        ],
+        "universe_flows": [
+          "F1",
+          "F2",
+          "F3",
+          "F4"
+        ],
+        "results": {
+          "F1": {
+            "baseline": "PASS",
+            "candidate": "FAIL"
+          },
+          "F2": {
+            "baseline": "PASS",
+            "candidate": "PASS"
+          },
+          "F3": {
+            "baseline": "PASS",
+            "candidate": "FAIL"
+          },
+          "F4": {
+            "baseline": "PASS",
+            "candidate": "PASS"
+          }
+        },
+        "gating_candidate": "FAIL",
+        "legacy_gating_candidate": "FAIL",
+        "legacy_omits_failing": [
+          "F1"
+        ]
+      }
+    },
+    {
+      "id": "N4",
+      "why": "search budget of one step: completeness cannot be shown, so the gate is INCOMPLETE, never PASS",
+      "candidate_patch": {},
+      "changed_entities": [
+        "FW1"
+      ],
+      "budget": 1,
+      "expect": {
+        "legacy_universe": [
+          "F3"
+        ],
+        "universe_flows": [
+          "F1",
+          "F2",
+          "F3",
+          "F4"
+        ],
+        "results": {
+          "F1": {
+            "baseline": "NOT_EVALUATED",
+            "candidate": "NOT_EVALUATED"
+          },
+          "F2": {
+            "baseline": "NOT_EVALUATED",
+            "candidate": "NOT_EVALUATED"
+          },
+          "F3": {
+            "baseline": "NOT_EVALUATED",
+            "candidate": "NOT_EVALUATED"
+          },
+          "F4": {
+            "baseline": "NOT_EVALUATED",
+            "candidate": "NOT_EVALUATED"
+          }
+        },
+        "gating_candidate": "INCOMPLETE"
+      }
+    }
+  ]
+}

@@ -98,16 +98,20 @@ In controller mode, recovery exercises can create one benign Deployment per scen
 | Mode | Database | Authentication | Labs |
 | --- | --- | --- | --- |
 | Local development | SQLite by default | Operator token or configured principals | Logical simulation |
-| OrbStack development | SQLite or PostgreSQL | Development bearer authentication | Fixed Jobs; controller mode supports per-asset Deployments |
+| OrbStack development | PostgreSQL (the container image ships no SQLite) | Development bearer authentication | Fixed Jobs; controller mode supports per-asset Deployments |
 | Production profile | PostgreSQL with verified TLS | OIDC access tokens | Logical by default; optional validated controller |
 
 ### OrbStack (no kind)
 
 Install Docker, Helm and kubectl, and enable Kubernetes in OrbStack. Select the local context:
 
+The container image ships no SQLite, so provision PostgreSQL first and create a Secret in the
+`cyberforge` namespace with key `url` containing the connection string:
+
 ```bash
 kubectl config use-context orbstack
 export CYBERFORGE_TOKEN="$(openssl rand -hex 32)"
+export CYBERFORGE_DATABASE_SECRET=cyberforge-postgres
 ./scripts/run.sh
 ```
 
@@ -119,10 +123,10 @@ kubectl --context orbstack -n cyberforge port-forward svc/cyberforge 8000:8000
 
 Open http://127.0.0.1:8000 and use the token from the first terminal. The script refuses to run when the current Kubernetes context does not match ORB_CONTEXT (default: orbstack).
 
-For the independent controller, first provision PostgreSQL and create a Secret in the cyberforge namespace with key `url` containing the connection string. Then set:
+For the independent controller, also set:
 
 ```bash
-export CYBERFORGE_DATABASE_SECRET=cyberforge-postgres
+export CYBERFORGE_LAB_CONTROLLER=1
 ./scripts/run.sh
 ```
 
@@ -168,8 +172,8 @@ Keep `labMode: local` until the dedicated lab namespace, admission controls, net
 | CYBERFORGE_ENV | development (default) or production |
 | CYBERFORGE_TOKEN | Local development operator token |
 | CYBERFORGE_PRINCIPALS_JSON | Optional development bearer principals and roles |
-| CYBERFORGE_DB | SQLite path (default cyberforge.db) |
-| CYBERFORGE_DATABASE_URL | PostgreSQL DSN; mandatory with verified TLS in production |
+| CYBERFORGE_DB | SQLite path for source installs (default cyberforge.db); not available in the container image, which ships no SQLite |
+| CYBERFORGE_DATABASE_URL | PostgreSQL DSN; required by the container image and the Helm chart; verified TLS in production |
 | CYBERFORGE_OIDC_ISSUER / AUDIENCE / JWKS_URL | OIDC configuration; each name uses the CYBERFORGE_OIDC_ prefix |
 | CYBERFORGE_LAB_MODE | local, kubernetes (development), or controller |
 | CYBERFORGE_OLLAMA_MODEL | Optional local mentor model; disabled in production |
@@ -278,7 +282,7 @@ Redundancy assumes that the remaining members have enough capacity and fail over
 
 ### SQLite to PostgreSQL migration
 
-Stop all writers, back up SQLite, set CYBERFORGE_DATABASE_URL to the destination and initialize its schema. Validate, then apply:
+Run this from a source install (the container image ships no SQLite). Stop all writers, back up SQLite, set CYBERFORGE_DATABASE_URL to the destination and initialize its schema. Validate, then apply:
 
 ```bash
 python -m cyberforge.migrate /path/to/cyberforge.db
@@ -310,6 +314,12 @@ helm lint helm/cyberforge
 
 For PostgreSQL-specific tests, point CYBERFORGE_DATABASE_URL at a disposable test database, not production.
 
+The application, protocol lab and CI use the runtime versions in `requirements-constraints.txt`.
+Refresh the constraints from a clean Python 3.12 environment and exercise API requests, the
+PostgreSQL suite, the controller and the security scan together. FastAPI's request telemetry
+depends on the OpenTelemetry logger API. Both packages may install successfully even when
+their call signatures differ.
+
 With a local server running:
 
 ```bash
@@ -335,7 +345,7 @@ Incident Command Center: four authored advanced scenarios plus snapshot-based cu
 Scenario Studio supports manual authoring and optional local Ollama drafting of bounded text-only scenarios. Explicit human review is required before publication; published drafts use a selected immutable snapshot and the fixed defensive engine. AI authoring is off by default in production; an operator may configure a trusted HTTPS model gateway and explicit consent. Manual authoring remains available. Collaborative incidents support facilitator, commander, analyst, containment, recovery and observer roles, explicit same-tenant membership by subject ID, attributed decisions, optimistic revisions and separate team scores. Refresh shared exercises to see other decisions. Six fictional sector labs cover industrial continuity, payment integrity, financial fraud, electric utility, healthcare and water utility continuity; restoration requires sector-specific authorization gates. See [P4–P5 guide](docs/sector-training.md).
 
 ## 0.8 enterprise simulation (P6–P11)
-Fixed HTTP services with real DNS loopback and SQLite checks, local queue and identity fixtures in controller recovery mode; adaptive logical incident pressure, 12 additional authored incidents, snapshot resilience scoring, searchable synthetic SOC events and evidence notes, baseline/candidate design comparison with explicit alternative dependencies, and instructor-managed learning paths with historical personal results. See [enterprise simulation guide](docs/enterprise-training.md). Real cluster isolation and browser validation remain release gates. These are bounded training models, not actual enterprise protocols for every service, live attacks, or verified security certifications.
+Fixed HTTP services with real DNS loopback and in-memory database checks, local queue and identity fixtures in controller recovery mode; adaptive logical incident pressure, 12 additional authored incidents, snapshot resilience scoring, searchable synthetic SOC events and evidence notes, baseline/candidate design comparison with explicit alternative dependencies, and instructor-managed learning paths with historical personal results. See [enterprise simulation guide](docs/enterprise-training.md). Real cluster isolation and browser validation remain release gates. These are bounded training models, not actual enterprise protocols for every service, live attacks, or verified security certifications.
 
 ## 0.9 validation and real protocol lab
 Run `./scripts/protocol-lab.sh` to exercise real disposable PostgreSQL SQL, RabbitMQ AMQP, and Keycloak OIDC services on an internal Docker network. No host ports are exposed. The normalized JSONL output can be imported into an incident in SOC Investigation Workspace with explicit authorization and source provenance. The existing Kubernetes recovery pods still use bounded service fixtures; the real-protocol suite is a separate disposable lab, not a live replacement in every recovery exercise. Resilience now evaluates every supported asset for single-failure impact. CI adds Chromium UI tests, database backup/restore and a disposable k3d isolation and controller lifecycle check (not kind). Run `./scripts/verify_isolation.sh --context orbstack --confirm-disposable` against a disposable local environment; requires kubectl, Helm and Python with PyYAML. See docs/validation.md for release boundaries.

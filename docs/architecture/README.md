@@ -1,6 +1,6 @@
 # CyberForge target specification: reading guide
 
-**Status:** Proposed. **Under corrective review in PR #7; not approved.** Baseline revision `b6cc1b8` (1.0.0-rc.1 plus the independent audit in `docs/audit/`). The corrective review resolved the Codex findings and restored the product identity ([ARCHITECTURE_REVIEW_RESOLUTION](ARCHITECTURE_REVIEW_RESOLUTION.md)). Independent approval is still pending, and decision D-01 (master specification text) is open.
+**Status:** Proposed. **Under corrective review in PR #7; not approved.** Baseline revision `b6cc1b8` (1.0.0-rc.1 plus the independent audit in `docs/audit/`). The corrective review resolved the Codex findings and restored the product identity ([ARCHITECTURE_REVIEW_RESOLUTION](ARCHITECTURE_REVIEW_RESOLUTION.md)). Independent approval is still pending. Decision D-01 was resolved on 2026-12-03 by adopting the brief-stated baseline in place of a master specification (alternative (a)).
 
 **Product identity:** CyberForge is an **Enterprise Infrastructure Simulation, Architecture Validation and Cyber Defence Platform** ([MASTER_SPEC_RECONCILIATION](MASTER_SPEC_RECONCILIATION.md)). Change validation is a primary commercial workflow, and infrastructure simulation is a fundamental capability.
 

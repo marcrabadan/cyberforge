@@ -1,3 +1,4 @@
+{{- if not .Values.databaseSecret }}{{ fail "databaseSecret is required: the image ships no SQLite, so the chart needs PostgreSQL" }}{{ end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -70,7 +71,7 @@ metadata:
 spec:
   replicas: {{ .Values.replicas }}
   strategy:
-    type: {{ if .Values.databaseSecret }}RollingUpdate{{ else }}Recreate{{ end }}
+    type: RollingUpdate
   selector:
     matchLabels:
       app: {{ .Release.Name }}
@@ -140,13 +141,11 @@ spec:
                   key: principals.json
             {{- end }}
             {{- end }}
-            {{- if .Values.databaseSecret }}
             - name: CYBERFORGE_DATABASE_URL
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.databaseSecret }}
                   key: url
-            {{- end }}
             {{- if .Values.aiProviders.configSecret }}
             - name: CYBERFORGE_AI_PROVIDERS_JSON
               valueFrom:
@@ -213,18 +212,9 @@ spec:
               path: /health
               port: 8000
           volumeMounts:
-            {{- if not .Values.databaseSecret }}
-            - name: data
-              mountPath: /data
-            {{- end }}
             - name: tmp
               mountPath: /tmp
       volumes:
-        {{- if not .Values.databaseSecret }}
-        - name: data
-          persistentVolumeClaim:
-            claimName: {{ .Values.claimName }}
-        {{- end }}
         - name: tmp
           emptyDir: {}
 ---

@@ -30,4 +30,4 @@ fi
 if helm status cyberforge --kube-context "$context" -n cyberforge >/dev/null 2>&1; then
   helm uninstall cyberforge --kube-context "$context" -n cyberforge
 fi
-echo "Persistent volume and secret retained intentionally. Active run records may reconcile if controller is restarted."
+echo "PostgreSQL data and secrets retained intentionally. Active run records may reconcile if controller is restarted."
