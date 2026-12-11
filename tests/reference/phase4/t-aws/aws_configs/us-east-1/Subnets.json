@@ -11,7 +11,15 @@
      "Key": "Name",
      "Value": "subnet-web"
     }
-   ]
+   ],
+   "OwnerId": "111122223333",
+   "MapPublicIpOnLaunch": false,
+   "AvailableIpAddressCount": 250,
+   "SubnetArn": "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-web",
+   "DefaultForAz": false,
+   "AvailabilityZoneId": "use1-az1",
+   "Ipv6CidrBlockAssociationSet": [],
+   "AssignIpv6AddressOnCreation": false
   },
   {
    "SubnetId": "subnet-app",
@@ -24,7 +32,15 @@
      "Key": "Name",
      "Value": "subnet-app"
     }
-   ]
+   ],
+   "OwnerId": "111122223333",
+   "MapPublicIpOnLaunch": false,
+   "AvailableIpAddressCount": 250,
+   "SubnetArn": "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-app",
+   "DefaultForAz": false,
+   "AvailabilityZoneId": "use1-az1",
+   "Ipv6CidrBlockAssociationSet": [],
+   "AssignIpv6AddressOnCreation": false
   },
   {
    "SubnetId": "subnet-db",
@@ -37,7 +53,15 @@
      "Key": "Name",
      "Value": "subnet-db"
     }
-   ]
+   ],
+   "OwnerId": "111122223333",
+   "MapPublicIpOnLaunch": false,
+   "AvailableIpAddressCount": 250,
+   "SubnetArn": "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-db",
+   "DefaultForAz": false,
+   "AvailabilityZoneId": "use1-az1",
+   "Ipv6CidrBlockAssociationSet": [],
+   "AssignIpv6AddressOnCreation": false
   }
  ]
 }

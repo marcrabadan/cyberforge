@@ -10,7 +10,8 @@
      "State": "attached"
     }
    ],
-   "Tags": []
+   "Tags": [],
+   "AmazonSideAsn": 64512
   }
  ]
 }

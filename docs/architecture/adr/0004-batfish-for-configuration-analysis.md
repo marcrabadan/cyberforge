@@ -1,6 +1,6 @@
 # ADR-0004: Batfish as the L3 configuration-analysis engine (one engine among several)
 
-**Status:** Proposed. **Conditional on spike S1–S5, which has NOT been performed.** · **Date:** 2026-12-02 · **Revised:** Project Phase 2 finalization (verified project-activity facts; spike specification) · **Owner:** Architecture + Network engineering
+**Status:** Proposed. **Conditional on spikes S1–S5. Executed 2026-12-11 in Project Phase 4: [result record](../../reviews/spikes/S1-S5-H1-2026-12-11.md). G1–G8 pass with conditions, G9 partial. Acceptance (D-09) is still the owner's decision.** · **Date:** 2026-12-02 · **Revised:** Project Phase 2 finalization (verified project-activity facts; spike specification) · **Owner:** Architecture + Network engineering
 
 ## Context
 UC-02/03/04 require routing, ACL/firewall, NAT and reachability computed from vendor configurations, plus base-vs-candidate differential analysis. CyberForge has no network model (audit A2). The corrective review required that CyberForge not become "a frontend around Batfish".
@@ -39,6 +39,20 @@ Steady state only (no timing); no L2/STP answers; parse coverage varies by vendo
 
 ## Verification criteria
 Spike go/no-go (TECHNICAL_FEASIBILITY_PLAN §2); AC-2.1 – AC-2.6, AC-2.8, AC-2.17, AC-2.18, AC-2.22; AC-5.7 (cloud, conditional).
+
+## Spike results (Project Phase 4, 2026-12-11)
+[S1–S5 and H1 result record](../../reviews/spikes/S1-S5-H1-2026-12-11.md). In summary:
+- 165 of 170 oracle checks match. The two mismatch causes become coverage-gate rules: an undefined
+  reference on a policy path gives `UNKNOWN` (FRR undefined route-map: Batfish permits, FRR denies),
+  and a PAN-OS rule with `application` other than `any` gives `UNKNOWN` (App-ID answered silently).
+- Any red-flag init issue makes the snapshot `UNKNOWN`. A failed AWS conversion still answered one
+  flow.
+- 300 devices: 46 s and a 10.2 GiB peak under a 12 GiB cap. The run completes under 8 GiB and fails
+  under 6 GiB.
+- Answers are identical across fresh runs and across three client/image pairs. Exact pairing is
+  possible through `test-YYYY.MM.DD.NNNN` tags.
+- STP priority and cost are not exposed (ADR-0015 extractor required).
+- The security-advisory check (G9) is still open.
 
 ## Reconsideration triggers
 Spike failure on any mandatory criterion; no release-tagged or digest-pinnable image for 12 months; a critical unpatched security issue in the service; vendor coverage below the D-03 set; a viable alternative engine implementing the same normalized types.

@@ -143,7 +143,7 @@ published; triage of sub-High image findings before any image is published (the 
 - **Dependencies:** Increment 1; **gates O-1 and O-2 before any customer config**; **spikes S1–S5 go/no-go before Batfish-dependent tasks 3–7**; D-03; D-12.
 - **Architectural decisions:** ADR-0004, ADR-0007 (CI harness), ADR-0011, ADR-0015.
 - **Tasks:**
-  1. **Spikes S1–S5 (go/no-go; specified in docs/reviews/TECHNICAL_FEASIBILITY_PLAN.md; executed in Project Phase 4). Not yet performed.** S1 functional reference topologies; S2 memory and time; S3 L2/STP structures; S4 maintenance and version pairing; S5 cloud configuration support. Results must be recorded and linked from ADR-0004. On failure: narrow the vendor set or evaluate an alternative L3 engine behind the contract. Increment 1 deliverables are unaffected.
+  1. **Spikes S1–S5 (go/no-go; specified in docs/reviews/TECHNICAL_FEASIBILITY_PLAN.md; executed in Project Phase 4). Performed 2026-12-11: [result record](../reviews/spikes/S1-S5-H1-2026-12-11.md); G1–G8 pass with conditions, G9 partial; D-09 open.** S1 functional reference topologies; S2 memory and time; S3 L2/STP structures; S4 maintenance and version pairing; S5 cloud configuration support. Results must be recorded and linked from ADR-0004. On failure: narrow the vendor set or evaluate an alternative L3 engine behind the contract. Increment 1 deliverables are unaffected.
   2. Keyed redaction, key custody, KMS and file KEK, canaries (can run in parallel with task 1).
   3. Batfish adapter, normalized types, coverage gate.
   4. Topology entities and extraction; L1 import; NetBox adapter.
