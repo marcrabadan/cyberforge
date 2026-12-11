@@ -1,0 +1,106 @@
+{
+  "status": "Hand-written oracle for the Project Phase 4 reference estate (PHASE_4_PROOF_OF_CONCEPT, 'One reference estate'). Written from the estate description, the corrected contracts and the configurations in this directory BEFORE the product slice existed. Never edited to match a run.",
+  "estate": {
+    "hosts": {"c1": "10.110.0.10", "a1": "10.120.0.11", "a2": "10.120.0.12", "d1": "10.130.0.11", "d2": "10.130.0.12", "h1": "10.130.0.20", "c2": "10.200.0.10"},
+    "edge_list": [
+      ["s1:Ethernet1", "c1:eth0"], ["s1:Ethernet2", "a1:eth0"], ["s1:Ethernet3", "a2:eth0"], ["s1:Ethernet4", "d1:eth0"],
+      ["s1:Ethernet5", "d2:eth0"], ["s1:Ethernet6", "h1:eth0"], ["s1:Ethernet48", "fw1:ethernet1/1"], ["fw1:ethernet1/2", "r1:eth0"], ["r1:eth1", "c2:eth0"]
+    ],
+    "counts": {"devices": 10, "interfaces": 18, "links": 9, "services": 3},
+    "served_c1": "served(C1) = DNS(d1 OR d2 reachable over udp/53 with return) AND APP(a1 OR a2 running and reachable over tcp/443 with return)"
+  },
+  "E01": {
+    "reorder": "Importing the same pages in reverse order with items shuffled gives the same manifest digest and the same asset IDs.",
+    "rename": {"change": "dev:a1 display name a1 -> a1-app", "expect": "same asset ID; name history has two intervals: 'a1' closed at the new revision, 'a1-app' open"},
+    "same_address_other_context": {"change": "source lab-cmdb reports key dev:a1 with address 10.120.0.11 in site:lab-1", "expect": "a new, distinct asset; the branch a1 is unchanged; no merge"},
+    "ambiguous": {"change": "source scanner reports an unkeyed host 10.120.0.11 with no site", "expect": "RESOLUTION_REQUIRED naming both candidates; no asset created or modified"},
+    "partial_missing_link": {"change": "page 1 of 2 only (incomplete) and the s1:Ethernet3-a2 link omitted", "expect": "link state UNOBSERVED; zero removal proposals; collection status PARTIAL"},
+    "authoritative_removal": {"change": "complete authoritative snapshot (2 of 2 pages, total matches) without the s1:Ethernet3-a2 link", "expect": "exactly one removal proposal (that link); the link is still present until a proposal is approved"},
+    "duplicate_pages": {"change": "page 1 delivered twice and declared complete", "expect": "PARTIAL; zero removal proposals"},
+    "empty_authoritative": {"change": "complete authoritative snapshot with total 0 for site:branch-1", "expect": "CONFIRMATION_REQUIRED: 40 removals are listed but not proposed until an explicit confirmation is given (mass-removal guard: more than 10 items or more than 20 % of the scope)"},
+    "manual_equivalence": "Building the estate through the manual API with the same source identities gives the same normalized facts digest as the import."
+  },
+  "E02": {
+    "a_b_a": "Three revisions r1 (A), r2 (B), r3 (A again): distinct revision IDs, r3.parent = r2, content_digest(r3) = content_digest(r1) != content_digest(r2).",
+    "contenders": "50 concurrent commits against the same head: exactly 1 succeeds, 49 report HEAD_MOVED; final head is the winner; ancestry is linear.",
+    "interrupted_import": "An import that fails after staging and before commit leaves the head unchanged, exposes no partial revision and leaves its staging record ABANDONED.",
+    "pinned_reader": "A reader pins r2; a rollback to A creates r4; the report-only collector deletes nothing and lists r2 content as pinned; r2 is still readable, also after a process restart.",
+    "restart": "Every committed revision, manifest and blob reference resolves after reconnecting."
+  },
+  "E03": {
+    "timeline": {
+      "events": [[1, "maintenance_start", "a1"], [2, "vlan_prune", "s1:Ethernet48:120"], [3, "vlan_restore", "s1:Ethernet48:120"], [4, "maintenance_end", "a1"]],
+      "app_for_c1": [[0, 1, "UP", ["a1", "a2"]], [1, 2, "UP", ["a2"]], [2, 3, "DOWN", []], [3, 4, "UP", ["a2"]], [4, null, "UP", ["a1", "a2"]]],
+      "served_c1": [[0, 2, "UP"], [2, 3, "DOWN"], [3, null, "UP"]]
+    },
+    "same_tick": "Adding 'd1 down' at t=2 and permuting the input order of all events gives an identical canonical log. Order within one tick: (time, priority, kind, target).",
+    "causal": "The derived event 'vlan 120 unreachable at fw1' carries the vlan_prune event as its cause.",
+    "checkpoint": "A checkpoint after t=2, restored in a fresh kernel, continues to a canonical log identical to the uninterrupted run.",
+    "replay_engine_missing": "Replay that names an engine version not in the registry is refused (no result).",
+    "cancellation": "A run cancelled before t=4 ends CANCELLED and its aggregate is never PASS.",
+    "delayed_answer": "An L3 answer computed for the [1,2) state and delivered after t=2 is rejected as stale for [2,3).",
+    "missing_vlan_data": "If s1's VLAN membership is removed from the model, the app service for c1 is UNKNOWN, not UP."
+  },
+  "E04": {
+    "flows": {
+      "c1->a1 tcp/443": {"baseline": "PERMIT", "fw-rule-removed": "DENY", "return-route-removed": "PERMIT", "app-id": "UNKNOWN"},
+      "c1->a2 tcp/443": {"baseline": "PERMIT", "fw-rule-removed": "DENY", "return-route-removed": "PERMIT", "app-id": "UNKNOWN"},
+      "c1->d1 udp/53": {"baseline": "PERMIT", "fw-rule-removed": "PERMIT", "return-route-removed": "PERMIT", "app-id": "PERMIT"},
+      "c2->a1 tcp/443": {"baseline": "PERMIT", "fw-rule-removed": "PERMIT", "return-route-removed": "DENY", "app-id": "PERMIT"},
+      "c1->a1 tcp/22 (prohibited)": {"baseline": "DENY", "fw-rule-removed": "DENY", "return-route-removed": "DENY", "app-id": "DENY"}
+    },
+    "direction_rule": "A required flow is PERMIT only if the forward flow is delivered and the return flow (dst->src, swapped ports) is delivered. return-route-removed: forward c2->a1 is delivered but the return has no route at fw1, so the required flow is DENY with reason 'return'.",
+    "witness": {"fw-rule-removed": "names no permitting rule for client->app tcp/443", "return-route-removed": "names fw1 and the missing route to 10.200.0.0/24"}
+  },
+  "E05": {
+    "baseline": {"vlan120_members_s1": ["Ethernet2", "Ethernet3", "Ethernet48"], "a1_reaches_gateway": "YES", "a2_reaches_gateway": "YES", "a1_reaches_a2": "YES"},
+    "vlan120-pruned": {"vlan120_members_s1": ["Ethernet2", "Ethernet3"], "a1_reaches_gateway": "NO", "a2_reaches_gateway": "NO", "a1_reaches_a2": "YES", "c1_reaches_gateway": "YES", "d1_reaches_gateway": "YES"},
+    "alternate_trunk": {"description": "s1 has a second trunk Ethernet47 to fw1 carrying VLAN 120; Ethernet48 pruned", "a1_reaches_gateway": "YES"},
+    "unknown_mode": {"description": "s1 Ethernet48 in an unrecognized trunk mode", "a1_reaches_gateway": "UNKNOWN", "c1_reaches_gateway": "UNKNOWN"}
+  },
+  "E06": {
+    "fw-rule-removed": {"served_c1": "DOWN", "cause_chain": ["fw1 rule client-to-app removed", "c1->a1 tcp/443 DENY", "c1->a2 tcp/443 DENY", "app UNAVAILABLE for c1"]},
+    "a1_down_only": {"served_c1": "UP"},
+    "d1_down_only": {"served_c1": "UP"},
+    "d1_and_d2_down": {"served_c1": "DOWN"},
+    "app-id": {"served_c1": "UNKNOWN"},
+    "h1_down": {"served_c1_existing_lease": "UP", "new_client_lease": "DOWN"},
+    "transport_vs_transaction": "A resolver whose udp/53 port is reachable but which returns no valid answer does not provide DNS (lab check)."
+  },
+  "E07": {
+    "late_answer_after_seal": "rejected:terminal; the sealed record is unchanged",
+    "stale_epoch_answer": "rejected:stale-epoch; the question for the newer epoch stays NOT_EVALUATED until answered",
+    "conflicting_duplicates": "question CONFLICT -> NOT_EVALUATED -> aggregate INCOMPLETE (exit 3)",
+    "missing_engine": "question NOT_EVALUATED -> aggregate INCOMPLETE (exit 3)",
+    "one_of_two_answered": "aggregate INCOMPLETE (exit 3)",
+    "optional_interrupted": "non-gating check NOT_EVALUATED; gating all PASS -> aggregate PASS (exit 0)",
+    "gating_fail_dominates": "gating FAIL with witness and another gating NOT_EVALUATED -> FAIL (exit 1)",
+    "projections": "API, CLI and report projections of one sealed run are equal; none recomputes the verdict"
+  },
+  "E09": {
+    "principals": {"alice": ["t1/w1", "editor"], "dave": ["t1/w1", "viewer"], "bob": ["t1/w2", "editor"], "carol": ["t2/w3", "editor"]},
+    "matrix": {
+      "alice": {"t1/w1": {"read": "ALLOW", "import": "ALLOW", "run": "ALLOW", "export": "ALLOW", "delete": "ALLOW"}, "t1/w2": "NOT_FOUND", "t2/w3": "NOT_FOUND"},
+      "dave":  {"t1/w1": {"read": "ALLOW", "import": "DENY", "run": "DENY", "export": "ALLOW", "delete": "DENY"}, "t1/w2": "NOT_FOUND", "t2/w3": "NOT_FOUND"},
+      "bob":   {"t1/w2": {"read": "ALLOW", "import": "ALLOW", "run": "ALLOW", "export": "ALLOW", "delete": "ALLOW"}, "t1/w1": "NOT_FOUND", "t2/w3": "NOT_FOUND"},
+      "carol": {"t2/w3": {"read": "ALLOW", "import": "ALLOW", "run": "ALLOW", "export": "ALLOW", "delete": "ALLOW"}, "t1/w1": "NOT_FOUND", "t1/w2": "NOT_FOUND"}
+    },
+    "not_found_is_indistinguishable": "A request for another workspace's existing object returns the same response as for a non-existent ID.",
+    "revocation": "After alice's grant on t1/w1 is revoked, every operation returns NOT_FOUND, including on a job she started before.",
+    "rls": "Under the application DB role, a connection bound to one workspace reads 0 rows of any other workspace from every workspace table; a pooled connection rebound to another workspace sees only the new one; deleting t1/w2 leaves the row counts of t1/w1 and t2/w3 unchanged.",
+    "cache": "An identical question in two workspaces never shares a cached result row."
+  },
+  "E10": {
+    "markers": "No canary value appears in persisted records, logs, job payloads or exports after import.",
+    "semantics": "Batfish answers for the E04 baseline flows are identical on original and redacted configurations.",
+    "epochs": "Tokens of one secret under epochs 1 and 2 compare INCOMPARABLE, never EQUAL or DIFFERENT."
+  },
+  "E11": {
+    "ledger": "For every (run, question, epoch) there is exactly one persisted result, whatever the crash point (after claim, after work before settlement, during a partial write).",
+    "stale_worker": "A worker whose lease expired and was re-claimed cannot publish (rejected:stale-attempt) and cannot change a completed run.",
+    "duplicate_delivery": "Delivering one task twice, in either order, produces one result.",
+    "cancel_before_final": "CANCELLED, aggregate INCOMPLETE",
+    "cancel_after_final": "the existing seal is returned unchanged",
+    "db_unavailable_during_settlement": "the settlement is retried and produces exactly one terminal record"
+  }
+}
