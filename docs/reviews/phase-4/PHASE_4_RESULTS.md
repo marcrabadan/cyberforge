@@ -24,17 +24,17 @@ single author (see Deviations).
 |---|---|---|
 | **E01** domain model | **PASS.** 10 tests: handwritten manifest and edge counts, reorder, rename with name history, same address in another context, ambiguous match needs resolution, partial vs authoritative removal, duplicate pages, empty authoritative snapshot needs confirmation, manual equals import. | `tests/test_p4_twin.py::E01Identity` |
 | **E02** revisions | **PASS** on PostgreSQL 16. A→B→A with ancestry; 50 contenders give 1 winner; an interrupted import leaves the head unchanged and the staging record `ABANDONED`; a pinned reader survives rollback, report-only GC and a process restart. | `E02Revisions` |
-| **E03** temporal kernel | **PASS.** Paper oracle for the three-interval timeline; same-tick order is independent of input order; a derived event names its cause; checkpoint/restore continues to an identical log; replay with an unregistered engine is refused; cancellation is never complete; stale answers are rejected; missing membership gives UNKNOWN. | `E03Kernel` |
+| **E03** temporal kernel | **PASS.** Paper oracle for the three-interval timeline; same-tick order is independent of input order; a derived event names its cause; checkpoint/restore continues to an identical log; replay with an unregistered engine is refused; cancellation is never complete; stale answers are rejected; missing membership gives UNKNOWN; a host with no resolved attachment gives UNKNOWN; a checkpoint from another configuration or event list is refused. | `E03Kernel` |
 | **E04** configuration-derived F2 | **PASS, 20 of 20** against the pre-registered oracle, using the product Batfish adapter. Redacted and original configurations give equal answers. Real-software lab: 30 of 30 (shared with E05/E06; see the lab row). | [e04-batfish.json](artifacts/e04-batfish.json) |
 | **E05** layer 2 | **PASS.** Product L2 engine against the oracle (prune, restore, alternate trunk, unknown mode). Lab membership and reachability match. | `E05Layer2`, lab row |
 | **E06** coupling | **PASS.** FW rule removal gives DOWN with the causal chain to both DENY answers; A1 alone keeps the service UP; D1 alone UP; D1+D2 DOWN; App-ID gives UNKNOWN; a DHCP outage keeps the existing lease. Lab: application and DNS transactions, including a resolver whose port is open but that answers nothing. | `E06Coupling`, lab row |
-| **E07** orchestration and verdicts | **PASS.** Frozen truth table on product code: 22 of 22. Estate cases: late answer after the seal, stale epoch (an answer claimed before the effective state changed), conflicting answers for one question (different evidence digests, standing in for divergent L2/L3 evidence), missing engine with one of two questions answered, optional check interrupted, gating FAIL dominating a missing gating answer, and API/CLI/report projections of one seal. | `E07Orchestration` |
+| **E07** orchestration and verdicts | **PASS.** Frozen truth table on product code: 22 of 22. Estate cases: late answer after the seal, stale epoch (an answer claimed before the effective state changed), conflicting answers for one question (different evidence digests, standing in for divergent L2/L3 evidence), missing engine with one of two questions answered, optional check interrupted, gating FAIL dominating a missing gating answer, API/CLI/report projections of one seal, and a proven empty scope surviving the seal. | `E07Orchestration` |
 | **E08** Workbench | **PARTIAL.** Headless browser repeat: 17 of 17 steps, 3 of 3 runs, about 2.5 s each. From a DOWN service to its cause takes **1 interaction** (AC-1.42 allows 3). **The 2 human role trials were not run.** | [e08-headless.json](artifacts/e08-headless.json), screenshots below |
-| **E09** isolation | **PASS** on PostgreSQL. Permission matrix; a foreign object is indistinguishable from a missing one; revocation; RLS with pooled rebinding and delete; cached results are not shared across workspaces. | `E09Isolation` |
+| **E09** isolation | **PASS** on PostgreSQL. Permission matrix; a foreign object is indistinguishable from a missing one; revocation stops claim, publication and new runs; RLS with pooled rebinding and delete; cached results are not shared across workspaces. | `E09Isolation` |
 | **E10** redaction | **PASS.** Epochs are incomparable and equality holds within one; the product token matches the frozen SEC-04 vectors; no canary survives; the E04 answers are equal before and after redaction. | `E10Redaction`, `redacted_equal` in e04-batfish.json |
 | **E11** crash recovery | **PASS** on PostgreSQL. 30 interleavings of crash points with two workers; cancellation before and after finalization; database unavailable during settlement retries to one seal. | `E11Recovery` |
 | **E12** cost and envelope | **PASS on the local profile**, with a smaller host than specified. Integrity is constant across 50, 500 and 5,000 nodes and 50,000 entities, with 3 cold and 5 warm samples each. Details below. | [e12.json](artifacts/e12.json) |
-| **K1** kernel | **GO on every hypothesis.** 81,906 – 87,919 events/s; 1M events deterministic in 3 runs; checkpoint round trip 1.0 s at 100k events; incremental re-solve p95 0.03 ms with 0 mismatches against a full solve. | [k1.json](artifacts/k1.json) |
+| **K1** kernel | **GO on every hypothesis.** 83,006 – 85,927 events/s; 1M events deterministic in 3 runs; checkpoint round trip 1.4 s at 100k events; incremental re-solve p95 0.04 ms with 0 mismatches against a full solve. | [k1.json](artifacts/k1.json) |
 | **R1** tenancy and redaction | **GO.** RLS p95 overhead 0.9 % (point lookup) and 3.7 % (1,000-row manifest read) on 1M entity versions; AC-1.31, AC-1.33 (with a negative control) and AC-2.11 (with a positive control) pass. | [r1.json](artifacts/r1.json) |
 | S1 – S5, H1 | Recorded separately. | [S1-S5-H1-2026-12-11](../spikes/S1-S5-H1-2026-12-11.md) |
 | Estate lab (E04 – E06) | **30 of 30** locally in `per-vlan` mode. CI job `phase4-estate-lab` repeats it with real 802.1Q; see "CI" below for its state. | [estate-lab-comparison.json](artifacts/estate-lab-comparison.json) |
@@ -112,7 +112,20 @@ changed an oracle file: `tests/reference/phase4/estate/EXPECTED.json` and
 11. **Evidence files** were first left out of git, because the repository's `.gitignore` ignores
     every `artifacts/` directory. CI then failed on the missing E04 artifact. They are now
     force-added, and the spike `SHA256SUMS` still verify.
-12. **Not run:**
+12. **Automated review findings fixed after the first results.** Codex reviewed the PR at `13f0fd6`
+    and found four real defects; each now has a regression test that fails on the old code:
+    - `claim` and `publish` did not recheck the run actor's grant, so a revocation did not stop
+      queued or in-flight work (AC-O.14). Both now check it; `create_run` does too.
+    - A proven empty-scope result (`NOT_APPLICABLE` with its `scope_proof`) lost the proof when
+      stored, so the seal turned it into `NOT_EVALUATED`. The proof is now persisted.
+    - A provider or client with no resolved attachment had no L2 fact, so an L3 permit stood in for
+      missing connectivity. It now contributes `UNKNOWN`.
+    - A checkpoint was bound only to the inventory manifest, so it could resume against another
+      configuration or event list. It now carries a scenario identity covering configuration,
+      assumptions, estate, events and horizon.
+    E12, K1 and the E08 repeat were run again on the fixed code; the numbers above are the new ones.
+    The grant check costs about 20 % of queue time at 5,000 nodes (3.6 s → 4.4 s wall).
+13. **Not run:**
     - the DHCP relay lab for a fresh client (only the model predicate is tested);
     - RSTP (mstpd is not packaged);
     - a licensed vendor oracle for EOS and PAN-OS;
@@ -163,10 +176,10 @@ it shows that F2 alone would miss this change.
 
 | Workload | Entities | Wall, cold / warm (s) | CPU (s) | PostgreSQL CPU (s) | Peak RSS (MiB) | Stored blob (bytes) | Edit + commit (s) | Diff (s) | F1 sweep (s) | Jobs, 1 worker (s) | Queue delay p95, 4 workers (s) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 50 nodes | 125 | 0.068 / 0.046 | 0.05 | 0.01 | 43 | 25,888 | 0.004 | 0.004 | 0.0001 | 0.013 (5 questions) | 0.010 |
-| 500 nodes | 1,250 | 0.32 / 0.32 | 0.24 | 0.16 | 53 | 256,424 | 0.030 | 0.028 | 0.0005 | 0.10 (50) | 0.089 |
-| 5,000 nodes | 12,500 | 3.6 / 3.9 | 2.8 | 1.4 | 155 | 2,600,037 | 0.34 | 0.43 | 0.007 | 1.30 (500) | 1.13 |
-| 50,000 entities | 50,000 | 5.9 / 5.8 | 5.0 | 1.0 | 502 | 9,741,353 | 1.59 | 2.16 | – | – | – |
+| 50 nodes | 125 | 0.068 / 0.050 | 0.04 | 0.02 | 43 | 25,888 | 0.004 | 0.004 | 0.0001 | 0.017 (5 questions) | 0.010 |
+| 500 nodes | 1,250 | 0.32 / 0.33 | 0.22 | 0.16 | 52 | 256,424 | 0.029 | 0.027 | 0.0005 | 0.12 (50) | 0.10 |
+| 5,000 nodes | 12,500 | 4.4 / 4.3 | 3.5 | 1.8 | 155 | 2,600,037 | 0.36 | 0.45 | 0.007 | 1.52 (500) | 1.31 |
+| 50,000 entities | 50,000 | 6.0 / 5.9 | 5.0 | 1.1 | 474 | 9,741,353 | 1.59 | 2.24 | – | – | – |
 
 Checks:
 - the small run takes well under 120 s;
@@ -178,7 +191,7 @@ Observations for Increment 1:
 1. The prototype stores each revision as one whole-state blob. At 50,000 entities, one edit
    rewrites about 4.9 MB, and edit plus commit takes 1.6 s. The per-entity manifests of ADR-0002
    are needed before large estates.
-2. Four worker threads in one process were no faster than one, at about 400 jobs/s. Claims are
+2. Four worker threads in one process were no faster than one, at about 330 jobs/s. Claims are
    serialized by the `ORDER BY question … SKIP LOCKED` query and by the Python GIL. Measure
    multi-process workers before making a concurrency claim.
 

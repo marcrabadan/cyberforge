@@ -119,6 +119,9 @@ class Kernel:
                             v = est["host_vlan"].get(h)
                             r = l2.reach(ports, est["links"], est["host_port"][h], est["gateway"][str(v)], v) if v is not None else l2.UNKNOWN
                             facts.append((r, f"L2 {h} -> gateway vlan {v}: {r}"))
+                        else:
+                            # No resolved attachment: an L3 permit cannot stand in for missing connectivity.
+                            facts.append((l2.UNKNOWN, f"L2 {h}: no resolved attachment: {l2.UNKNOWN}"))
                     fid = f"{client}->{p} {svc['proto']}/{svc['port']}"
                     ans = self.l3(fid, eff) if self.l3 else None
                     if ans is None:
@@ -170,8 +173,14 @@ class Kernel:
         return canon({"log": self.log, "intervals": self.intervals})
 
     # ---- checkpoint --------------------------------------------------------------------------
+    def scenario_identity(self):
+        """Everything a resumed run depends on: inventory manifest, estate, assumptions (including the
+        configuration digest), events and horizon."""
+        return digest({k: self.sc.get(k) for k in ("manifest", "estate", "assumptions", "events", "horizon")})
+
     def checkpoint(self):
-        return canon({"versions": self.versions, "manifest": self.sc.get("manifest"), "pos": self.pos, "overlay": self.overlay,
+        return canon({"versions": self.versions, "manifest": self.sc.get("manifest"), "scenario": self.scenario_identity(),
+                      "pos": self.pos, "overlay": self.overlay,
                       "log": self.log, "intervals": self.intervals, "seq": self.seq, "status": self.status,
                       "current": [[list(k), v[0][0], list(v[0][1]), v[1]] for k, v in sorted(self.current.items())]})
 
@@ -189,6 +198,8 @@ class Kernel:
             raise ReplayRefused("engine versions differ from the checkpoint")
         if scenario.get("manifest") != cp["manifest"]:
             raise ReplayRefused("manifest differs from the checkpoint")
+        if k.scenario_identity() != cp.get("scenario"):
+            raise ReplayRefused("scenario (configuration, assumptions or events) differs from the checkpoint")
         for v in cp["versions"].values():
             try:
                 require(v)

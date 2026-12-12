@@ -108,13 +108,17 @@ def p95(xs):
     return xs[min(len(xs) - 1, int(round(0.95 * (len(xs) - 1))))]
 
 
-def sample(size, mode, twin):
+def sample(size, mode, twin, admin=None):
     from cyberforge.twin import model, worker
     from cyberforge.twin.engines import f1
     from cyberforge.twin.store import NotFound
     out, ok = {}, {}
     seed = 1000 + size
     ws = f"e12-{uuid.uuid4()}"
+    if admin is not None:   # C13: runs need an editor grant on a live workspace
+        from cyberforge.twin import authz
+        authz.create_workspace(admin, ws, "e12")
+        authz.grant(admin, "e12", ws, "editor")
     t = time.perf_counter()
     if mode == "entities":
         items, nodes = entities_only(size, seed), None
@@ -226,14 +230,15 @@ def sample(size, mode, twin):
 
 
 def child(size, mode, kind):
-    from cyberforge.twin.store import Twin, default_dsns
+    from cyberforge.twin.store import Twin, default_dsns, owner_admin
     owner, app, _ = default_dsns()
     twin = Twin(app, pool_size=6)
+    admin = owner_admin(owner)
     samples = []
     reps = 1 if kind == "cold" else WARM + 1
     for i in range(reps):
         pg0, r0, w0 = pg_cpu_s(), resource.getrusage(resource.RUSAGE_SELF), time.perf_counter()
-        out, ok = sample(size, mode, twin)
+        out, ok = sample(size, mode, twin, admin)
         r1 = resource.getrusage(resource.RUSAGE_SELF)
         out["wall_s"] = time.perf_counter() - w0
         out["cpu_s"] = (r1.ru_utime - r0.ru_utime) + (r1.ru_stime - r0.ru_stime)
@@ -242,7 +247,7 @@ def child(size, mode, kind):
         out["integrity"] = ok
         if kind == "cold" or i > 0:
             samples.append(out)
-    twin.close()
+    twin.close(); admin.close()
     print(json.dumps(samples))
 
 

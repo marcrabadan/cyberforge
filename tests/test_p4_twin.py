@@ -204,6 +204,24 @@ class E03Kernel(unittest.TestCase):
             other = imported()[0]; other.facts.pop(next(iter(other.facts)))
             kernel.Kernel.restore(self.scenario(st=other), part.checkpoint(), l3=l3_table(BASE_L3))
 
+    def test_checkpoint_from_another_configuration_or_event_list_is_refused(self):
+        part = kernel.Kernel(self.scenario(), l3=l3_table(BASE_L3)); part.run(until=2)
+        blob = part.checkpoint()
+        pruned = estate.configs({"s1": (estate.REF / "candidates/vlan120-pruned/s1.cfg").read_text()})
+        with self.assertRaises(kernel.ReplayRefused):
+            kernel.Kernel.restore(self.scenario(cfg=pruned), blob, l3=l3_table(BASE_L3))
+        with self.assertRaises(kernel.ReplayRefused):
+            kernel.Kernel.restore(self.scenario(events=TIMELINE[:2]), blob, l3=l3_table(BASE_L3))
+
+    def test_provider_without_attachment_is_not_up(self):
+        st = imported()[0]
+        for key in ("link:s1:Ethernet2|a1:eth0", "link:s1:Ethernet3|a2:eth0"):
+            st.facts.pop(model.asset_id("cmdb-synthetic", key))
+        r = kernel.Kernel(self.scenario(events=[], st=st), l3=l3_table(BASE_L3)).run()
+        app = [i for i in r["intervals"] if i[0] == "c1" and i[1] == "app"][-1]
+        self.assertEqual(app[4], "UNKNOWN")
+        self.assertTrue(any("no resolved attachment" in c for c in app[6]))
+
     def test_cancellation_is_never_complete(self):
         r = kernel.Kernel(self.scenario(), l3=l3_table(BASE_L3)).run(cancel_at=3)
         self.assertEqual(r["status"], "CANCELLED")
@@ -421,7 +439,7 @@ class E02Revisions(PgBase):
 class E07Orchestration(PgBase):
     def replay(self, ws, case):
         plan = TABLE["_plans"][case["plan"]]
-        run = worker.create_run(self.twin, ws, "alice", plan)
+        run = worker.create_run(self.twin, ws, f"alice-{self.tag}", plan)
         jobs, outcomes, rejected = {}, {}, []
         for i, ev in enumerate(case["events"]):
             if ev[0] == "publish":
@@ -470,24 +488,38 @@ class E07Orchestration(PgBase):
             v = (verdicts or {}).get(j["question"], "PASS")
             worker.publish(self.twin, ws, j["job"], j["attempt"], verdict=v, witness="w" if v == "FAIL" else None)
 
+    def test_proven_empty_scope_survives_sealing(self):
+        ws = self.ws("e07s")
+        plan = [{"id": "G", "gating": True, "questions": [{"id": "q-empty", "total": 0, "scope_proof": "no-vlan-130-ports"}, "q-ok"]}]
+        run = worker.create_run(self.twin, ws, f"alice-{self.tag}", plan)
+        for _ in range(2):
+            j = worker.claim(self.twin, ws, "w1", run=run)
+            if j["question"] == "q-empty":
+                res = worker.publish(self.twin, ws, j["job"], j["attempt"], verdict="NOT_APPLICABLE", evaluated=0, total=0,
+                                     scope_proof="no-vlan-130-ports")
+            else:
+                res = worker.publish(self.twin, ws, j["job"], j["attempt"], verdict="PASS")
+            self.assertEqual(res, "accepted")
+        self.assertEqual(worker.terminal(self.twin, ws, run, "COMPLETED")["aggregate"], "PASS")
+
     def test_estate_orchestration_cases(self):
         ws = self.ws("e07e"); exp = EXP["E07"]
         # late answer after seal
-        run = worker.create_run(self.twin, ws, "alice", self.PLAN)
+        run = worker.create_run(self.twin, ws, f"alice-{self.tag}", self.PLAN)
         late = worker.claim(self.twin, ws, "w1", question="c1->a1 tcp/22", run=run)
         self.answer_all(ws, run)
         seal = worker.terminal(self.twin, ws, run, "COMPLETED")
         self.assertEqual(worker.publish(self.twin, ws, late["job"], late["attempt"], verdict="FAIL", witness="late"), "rejected:terminal")
         self.assertEqual(worker.sealed(self.twin, ws, run), seal)
         # stale epoch
-        run = worker.create_run(self.twin, ws, "alice", self.PLAN)
+        run = worker.create_run(self.twin, ws, f"alice-{self.tag}", self.PLAN)
         old = worker.claim(self.twin, ws, "w1", question="c1->a1 tcp/443", run=run)
         worker.advance_epoch(self.twin, ws, run)
         self.assertEqual(worker.publish(self.twin, ws, old["job"], old["attempt"], verdict="PASS"), "rejected:stale-epoch")
         self.answer_all(ws, run, skip={"c1->a1 tcp/443"})
         self.assertEqual(worker.terminal(self.twin, ws, run, "COMPLETED")["aggregate"], "INCOMPLETE")
         # conflicting duplicates
-        run = worker.create_run(self.twin, ws, "alice", self.PLAN)
+        run = worker.create_run(self.twin, ws, f"alice-{self.tag}", self.PLAN)
         j = worker.claim(self.twin, ws, "w1", question="c1->a1 tcp/443", run=run)
         worker.publish(self.twin, ws, j["job"], j["attempt"], verdict="PASS", digest="l3")
         self.assertEqual(worker.publish(self.twin, ws, j["job"], j["attempt"], verdict="PASS", digest="l2"), "conflict")
@@ -496,17 +528,17 @@ class E07Orchestration(PgBase):
         self.assertEqual((s["aggregate"], s["exit_code"]), ("INCOMPLETE", 3))
         # missing engine and one-of-two answered: nothing publishes for those questions
         for skip in ({"c1->d1 udp/53"}, {"c1->a2 tcp/443"}):
-            run = worker.create_run(self.twin, ws, "alice", self.PLAN)
+            run = worker.create_run(self.twin, ws, f"alice-{self.tag}", self.PLAN)
             self.answer_all(ws, run, skip=skip)
             s = worker.terminal(self.twin, ws, run, "COMPLETED")
             self.assertEqual((s["aggregate"], s["exit_code"]), ("INCOMPLETE", 3))
         # optional check interrupted
-        run = worker.create_run(self.twin, ws, "alice", self.PLAN)
+        run = worker.create_run(self.twin, ws, f"alice-{self.tag}", self.PLAN)
         self.answer_all(ws, run, skip={"c1->a1 tcp/22"})
         s = worker.terminal(self.twin, ws, run, "COMPLETED")
         self.assertEqual((s["aggregate"], s["exit_code"]), ("PASS", 0))
         # gating FAIL dominates a missing gating answer
-        run = worker.create_run(self.twin, ws, "alice", self.PLAN)
+        run = worker.create_run(self.twin, ws, f"alice-{self.tag}", self.PLAN)
         self.answer_all(ws, run, skip={"c1->d1 udp/53"}, verdicts={"c1->a1 tcp/443": "FAIL"})
         s = worker.terminal(self.twin, ws, run, "COMPLETED")
         self.assertEqual((s["aggregate"], s["exit_code"]), ("FAIL", 1))
@@ -524,7 +556,7 @@ class E11Recovery(PgBase):
         interleavings = 0
         for cut in ("after_claim", "after_work_before_settle", "partial_write"):
             for seed in range(10):
-                run = worker.create_run(self.twin, ws, "alice", self.PLAN)
+                run = worker.create_run(self.twin, ws, f"alice-{self.tag}", self.PLAN)
                 rng = random.Random(seed)
                 crashed = worker.claim(self.twin, ws, "w1", lease_s=0.05, run=run)
                 if cut == "partial_write":
@@ -558,10 +590,10 @@ class E11Recovery(PgBase):
 
     def test_cancel_before_and_after_finalization(self):
         ws = self.ws("e11c")
-        run = worker.create_run(self.twin, ws, "alice", self.PLAN)
+        run = worker.create_run(self.twin, ws, f"alice-{self.tag}", self.PLAN)
         s = worker.terminal(self.twin, ws, run, "CANCELLED")
         self.assertEqual((s["state"], s["aggregate"]), ("CANCELLED", "INCOMPLETE"))
-        run = worker.create_run(self.twin, ws, "alice", self.PLAN)
+        run = worker.create_run(self.twin, ws, f"alice-{self.tag}", self.PLAN)
         while (j := worker.claim(self.twin, ws, "w", run=run)):
             worker.publish(self.twin, ws, j["job"], j["attempt"], verdict="PASS")
         s = worker.terminal(self.twin, ws, run, "COMPLETED")
@@ -569,7 +601,7 @@ class E11Recovery(PgBase):
 
     def test_database_unavailable_during_settlement_retries_to_one_seal(self):
         ws = self.ws("e11d")
-        run = worker.create_run(self.twin, ws, "alice", self.PLAN)
+        run = worker.create_run(self.twin, ws, f"alice-{self.tag}", self.PLAN)
         while (j := worker.claim(self.twin, ws, "w", run=run)):
             worker.publish(self.twin, ws, j["job"], j["attempt"], verdict="PASS")
         # Terminate every application backend mid-flight, then retry the settlement.
@@ -623,11 +655,20 @@ class E09Isolation(PgBase):
         self.assertEqual(str(foreign.exception), str(missing.exception))
 
     def test_revocation(self):
-        run = worker.create_run(self.twin, self.w1, f"alice-{self.tag}", [{"id": "G", "gating": True, "questions": ["q"]}])
+        run = worker.create_run(self.twin, self.w1, f"alice-{self.tag}", [{"id": "G", "gating": True, "questions": ["q1", "q2"]}])
+        inflight = worker.claim(self.twin, self.w1, "w1", run=run)          # control: claim works while granted
+        self.assertIsNotNone(inflight)
         authz.revoke(self.admin, f"alice-{self.tag}", self.w1)
         for action in ("read", "import", "run", "export", "delete"):
             self.assertEqual(self.outcome("alice", self.w1, action), "NOT_FOUND")
-        self.assertTrue(run)
+        # Revocation during execution: the in-flight result cannot publish, the queued job cannot be claimed.
+        self.assertEqual(worker.publish(self.twin, self.w1, inflight["job"], inflight["attempt"], verdict="PASS"), "rejected:revoked")
+        self.assertIsNone(worker.claim(self.twin, self.w1, "w2", run=run))
+        with self.assertRaises(S.NotFound):
+            worker.create_run(self.twin, self.w1, f"alice-{self.tag}", [{"id": "G", "gating": True, "questions": ["q"]}])
+        # A viewer cannot run either.
+        with self.assertRaises(S.NotFound):
+            worker.create_run(self.twin, self.w1, f"dave-{self.tag}", [{"id": "G", "gating": True, "questions": ["q"]}])
 
     def test_rls_and_pooled_rebinding_and_delete(self):
         import psycopg
@@ -653,10 +694,10 @@ class E09Isolation(PgBase):
 
     def test_cached_results_are_not_shared_across_workspaces(self):
         plan = [{"id": "G", "gating": True, "questions": ["c1->a1 tcp/443"]}]
-        r1 = worker.create_run(self.twin, self.w1, "alice", plan)
+        r1 = worker.create_run(self.twin, self.w1, f"alice-{self.tag}", plan)
         j = worker.claim(self.twin, self.w1, "w", run=r1)
         worker.publish(self.twin, self.w1, j["job"], j["attempt"], verdict="PASS", digest="same-identity")
-        r3 = worker.create_run(self.twin, self.w3, "carol", plan)
+        r3 = worker.create_run(self.twin, self.w3, f"carol-{self.tag}", plan)
         self.assertEqual(worker.ledger(self.twin, self.w3, r3), [])
         self.assertIsNone(worker.claim(self.twin, self.w3, "w", run=r1))
 

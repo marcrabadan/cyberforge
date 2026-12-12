@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS twin.job(workspace text NOT NULL, id uuid NOT NULL, r
 CREATE TABLE IF NOT EXISTS twin.result(workspace text NOT NULL, run uuid NOT NULL, question text NOT NULL, epoch int NOT NULL,
   verdict text NOT NULL, digest text, witness text, evaluated int NOT NULL, total int NOT NULL, attempt int NOT NULL,
   body jsonb, PRIMARY KEY(workspace, run, question, epoch));
+ALTER TABLE twin.result ADD COLUMN IF NOT EXISTS scope_proof text;
 CREATE TABLE IF NOT EXISTS twin.conflict(workspace text NOT NULL, run uuid NOT NULL, question text NOT NULL, PRIMARY KEY(workspace, run, question));
 CREATE TABLE IF NOT EXISTS twin.event_log(workspace text NOT NULL, run uuid NOT NULL, seq bigserial, what text NOT NULL, question text,
   PRIMARY KEY(workspace, run, seq));

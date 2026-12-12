@@ -23,11 +23,24 @@ def create_run(twin, ws, actor, plan, payloads=None):
     questions = validate_plan(plan)
     rid = uuid.uuid4()
     with twin.tx(ws) as c:
+        if not _authorized(c, ws, actor):
+            from .store import NotFound
+            raise NotFound("workspace")
         c.execute("INSERT INTO twin.run(workspace,id,actor,plan,state) VALUES (%s,%s,%s,%s::jsonb,'RUNNING')", (ws, rid, actor, canon(plan)))
         for q in questions:
             c.execute("INSERT INTO twin.job(workspace,id,run,question,epoch,payload,state,actor) VALUES (%s,%s,%s,%s,0,%s::jsonb,'QUEUED',%s)",
                       (ws, uuid.uuid4(), rid, q, canon((payloads or {}).get(q, {})), actor))
     return str(rid)
+
+
+def _authorized(c, ws, actor):
+    """C13: the run's actor must still hold an editor grant on a live workspace. Checked at run
+    creation, at claim and at publication, so a revocation stops queued and in-flight work."""
+    return c.execute("SELECT " + _GRANT.format(a="%s", ws="%s"), (actor, ws)).fetchone()[0]
+
+
+_GRANT = """EXISTS (SELECT 1 FROM twin.grants g JOIN twin.workspace w ON w.id=g.workspace
+               WHERE g.principal={a} AND g.workspace={ws} AND g.role='editor' AND NOT w.deleted)"""
 
 
 def _log(c, ws, run, what, q=None):
@@ -37,11 +50,17 @@ def _log(c, ws, run, what, q=None):
 def claim(twin, ws, worker, lease_s=30, question=None, run=None):
     """Claim one queued job or one whose lease expired. Returns (job_id, attempt, question, epoch, payload) or None."""
     with twin.tx(ws) as c:
+        # C13: only jobs whose actor still holds an editor grant on the live workspace are claimable.
+        actors = [x[0] for x in c.execute("SELECT g.principal FROM twin.grants g JOIN twin.workspace w ON w.id=g.workspace "
+                                          "WHERE g.workspace=%s AND g.role='editor' AND NOT w.deleted", (ws,))]
+        if not actors:
+            return None
         r = c.execute("""SELECT j.id FROM twin.job j JOIN twin.run r ON r.workspace=j.workspace AND r.id=j.run
                          WHERE j.workspace=%s AND r.state='RUNNING' AND j.epoch=r.epoch
                            AND (j.state='QUEUED' OR (j.state='CLAIMED' AND j.lease_until < clock_timestamp()))
                            AND (%s::text IS NULL OR j.question=%s) AND (%s::uuid IS NULL OR j.run=%s)
-                         ORDER BY j.question LIMIT 1 FOR UPDATE OF j SKIP LOCKED""", (ws, question, question, run, run)).fetchone()
+                           AND j.actor = ANY(%s)
+                         ORDER BY j.question LIMIT 1 FOR UPDATE OF j SKIP LOCKED""", (ws, question, question, run, run, actors)).fetchone()
         if not r:
             return None
         row = c.execute("""UPDATE twin.job SET state='CLAIMED', attempt=attempt+1, owner=%s,
@@ -56,11 +75,13 @@ def publish(twin, ws, job_id, attempt, *, verdict, witness=None, evaluated=None,
             scope_proof=None, body=None, fail_before_commit=None):
     """Fenced publication. Returns 'accepted', 'duplicate', 'conflict' or 'rejected:<reason>'."""
     with twin.tx(ws) as c:
-        j = c.execute("SELECT run, question, epoch, state, attempt FROM twin.job WHERE workspace=%s AND id=%s FOR UPDATE",
+        j = c.execute("SELECT run, question, epoch, state, attempt, actor FROM twin.job WHERE workspace=%s AND id=%s FOR UPDATE",
                       (ws, job_id)).fetchone()
         if not j:
             return "rejected:unplanned"
-        run, question, epoch, jstate, jattempt = j
+        run, question, epoch, jstate, jattempt, actor = j
+        if not _authorized(c, ws, actor):
+            _log(c, ws, run, "rejected:revoked", question); return "rejected:revoked"
         r = c.execute("SELECT state, epoch, plan FROM twin.run WHERE workspace=%s AND id=%s FOR UPDATE", (ws, run)).fetchone()
         if r[0] != "RUNNING":
             _log(c, ws, run, "rejected:terminal", question); return "rejected:terminal"
@@ -78,16 +99,16 @@ def publish(twin, ws, job_id, attempt, *, verdict, witness=None, evaluated=None,
             effective(q, rec)
         except ValueError as e:
             _log(c, ws, run, str(e), question); return str(e)
-        prior = c.execute("SELECT verdict, witness, evaluated, total, digest FROM twin.result WHERE workspace=%s AND run=%s AND question=%s AND epoch=%s",
+        prior = c.execute("SELECT verdict, witness, evaluated, total, digest, scope_proof FROM twin.result WHERE workspace=%s AND run=%s AND question=%s AND epoch=%s",
                           (ws, run, question, epoch)).fetchone()
         if prior:
-            if tuple(prior) == (verdict, witness, evaluated, total, digest):
+            if tuple(prior) == (verdict, witness, evaluated, total, digest, scope_proof):
                 _log(c, ws, run, "duplicate", question); return "duplicate"
             c.execute("INSERT INTO twin.conflict VALUES (%s,%s,%s) ON CONFLICT DO NOTHING", (ws, run, question))
             _log(c, ws, run, "conflict", question); return "conflict"
-        c.execute("""INSERT INTO twin.result(workspace,run,question,epoch,verdict,digest,witness,evaluated,total,attempt,body)
-                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)""",
-                  (ws, run, question, epoch, verdict, digest, witness, evaluated, total, attempt, canon(body or {})))
+        c.execute("""INSERT INTO twin.result(workspace,run,question,epoch,verdict,digest,witness,evaluated,total,attempt,body,scope_proof)
+                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)""",
+                  (ws, run, question, epoch, verdict, digest, witness, evaluated, total, attempt, canon(body or {}), scope_proof))
         if fail_before_commit:
             fail_before_commit()          # crash-point injection for E11: raises, the transaction rolls back
         c.execute("UPDATE twin.job SET state='DONE' WHERE workspace=%s AND id=%s", (ws, job_id))
@@ -120,8 +141,8 @@ def terminal(twin, ws, run, state):
         if r[0] != "RUNNING":
             _log(c, ws, run, f"terminal-rejected:{state}")
             return r[1]
-        results = {q: {"verdict": v, "witness": w, "evaluated": e, "total": t, "scope_proof": None}
-                   for q, v, w, e, t in c.execute("SELECT question, verdict, witness, evaluated, total FROM twin.result WHERE workspace=%s AND run=%s AND epoch=%s",
+        results = {q: {"verdict": v, "witness": w, "evaluated": e, "total": t, "scope_proof": sp}
+                   for q, v, w, e, t, sp in c.execute("SELECT question, verdict, witness, evaluated, total, scope_proof FROM twin.result WHERE workspace=%s AND run=%s AND epoch=%s",
                                                   (ws, run, r[3]))}
         conflicts = {x[0] for x in c.execute("SELECT question FROM twin.conflict WHERE workspace=%s AND run=%s", (ws, run))}
         sealed = {"state": state, **aggregate(r[2], state, results, conflicts)}

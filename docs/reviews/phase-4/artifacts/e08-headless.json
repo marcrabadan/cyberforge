@@ -1,5 +1,5 @@
 {
- "total_elapsed_s": 2.506,
+ "total_elapsed_s": 2.614,
  "interactions": 59,
  "steps": [
   {
@@ -7,7 +7,7 @@
    "got": "Reference estate imported.",
    "expected": "Reference estate imported.",
    "pass": true,
-   "elapsed_s": 0.172,
+   "elapsed_s": 0.199,
    "interactions": 2
   },
   {
@@ -15,7 +15,7 @@
    "got": "UP",
    "expected": "UP",
    "pass": true,
-   "elapsed_s": 0.256,
+   "elapsed_s": 0.283,
    "interactions": 6
   },
   {
@@ -23,7 +23,7 @@
    "got": "DOWN",
    "expected": "DOWN",
    "pass": true,
-   "elapsed_s": 0.517,
+   "elapsed_s": 0.562,
    "interactions": 13
   },
   {
@@ -31,7 +31,7 @@
    "got": true,
    "expected": true,
    "pass": true,
-   "elapsed_s": 0.62,
+   "elapsed_s": 0.665,
    "interactions": 14,
    "interactions_to_cause": 1,
    "limit_ac_1_42": 3
@@ -41,7 +41,7 @@
    "got": true,
    "expected": true,
    "pass": true,
-   "elapsed_s": 0.717,
+   "elapsed_s": 0.78,
    "interactions": 17
   },
   {
@@ -49,7 +49,7 @@
    "got": "UP",
    "expected": "UP",
    "pass": true,
-   "elapsed_s": 0.985,
+   "elapsed_s": 1.047,
    "interactions": 22
   },
   {
@@ -57,7 +57,7 @@
    "got": "DOWN",
    "expected": "DOWN",
    "pass": true,
-   "elapsed_s": 1.252,
+   "elapsed_s": 1.313,
    "interactions": 29,
    "oracle_basis": {
     "a1_reaches_gateway": "NO",
@@ -69,7 +69,7 @@
    "got": true,
    "expected": true,
    "pass": true,
-   "elapsed_s": 1.317,
+   "elapsed_s": 1.377,
    "interactions": 30
   },
   {
@@ -77,7 +77,7 @@
    "got": true,
    "expected": true,
    "pass": true,
-   "elapsed_s": 1.79,
+   "elapsed_s": 1.865,
    "interactions": 43,
    "stepped": [
     {
@@ -123,7 +123,7 @@
    "got": true,
    "expected": true,
    "pass": true,
-   "elapsed_s": 1.79,
+   "elapsed_s": 1.865,
    "interactions": 43
   },
   {
@@ -131,7 +131,7 @@
    "got": "UNKNOWN",
    "expected": "UNKNOWN",
    "pass": true,
-   "elapsed_s": 2.051,
+   "elapsed_s": 2.143,
    "interactions": 50
   },
   {
@@ -139,7 +139,7 @@
    "got": true,
    "expected": true,
    "pass": true,
-   "elapsed_s": 2.053,
+   "elapsed_s": 2.145,
    "interactions": 50
   },
   {
@@ -147,7 +147,7 @@
    "got": 1,
    "expected": 1,
    "pass": true,
-   "elapsed_s": 2.139,
+   "elapsed_s": 2.233,
    "interactions": 54
   },
   {
@@ -155,7 +155,7 @@
    "got": true,
    "expected": true,
    "pass": true,
-   "elapsed_s": 2.14,
+   "elapsed_s": 2.234,
    "interactions": 54,
    "not_evaluated_cells": 4
   },
@@ -164,7 +164,7 @@
    "got": 1,
    "expected": 1,
    "pass": true,
-   "elapsed_s": 2.191,
+   "elapsed_s": 2.289,
    "interactions": 54
   },
   {
@@ -172,7 +172,7 @@
    "got": true,
    "expected": true,
    "pass": true,
-   "elapsed_s": 2.233,
+   "elapsed_s": 2.345,
    "interactions": 55
   },
   {
@@ -180,7 +180,7 @@
    "got": true,
    "expected": true,
    "pass": true,
-   "elapsed_s": 2.468,
+   "elapsed_s": 2.577,
    "interactions": 59
   }
  ],

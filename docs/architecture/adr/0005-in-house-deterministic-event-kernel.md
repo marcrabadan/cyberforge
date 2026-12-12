@@ -41,9 +41,9 @@ Project Phase 3.1: AC-1.48, AC-1.49; fixture `tests/fixtures/phase3_1/simulation
 
 ## Spike results (Project Phase 4, 2026-12-11)
 
-Spike K1 met every go hypothesis on the product kernel: 81,906 – 87,919 events/s, a deterministic
-log over 1M events in 3 runs, a 1.0 s checkpoint round trip at 100k events, and an incremental
-F1 re-solve with p95 0.03 ms and 0 mismatches against a full solve (16,500 requirements, not the
+Spike K1 met every go hypothesis on the product kernel: 83,006 – 85,927 events/s, a deterministic
+log over 1M events in 3 runs, a 1.4 s checkpoint round trip at 100k events, and an incremental
+F1 re-solve with p95 0.04 ms and 0 mismatches against a full solve (16,500 requirements, not the
 specified 20,000). Evidence: [results record](../../reviews/phase-4/PHASE_4_RESULTS.md),
 [k1.json](../../reviews/phase-4/artifacts/k1.json). Independent review pending; the status stays
 Proposed.
