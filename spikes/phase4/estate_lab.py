@@ -111,6 +111,11 @@ class EstateLab:
         ex("c2", "ip link set c2e name eth0"); ex("c2", "ip addr add 10.200.0.10/24 dev eth0"); ex("c2", "ip link set eth0 up")
         ex("c2", "ip route add default via 10.200.0.1")
         ex("fw", "sysctl -qw net.ipv4.ip_forward=1"); ex("r1", "sysctl -qw net.ipv4.ip_forward=1")
+        # The fixture firewall and router declare no reverse-path check (PAN-OS has no uRPF unless a
+        # zone protection profile enables it). Pin it off: a new namespace may inherit the host's
+        # rp_filter, which differs between hosts (GitHub runners use loose mode).
+        for n in ("fw", "r1"):
+            ex(n, "sh -c 'for f in /proc/sys/net/ipv4/conf/*/rp_filter; do echo 0 > $f; done'")
         ex("fw", "ip route add 10.200.0.0/24 via 10.255.1.2")
         self.policy(rule=True)
         self._frr()

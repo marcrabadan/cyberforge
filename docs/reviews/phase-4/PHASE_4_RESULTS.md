@@ -94,6 +94,11 @@ changed an oracle file: `tests/reference/phase4/estate/EXPECTED.json` and
    - On the CI runner, `conntrack -L` returned no entries. The forward-path evidence for the
      removed return route is now a counting rule in a1's INPUT chain. That is a stronger
      observation, and the oracle row is unchanged.
+   - The first 802.1Q run in CI gave 29 of 30: c2's SYN never reached a1 once the return route was
+     removed. The runner's namespaces inherit loose reverse-path filtering, which drops a packet
+     whose source has no route back. The fixture firewall declares no reverse-path check (PAN-OS
+     has no uRPF unless a zone protection profile enables it), so the lab now sets `rp_filter=0`
+     on fw and r1 explicitly instead of inheriting the host value.
    - The 802.1Q probe's bridge name `b` was parsed by ip(8) as `broadcast`.
    - 802.1Q membership is now read from `bridge -j vlan show`.
 8. **K1:** 16,500 requirements instead of 20,000. The kernel memoizes evaluation by effective-state
