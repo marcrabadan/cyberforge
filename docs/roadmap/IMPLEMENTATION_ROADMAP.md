@@ -74,6 +74,11 @@ Project Phase 4 is the proof of concept specified in the Project Phase 3 review
 **bounded synthetic reference estate only**. It does not authorize customer data ingestion, legacy
 project migration, pilots or production use.
 
+**Execution status (2026-12-12).** E01 – E12, K1 and R1 were run on the reference estate: see the
+[results record](../reviews/phase-4/PHASE_4_RESULTS.md). All automated cards match their oracles.
+E08 has a headless browser repeat but no human role trials, so the minimum slice has not passed.
+Independent review is pending ([brief](../reviews/phase-4/INDEPENDENT_REVIEW_BRIEF.md)).
+
 **Simplifications adopted for Project Phase 4** (the long-term product scope is unchanged):
 
 | Area | Project Phase 4 form | Deferred until |

@@ -49,5 +49,15 @@ AC-1.1, AC-1.2, AC-1.5, AC-1.11 – AC-1.13, AC-1.31, AC-1.33, AC-1.34.
 
 Project Phase 3.1: AC-1.50, AC-1.51, AC-1.53, AC-O.17.
 
+## Spike results (Project Phase 4, 2026-12-11)
+
+Spike R1 passed on PostgreSQL 16: RLS p95 overhead of 0.9 % (point lookup) and 3.7 % (1,000-row
+manifest read) on 1M entity versions, tenant-scoped identical inserts without cross-tenant waits
+(AC-1.31), and a GC race with zero dangling references where the unlocked negative control left
+some (AC-1.33). E12 shows that whole-state revision blobs are too coarse at 50,000 entities (1.6 s
+per edit), which supports the per-entity manifests decided here. Evidence:
+[results record](../../reviews/phase-4/PHASE_4_RESULTS.md). Independent review pending; the status
+stays Proposed.
+
 ## Reconsideration triggers
 Manifest sizes beyond the envelope; storage growth showing the need for cross-workspace dedup within a tenant; a requirement for cross-workspace merges.
