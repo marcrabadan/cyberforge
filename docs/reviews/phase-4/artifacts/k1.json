@@ -1,0 +1,35 @@
+{
+ "throughput_events_per_s": [
+  81906,
+  87919,
+  86055
+ ],
+ "deterministic_1M": true,
+ "log_sha256_1M": "eaf3227dbb9182da7512e76ec46ad02185a865007a8bd0562ea3c7e0376165aa",
+ "intervals_1M": 1200515,
+ "peak_python_heap_MiB_200k": 161.9,
+ "checkpoint": {
+  "events_before": 100000,
+  "bytes": 15415644,
+  "serialize_s": 0.142,
+  "restore_s": 0.859,
+  "round_trip_s": 1.001,
+  "resumed_equals_uninterrupted": true
+ },
+ "resolve": {
+  "entities": 5000,
+  "requirements": 16500,
+  "transitions": 2000,
+  "p50_ms": 0.009,
+  "p95_ms": 0.03,
+  "max_ms": 0.356,
+  "incremental_equals_full_checks": 10,
+  "mismatches": 0
+ },
+ "go": {
+  "events_per_s>=50k": true,
+  "p95_resolve<=200ms": true,
+  "checkpoint<=2s": true,
+  "deterministic": true
+ }
+}

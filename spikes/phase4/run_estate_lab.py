@@ -27,9 +27,11 @@ def e04(lab):
                               "c1->d1 udp/53": lab.dns("c1", "10.130.0.11")}
     lab.policy(rule=True)
     ex("fw", "ip route del 10.200.0.0/24 via 10.255.1.2")
+    # Forward evidence: a counting rule (no target) in a1's INPUT chain counts c2's SYNs arriving at a1.
+    ex("a1", "iptables -I INPUT 1 -s 10.200.0.10 -p tcp --dport 443 --syn")
     out["return-route-removed"] = {"c2->a1 tcp/443": lab.http("c2", "10.120.0.11"), "c1->a1 tcp/443": lab.http("c1", "10.120.0.11")}
-    # forward evidence: does the SYN reach a1? (tcpdump-free: conntrack shows the half-open entry at fw)
-    out["return-route-removed"]["fw_conntrack_has_c2_entry"] = "10.200.0.10" in ex("fw", "conntrack -L -p tcp", check=False)
+    cnt = ex("a1", "iptables -L INPUT 1 -v -n -x", check=False).split()
+    out["return-route-removed"]["a1_input_c2_syn_packets"] = int(cnt[0]) if cnt and cnt[0].isdigit() else -1
     return out
 
 

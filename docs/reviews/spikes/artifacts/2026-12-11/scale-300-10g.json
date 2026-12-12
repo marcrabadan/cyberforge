@@ -1,0 +1,27 @@
+{
+ "cap": "10g",
+ "runs": {
+  "300": {
+   "devices": 300,
+   "spines": 8,
+   "leaves": 290,
+   "borders": 2,
+   "prefixes": 2030,
+   "acl_lines": 500,
+   "ebgp_sessions": 4672,
+   "container_boot_s": 2.1,
+   "init_s": 6.4,
+   "bgpSessionStatus_s": 38.1,
+   "routes_spine0_s": 0.6,
+   "routes_spine0": 2322,
+   "fileParseStatus_s": 0.3,
+   "bgp_rows": 4672,
+   "bgp_established": 4672,
+   "parse_status": {
+    "PASSED": 300
+   },
+   "peak_mem_GiB": 8.65,
+   "idle_mem_GiB": 0.25
+  }
+ }
+}

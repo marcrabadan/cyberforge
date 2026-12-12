@@ -1,0 +1,7 @@
+{
+ "image": "batfish/allinone@sha256:54cb0ed94fd9a3c1ca0985f73e5be479e955cee9b9f6a6799b66be3364fd8e5c",
+ "client": "2026.09.17.3748",
+ "returncode": 0,
+ "stderr_tail": "",
+ "sha256": "71176873bf54e9457d8eaf9d1de91430e44263289ad1335e7071c9b6de72fdce"
+}

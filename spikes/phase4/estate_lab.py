@@ -10,7 +10,7 @@ forwarding, E06 service transactions). Linux namespaces only; fixture addresses 
 - a1/a2 serve a token-free HTTP success marker on tcp/443; d1/d2 run dnsmasq with one record.
 Steady states only: real observations qualify before/after states, not sub-second timing.
 """
-import json, subprocess, sys, time
+import json, os, subprocess, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from frr_lab import sh
@@ -41,13 +41,27 @@ def ex(n, cmd, check=True):
     return sh(f"ip netns exec {ns(n)} {cmd}", check=check)
 
 
-def dot1q_available():
-    """802.1Q needs the 8021q module and bridge vlan_filtering (present on GitHub-hosted Ubuntu runners)."""
+def dot1q_probe():
+    """802.1Q needs the 8021q module and bridge vlan_filtering. Returns (ok, diagnostic output)."""
     sh("ip netns add cfe-probe", check=False)
-    ok = sh("ip netns exec cfe-probe sh -c 'ip link add b type bridge && ip link set b type bridge vlan_filtering 1 && "
-            "ip link add v type veth peer name w && ip link add link v name v.5 type vlan id 5' >/dev/null 2>&1 && echo yes", check=False).strip() == "yes"
+    r = subprocess.run("ip netns exec cfe-probe sh -c 'ip link add b type bridge && ip link set b type bridge vlan_filtering 1 && "
+                       "ip link add v type veth peer name w && ip link add link v name v.5 type vlan id 5' && echo yes",
+                       shell=True, capture_output=True, text=True)
     sh("ip netns del cfe-probe", check=False)
-    return ok
+    return r.stdout.strip().endswith("yes"), (r.stdout + r.stderr).strip()
+
+
+def dot1q_available():
+    return dot1q_probe()[0]
+
+
+def select_mode(mode=None):
+    """ESTATE_LAB_MODE=8021q makes the lab fail instead of falling back (CI); unset, it probes."""
+    want = mode or os.environ.get("ESTATE_LAB_MODE")
+    ok, diag = dot1q_probe()
+    if want == "8021q" and not ok:
+        raise SystemExit(f"802.1Q required but unavailable: {diag}")
+    return want or ("8021q" if ok else "per-vlan")
 
 
 class EstateLab:
@@ -57,7 +71,7 @@ class EstateLab:
 
     def __init__(self, mode=None):
         self.procs = []
-        self.mode = mode or ("8021q" if dot1q_available() else "per-vlan")
+        self.mode = select_mode(mode)
 
     def up(self, trunk_vlans="110,120,130", alt_trunk=False):
         for n in ["s1", "fw", "r1", "c2"] + list(HOSTS):

@@ -1,0 +1,189 @@
+{
+ "total_elapsed_s": 2.506,
+ "interactions": 59,
+ "steps": [
+  {
+   "step": "import from blank project",
+   "got": "Reference estate imported.",
+   "expected": "Reference estate imported.",
+   "pass": true,
+   "elapsed_s": 0.172,
+   "interactions": 2
+  },
+  {
+   "step": "baseline served c1",
+   "got": "UP",
+   "expected": "UP",
+   "pass": true,
+   "elapsed_s": 0.256,
+   "interactions": 6
+  },
+  {
+   "step": "FW rule edit: served c1",
+   "got": "DOWN",
+   "expected": "DOWN",
+   "pass": true,
+   "elapsed_s": 0.517,
+   "interactions": 13
+  },
+  {
+   "step": "DOWN to cause (FW rule)",
+   "got": true,
+   "expected": true,
+   "pass": true,
+   "elapsed_s": 0.62,
+   "interactions": 14,
+   "interactions_to_cause": 1,
+   "limit_ac_1_42": 3
+  },
+  {
+   "step": "compare baseline vs candidate",
+   "got": true,
+   "expected": true,
+   "pass": true,
+   "elapsed_s": 0.717,
+   "interactions": 17
+  },
+  {
+   "step": "revert restores served",
+   "got": "UP",
+   "expected": "UP",
+   "pass": true,
+   "elapsed_s": 0.985,
+   "interactions": 22
+  },
+  {
+   "step": "trunk edit: served c1 (derived from E05 a1/a2 gateway reach NO)",
+   "got": "DOWN",
+   "expected": "DOWN",
+   "pass": true,
+   "elapsed_s": 1.252,
+   "interactions": 29,
+   "oracle_basis": {
+    "a1_reaches_gateway": "NO",
+    "a2_reaches_gateway": "NO"
+   }
+  },
+  {
+   "step": "trunk cause names L2 and the s1 edit",
+   "got": true,
+   "expected": true,
+   "pass": true,
+   "elapsed_s": 1.317,
+   "interactions": 30
+  },
+  {
+   "step": "reboot a1: served stays UP at every step (E06 a1_down_only)",
+   "got": true,
+   "expected": true,
+   "pass": true,
+   "elapsed_s": 1.79,
+   "interactions": 43,
+   "stepped": [
+    {
+     "t": 0,
+     "served": "UP",
+     "events": "Events at t=0: none",
+     "app_interval": "[0,2)"
+    },
+    {
+     "t": 1,
+     "served": "UP",
+     "events": "Events at t=1: none",
+     "app_interval": "[0,2)"
+    },
+    {
+     "t": 2,
+     "served": "UP",
+     "events": "Events at t=2: node_down a1",
+     "app_interval": "[2,3)"
+    },
+    {
+     "t": 3,
+     "served": "UP",
+     "events": "Events at t=3: node_up a1",
+     "app_interval": "[3,6)"
+    },
+    {
+     "t": 4,
+     "served": "UP",
+     "events": "Events at t=4: none",
+     "app_interval": "[3,6)"
+    },
+    {
+     "t": 5,
+     "served": "UP",
+     "events": "Events at t=5: none",
+     "app_interval": "[3,6)"
+    }
+   ]
+  },
+  {
+   "step": "reboot shown while stepping",
+   "got": true,
+   "expected": true,
+   "pass": true,
+   "elapsed_s": 1.79,
+   "interactions": 43
+  },
+  {
+   "step": "unsupported App-ID: served c1",
+   "got": "UNKNOWN",
+   "expected": "UNKNOWN",
+   "pass": true,
+   "elapsed_s": 2.051,
+   "interactions": 50
+  },
+  {
+   "step": "unsupported feature visible",
+   "got": true,
+   "expected": true,
+   "pass": true,
+   "elapsed_s": 2.053,
+   "interactions": 50
+  },
+  {
+   "step": "budget failure visible",
+   "got": 1,
+   "expected": 1,
+   "pass": true,
+   "elapsed_s": 2.139,
+   "interactions": 54
+  },
+  {
+   "step": "unevaluated time shown as not evaluated, not UP",
+   "got": true,
+   "expected": true,
+   "pass": true,
+   "elapsed_s": 2.14,
+   "interactions": 54,
+   "not_evaluated_cells": 4
+  },
+  {
+   "step": "budget failure visible after refresh",
+   "got": 1,
+   "expected": 1,
+   "pass": true,
+   "elapsed_s": 2.191,
+   "interactions": 54
+  },
+  {
+   "step": "unsupported feature visible after refresh",
+   "got": true,
+   "expected": true,
+   "pass": true,
+   "elapsed_s": 2.233,
+   "interactions": 55
+  },
+  {
+   "step": "historical run after new edit keeps its revision",
+   "got": true,
+   "expected": true,
+   "pass": true,
+   "elapsed_s": 2.468,
+   "interactions": 59
+  }
+ ],
+ "console_errors": [],
+ "pass": true
+}

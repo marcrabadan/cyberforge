@@ -11,7 +11,7 @@ for cand in ("baseline", "fw-rule-removed", "return-route-removed"):
     for flow, got in L["E04"][cand].items():
         if flow in EXP["E04"]["flows"]:
             rows.append((f"E04/{cand}/{flow}", EXP["E04"]["flows"][flow][cand], P[got]))
-rows.append(("E04/return-route-removed/forward reached fw (conntrack)", True, L["E04"]["return-route-removed"]["fw_conntrack_has_c2_entry"]))
+rows.append(("E04/return-route-removed/forward reached a1 (packet counter)", True, L["E04"]["return-route-removed"]["a1_input_c2_syn_packets"] > 0))
 rows.append(("E04/baseline/control listener on a1:22", True, L["E04"]["baseline"]["control: fw->a1 tcp/22 listener up"]))
 for case in ("baseline", "vlan120-pruned"):
     for k, want in EXP["E05"][case].items():

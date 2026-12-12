@@ -1,0 +1,115 @@
+{
+ "E04": {
+  "baseline": {
+   "c1->a1 tcp/22 (prohibited)": false,
+   "c1->a1 tcp/443": true,
+   "c1->a2 tcp/443": true,
+   "c1->d1 udp/53": true,
+   "c2->a1 tcp/443": true,
+   "control: fw->a1 tcp/22 listener up": true
+  },
+  "fw-rule-removed": {
+   "c1->a1 tcp/443": false,
+   "c1->d1 udp/53": true,
+   "c2->a1 tcp/443": true
+  },
+  "r1_routes": [
+   "10.110.0.0/24",
+   "10.120.0.0/24",
+   "10.130.0.0/24",
+   "10.200.0.0/24",
+   "10.255.1.0/30"
+  ],
+  "return-route-removed": {
+   "a1_input_c2_syn_packets": 3,
+   "c1->a1 tcp/443": true,
+   "c2->a1 tcp/443": false
+  }
+ },
+ "E05": {
+  "alternate_trunk": {
+   "a1_reaches_gateway": true,
+   "a2_reaches_gateway": true
+  },
+  "baseline": {
+   "a1_reaches_a2": true,
+   "a1_reaches_gateway": true,
+   "a2_reaches_gateway": true,
+   "c1_reaches_gateway": true,
+   "d1_reaches_gateway": true,
+   "mode": "per-vlan",
+   "vlan120_bridge_ports": [
+    "a1p",
+    "a2p",
+    "tr120s"
+   ]
+  },
+  "restored": {
+   "a1_reaches_a2": true,
+   "a1_reaches_gateway": true,
+   "a2_reaches_gateway": true,
+   "c1_reaches_gateway": true,
+   "d1_reaches_gateway": true,
+   "mode": "per-vlan",
+   "vlan120_bridge_ports": [
+    "a1p",
+    "a2p",
+    "tr120s"
+   ]
+  },
+  "vlan120-pruned": {
+   "a1_reaches_a2": true,
+   "a1_reaches_gateway": false,
+   "a2_reaches_gateway": false,
+   "c1_reaches_gateway": true,
+   "d1_reaches_gateway": true,
+   "mode": "per-vlan",
+   "vlan120_bridge_ports": [
+    "a1p",
+    "a2p"
+   ]
+  }
+ },
+ "E06": {
+  "a1_down_only": {
+   "app": true,
+   "dns": true
+  },
+  "baseline": {
+   "app": true,
+   "dns": true
+  },
+  "d1_and_d2_down": {
+   "app": true,
+   "dns": false
+  },
+  "d1_down_only": {
+   "app": true,
+   "dns": true
+  },
+  "fw-rule-removed": {
+   "app": false,
+   "dns": true
+  },
+  "sink": {
+   "dns_transaction": false,
+   "udp53_transport_open": true
+  },
+  "vlan120-pruned": {
+   "app": false,
+   "dns": true
+  }
+ },
+ "leftovers": {
+  "e04": [],
+  "e05": [],
+  "e05alt": [],
+  "e06": []
+ },
+ "seconds": 81.1,
+ "versions": {
+  "dnsmasq": "Dnsmasq version 2.91  Copyright (c) 2000-2025 Simon Kelley",
+  "frr": "8.4.4-1.1ubuntu6.8",
+  "kernel": "6.18.44-fc-v1523"
+ }
+}

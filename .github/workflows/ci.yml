@@ -145,8 +145,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y frr dnsmasq-base dnsutils conntrack netcat-openbsd iproute2 iptables
-      - run: sudo modprobe 8021q || true
-      - run: sudo python3 spikes/phase4/run_estate_lab.py estate-lab.json
+      - run: sudo modprobe 8021q && sudo modprobe nf_conntrack_netlink || true
+      - run: sudo --preserve-env=ESTATE_LAB_MODE python3 spikes/phase4/run_estate_lab.py estate-lab.json
+        env:
+          ESTATE_LAB_MODE: 8021q
       - run: python3 spikes/phase4/compare_estate_lab.py estate-lab.json
       - uses: actions/upload-artifact@v4
         if: always()

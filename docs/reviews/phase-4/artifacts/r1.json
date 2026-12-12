@@ -1,0 +1,182 @@
+{
+ "ac_1_31": {
+  "control_same_tenant_blocked": true,
+  "control_wait_s": 0.501,
+  "go": true,
+  "one_row_per_tenant": true,
+  "rows_for_hash_visible_as_A": [
+   "A"
+  ],
+  "rows_for_hash_visible_as_B": [
+   "B"
+  ],
+  "tenant_A_insert_error": null,
+  "tenant_A_insert_wait_s": 0.0004
+ },
+ "ac_1_33": {
+  "ac_1_53_delete_B_leaves_A": {
+   "tenant_A_identical_object_readable": true,
+   "tenant_B_rows_after_delete": 0
+  },
+  "go": true,
+  "grace_s": 600,
+  "negative_control_without_lock": [
+   {
+    "collected": 109,
+    "collected_outside_seeded_old_set": 0,
+    "dangling_references": 7,
+    "dedup_hits": 148,
+    "fresh_inserts": 52,
+    "locked": false,
+    "materializations": 200,
+    "sweeps": 38,
+    "true_garbage_collected": 50,
+    "unrecovered_dangling": 7,
+    "young_collected": 0
+   },
+   {
+    "collected": 184,
+    "collected_outside_seeded_old_set": 0,
+    "dangling_references": 7,
+    "dedup_hits": 73,
+    "fresh_inserts": 127,
+    "locked": false,
+    "materializations": 200,
+    "sweeps": 103,
+    "true_garbage_collected": 50,
+    "unrecovered_dangling": 7,
+    "young_collected": 0
+   },
+   {
+    "collected": 177,
+    "collected_outside_seeded_old_set": 0,
+    "dangling_references": 6,
+    "dedup_hits": 79,
+    "fresh_inserts": 121,
+    "locked": false,
+    "materializations": 200,
+    "sweeps": 92,
+    "true_garbage_collected": 50,
+    "unrecovered_dangling": 6,
+    "young_collected": 0
+   }
+  ],
+  "with_lock": [
+   {
+    "collected": 97,
+    "collected_outside_seeded_old_set": 0,
+    "dangling_references": 0,
+    "dedup_hits": 153,
+    "fresh_inserts": 47,
+    "locked": true,
+    "materializations": 200,
+    "sweeps": 34,
+    "true_garbage_collected": 50,
+    "unrecovered_dangling": 0,
+    "young_collected": 0
+   },
+   {
+    "collected": 96,
+    "collected_outside_seeded_old_set": 0,
+    "dangling_references": 0,
+    "dedup_hits": 154,
+    "fresh_inserts": 46,
+    "locked": true,
+    "materializations": 200,
+    "sweeps": 33,
+    "true_garbage_collected": 50,
+    "unrecovered_dangling": 0,
+    "young_collected": 0
+   },
+   {
+    "collected": 94,
+    "collected_outside_seeded_old_set": 0,
+    "dangling_references": 0,
+    "dedup_hits": 156,
+    "fresh_inserts": 44,
+    "locked": true,
+    "materializations": 200,
+    "sweeps": 33,
+    "true_garbage_collected": 50,
+    "unrecovered_dangling": 0,
+    "young_collected": 0
+   }
+  ]
+ },
+ "ac_2_11": {
+  "candidate_tags_tried": 436,
+  "dictionary_words": 8,
+  "go": true,
+  "matches_with_key_positive_control": 2,
+  "matches_without_key": 0,
+  "plaintext_secret_in_dump": false,
+  "redactions": 2,
+  "seconds": 0.002,
+  "tokens": 2
+ },
+ "go": true,
+ "load": {
+  "entity_versions_per_table": 1000000,
+  "manifest_rows_per_table": 400000,
+  "seconds": 13.6
+ },
+ "postgres": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+ "rls_overhead": {
+  "go": true,
+  "manifest_read_1000": {
+   "p50_overhead_pct": 1.0,
+   "p95_overhead_pct": 3.7,
+   "plain": {
+    "n": 400,
+    "p50_ms": 5.5751,
+    "p95_ms": 6.8672
+   },
+   "rls": {
+    "n": 400,
+    "p50_ms": 5.6296,
+    "p95_ms": 7.1211
+   }
+  },
+  "plans": {
+   "plain": [
+    "Nested Loop  (cost=0.85..9701.55 rows=499 width=33)",
+    "  ->  Index Only Scan using mf_plain_pkey on mf_plain m  (cost=0.42..1604.56 rows=991 width=35)",
+    "        Index Cond: ((tenant = 'A'::text) AND (revision = 7))",
+    "  ->  Index Only Scan using ev_plain_pkey on ev_plain e  (cost=0.42..8.17 rows=1 width=35)",
+    "        Index Cond: ((tenant = 'A'::text) AND (hash = m.hash))"
+   ],
+   "rls": [
+    "Result  (cost=0.85..7871.61 rows=497 width=33)",
+    "  One-Time Filter: (current_setting('cf.tenant'::text, true) = 'A'::text)",
+    "  ->  Nested Loop  (cost=0.85..7871.61 rows=497 width=33)",
+    "        ->  Index Only Scan using mf_rls_pkey on mf_rls m  (cost=0.42..1622.33 rows=1005 width=35)",
+    "              Index Cond: ((tenant = 'A'::text) AND (revision = 7))",
+    "        ->  Index Only Scan using ev_rls_pkey on ev_rls e  (cost=0.42..6.21 rows=1 width=35)",
+    "              Index Cond: ((tenant = 'A'::text) AND (hash = m.hash))"
+   ]
+  },
+  "point_lookup": {
+   "p50_overhead_pct": 2.4,
+   "p95_overhead_pct": 0.9,
+   "plain": {
+    "n": 4000,
+    "p50_ms": 0.0749,
+    "p95_ms": 0.1599
+   },
+   "rls": {
+    "n": 4000,
+    "p50_ms": 0.0767,
+    "p95_ms": 0.1614
+   }
+  },
+  "rows_read": {
+   "plain": 400000,
+   "rls": 400000
+  },
+  "tenant_B_rows_visible_to_A": {
+   "plain_control": 500000,
+   "rls": 0
+  }
+ },
+ "spike": "R1"
+}

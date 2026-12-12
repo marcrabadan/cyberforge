@@ -1,0 +1,4022 @@
+{
+ "T-AWS": {
+  "Q9": {
+   "app1->db1 tcp/22": {
+    "decision": "DENY",
+    "dispositions": [
+     "DENIED_IN"
+    ]
+   },
+   "app1->db1 tcp/5432": {
+    "decision": "PERMIT",
+    "dispositions": [
+     "ACCEPTED"
+    ]
+   },
+   "internet->web1 tcp/443": {
+    "decision": "PERMIT",
+    "dispositions": [
+     "ACCEPTED"
+    ]
+   },
+   "web1->app1 tcp/22": {
+    "decision": "DENY",
+    "dispositions": [
+     "DENIED_IN"
+    ]
+   },
+   "web1->app1 tcp/8443": {
+    "decision": "PERMIT",
+    "dispositions": [
+     "ACCEPTED"
+    ]
+   },
+   "web1->db1 tcp/5432": {
+    "decision": "DENY",
+    "dispositions": [
+     "DENIED_IN"
+    ]
+   }
+  },
+  "nodes": [
+   "__aws-services-gateway__",
+   "i-app1",
+   "i-db1",
+   "i-web1",
+   "igw-0a50",
+   "internet",
+   "isp_16509",
+   "subnet-app",
+   "subnet-db",
+   "subnet-web",
+   "vgw-0a50",
+   "vpc-0a50"
+  ]
+ },
+ "T-CORE": {
+  "Q4": {
+   "base": {
+    "e1->172.16.1.2": "ESTABLISHED",
+    "e2->172.16.2.2": "ESTABLISHED",
+    "isp1->172.16.1.1": "ESTABLISHED",
+    "isp2->172.16.2.1": "ESTABLISHED"
+   },
+   "cand-dangling-ref": {
+    "e1->172.16.1.2": "ESTABLISHED",
+    "e2->172.16.2.2": "ESTABLISHED",
+    "isp1->172.16.1.1": "ESTABLISHED",
+    "isp2->172.16.2.1": "ESTABLISHED"
+   },
+   "cand-missing-neighbour": {
+    "e1->172.16.1.2": "ESTABLISHED",
+    "isp1->172.16.1.1": "ESTABLISHED",
+    "isp2->172.16.2.1": "NOT_COMPATIBLE"
+   }
+  },
+  "Q5": {
+   "base": {
+    "c1": {
+     "10.0.12.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.0.13.0/30": [
+      "interface swp2|connected"
+     ],
+     "10.0.24.0/30": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "10.1.1.0/24": [
+      "interface swp3|connected"
+     ],
+     "10.1.2.0/24": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "10.255.0.1/32": [
+      "interface lo|connected"
+     ],
+     "10.255.0.2/32": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "10.255.0.3/32": [
+      "interface swp2 ip 10.0.13.2|ospf"
+     ],
+     "10.255.0.4/32": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "198.18.1.0/24": [
+      "interface swp2 ip 10.0.13.2|ospfE2"
+     ],
+     "198.18.2.0/24": [
+      "interface swp1 ip 10.0.12.2|ospfE2"
+     ],
+     "198.51.100.0/24": [
+      "interface swp2 ip 10.0.13.2|ospfE2"
+     ],
+     "203.0.113.0/24": [
+      "interface swp1 ip 10.0.12.2|ospfE2"
+     ]
+    },
+    "c2": {
+     "10.0.12.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.0.13.0/30": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.0.24.0/30": [
+      "interface swp2|connected"
+     ],
+     "10.1.1.0/24": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.1.2.0/24": [
+      "interface swp3|connected"
+     ],
+     "10.255.0.1/32": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.255.0.2/32": [
+      "interface lo|connected"
+     ],
+     "10.255.0.3/32": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.255.0.4/32": [
+      "interface swp2 ip 10.0.24.2|ospf"
+     ],
+     "198.18.1.0/24": [
+      "interface swp1 ip 10.0.12.1|ospfE2"
+     ],
+     "198.18.2.0/24": [
+      "interface swp2 ip 10.0.24.2|ospfE2"
+     ],
+     "198.51.100.0/24": [
+      "interface swp1 ip 10.0.12.1|ospfE2"
+     ],
+     "203.0.113.0/24": [
+      "interface swp2 ip 10.0.24.2|ospfE2"
+     ]
+    },
+    "e1": {
+     "10.0.12.0/30": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.0.13.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.0.24.0/30": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.1.1.0/24": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.1.2.0/24": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.255.0.1/32": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.255.0.2/32": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.255.0.3/32": [
+      "interface lo|connected"
+     ],
+     "10.255.0.4/32": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "172.16.1.0/30": [
+      "interface swp2|connected"
+     ],
+     "198.18.1.0/24": [
+      "ip 172.16.1.2|bgp"
+     ],
+     "198.18.2.0/24": [
+      "interface swp1 ip 10.0.13.1|ospfE2"
+     ],
+     "198.51.100.0/24": [
+      "ip 172.16.1.2|bgp"
+     ],
+     "203.0.113.0/24": [
+      "interface swp1 ip 10.0.13.1|ospfE2"
+     ]
+    },
+    "e2": {
+     "10.0.12.0/30": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.0.13.0/30": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.0.24.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.1.1.0/24": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.1.2.0/24": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.1/32": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.2/32": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.3/32": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.4/32": [
+      "interface lo|connected"
+     ],
+     "172.16.2.0/30": [
+      "interface swp2|connected"
+     ],
+     "198.18.1.0/24": [
+      "interface swp1 ip 10.0.24.1|ospfE2"
+     ],
+     "198.18.2.0/24": [
+      "ip 172.16.2.2|bgp"
+     ],
+     "198.51.100.0/24": [
+      "interface swp1 ip 10.0.24.1|ospfE2"
+     ],
+     "203.0.113.0/24": [
+      "ip 172.16.2.2|bgp"
+     ]
+    },
+    "isp1": {
+     "10.1.1.0/24": [
+      "ip 172.16.1.1|bgp"
+     ],
+     "10.1.2.0/24": [
+      "ip 172.16.1.1|bgp"
+     ],
+     "172.16.1.0/30": [
+      "interface swp1|connected"
+     ],
+     "198.18.1.0/24": [
+      "interface swp3|connected"
+     ],
+     "198.51.100.0/24": [
+      "interface swp2|connected"
+     ]
+    },
+    "isp2": {
+     "10.1.1.0/24": [
+      "ip 172.16.2.1|bgp"
+     ],
+     "10.1.2.0/24": [
+      "ip 172.16.2.1|bgp"
+     ],
+     "172.16.2.0/30": [
+      "interface swp1|connected"
+     ],
+     "198.18.2.0/24": [
+      "interface swp3|connected"
+     ],
+     "203.0.113.0/24": [
+      "interface swp2|connected"
+     ]
+    }
+   },
+   "cand-dangling-ref": {
+    "c1": {
+     "10.0.12.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.0.13.0/30": [
+      "interface swp2|connected"
+     ],
+     "10.0.24.0/30": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "10.1.1.0/24": [
+      "interface swp3|connected"
+     ],
+     "10.1.2.0/24": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "10.255.0.1/32": [
+      "interface lo|connected"
+     ],
+     "10.255.0.2/32": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "10.255.0.3/32": [
+      "interface swp2 ip 10.0.13.2|ospf"
+     ],
+     "10.255.0.4/32": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "198.18.1.0/24": [
+      "interface swp2 ip 10.0.13.2|ospfE2"
+     ],
+     "198.18.2.0/24": [
+      "interface swp1 ip 10.0.12.2|ospfE2"
+     ],
+     "198.51.100.0/24": [
+      "interface swp2 ip 10.0.13.2|ospfE2"
+     ],
+     "203.0.113.0/24": [
+      "interface swp1 ip 10.0.12.2|ospfE2"
+     ]
+    },
+    "c2": {
+     "10.0.12.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.0.13.0/30": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.0.24.0/30": [
+      "interface swp2|connected"
+     ],
+     "10.1.1.0/24": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.1.2.0/24": [
+      "interface swp3|connected"
+     ],
+     "10.255.0.1/32": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.255.0.2/32": [
+      "interface lo|connected"
+     ],
+     "10.255.0.3/32": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.255.0.4/32": [
+      "interface swp2 ip 10.0.24.2|ospf"
+     ],
+     "198.18.1.0/24": [
+      "interface swp1 ip 10.0.12.1|ospfE2"
+     ],
+     "198.18.2.0/24": [
+      "interface swp2 ip 10.0.24.2|ospfE2"
+     ],
+     "198.51.100.0/24": [
+      "interface swp1 ip 10.0.12.1|ospfE2"
+     ],
+     "203.0.113.0/24": [
+      "interface swp2 ip 10.0.24.2|ospfE2"
+     ]
+    },
+    "e1": {
+     "10.0.12.0/30": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.0.13.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.0.24.0/30": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.1.1.0/24": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.1.2.0/24": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.255.0.1/32": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.255.0.2/32": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.255.0.3/32": [
+      "interface lo|connected"
+     ],
+     "10.255.0.4/32": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "172.16.1.0/30": [
+      "interface swp2|connected"
+     ],
+     "198.18.1.0/24": [
+      "ip 172.16.1.2|bgp"
+     ],
+     "198.18.2.0/24": [
+      "interface swp1 ip 10.0.13.1|ospfE2"
+     ],
+     "198.51.100.0/24": [
+      "ip 172.16.1.2|bgp"
+     ],
+     "203.0.113.0/24": [
+      "interface swp1 ip 10.0.13.1|ospfE2"
+     ]
+    },
+    "e2": {
+     "10.0.12.0/30": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.0.13.0/30": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.0.24.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.1.1.0/24": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.1.2.0/24": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.1/32": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.2/32": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.3/32": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.4/32": [
+      "interface lo|connected"
+     ],
+     "172.16.2.0/30": [
+      "interface swp2|connected"
+     ],
+     "198.18.1.0/24": [
+      "interface swp1 ip 10.0.24.1|ospfE2"
+     ],
+     "198.18.2.0/24": [
+      "ip 172.16.2.2|bgp"
+     ],
+     "198.51.100.0/24": [
+      "interface swp1 ip 10.0.24.1|ospfE2"
+     ],
+     "203.0.113.0/24": [
+      "ip 172.16.2.2|bgp"
+     ]
+    },
+    "isp1": {
+     "10.1.1.0/24": [
+      "ip 172.16.1.1|bgp"
+     ],
+     "10.1.2.0/24": [
+      "ip 172.16.1.1|bgp"
+     ],
+     "172.16.1.0/30": [
+      "interface swp1|connected"
+     ],
+     "198.18.1.0/24": [
+      "interface swp3|connected"
+     ],
+     "198.51.100.0/24": [
+      "interface swp2|connected"
+     ]
+    },
+    "isp2": {
+     "10.1.1.0/24": [
+      "ip 172.16.2.1|bgp"
+     ],
+     "10.1.2.0/24": [
+      "ip 172.16.2.1|bgp"
+     ],
+     "172.16.2.0/30": [
+      "interface swp1|connected"
+     ],
+     "198.18.2.0/24": [
+      "interface swp3|connected"
+     ],
+     "203.0.113.0/24": [
+      "interface swp2|connected"
+     ]
+    }
+   },
+   "cand-missing-neighbour": {
+    "c1": {
+     "10.0.12.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.0.13.0/30": [
+      "interface swp2|connected"
+     ],
+     "10.0.24.0/30": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "10.1.1.0/24": [
+      "interface swp3|connected"
+     ],
+     "10.1.2.0/24": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "10.255.0.1/32": [
+      "interface lo|connected"
+     ],
+     "10.255.0.2/32": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "10.255.0.3/32": [
+      "interface swp2 ip 10.0.13.2|ospf"
+     ],
+     "10.255.0.4/32": [
+      "interface swp1 ip 10.0.12.2|ospf"
+     ],
+     "198.18.1.0/24": [
+      "interface swp2 ip 10.0.13.2|ospfE2"
+     ],
+     "198.51.100.0/24": [
+      "interface swp2 ip 10.0.13.2|ospfE2"
+     ]
+    },
+    "c2": {
+     "10.0.12.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.0.13.0/30": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.0.24.0/30": [
+      "interface swp2|connected"
+     ],
+     "10.1.1.0/24": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.1.2.0/24": [
+      "interface swp3|connected"
+     ],
+     "10.255.0.1/32": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.255.0.2/32": [
+      "interface lo|connected"
+     ],
+     "10.255.0.3/32": [
+      "interface swp1 ip 10.0.12.1|ospf"
+     ],
+     "10.255.0.4/32": [
+      "interface swp2 ip 10.0.24.2|ospf"
+     ],
+     "198.18.1.0/24": [
+      "interface swp1 ip 10.0.12.1|ospfE2"
+     ],
+     "198.51.100.0/24": [
+      "interface swp1 ip 10.0.12.1|ospfE2"
+     ]
+    },
+    "e1": {
+     "10.0.12.0/30": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.0.13.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.0.24.0/30": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.1.1.0/24": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.1.2.0/24": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.255.0.1/32": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.255.0.2/32": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "10.255.0.3/32": [
+      "interface lo|connected"
+     ],
+     "10.255.0.4/32": [
+      "interface swp1 ip 10.0.13.1|ospf"
+     ],
+     "172.16.1.0/30": [
+      "interface swp2|connected"
+     ],
+     "198.18.1.0/24": [
+      "ip 172.16.1.2|bgp"
+     ],
+     "198.51.100.0/24": [
+      "ip 172.16.1.2|bgp"
+     ]
+    },
+    "e2": {
+     "10.0.12.0/30": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.0.13.0/30": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.0.24.0/30": [
+      "interface swp1|connected"
+     ],
+     "10.1.1.0/24": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.1.2.0/24": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.1/32": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.2/32": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.3/32": [
+      "interface swp1 ip 10.0.24.1|ospf"
+     ],
+     "10.255.0.4/32": [
+      "interface lo|connected"
+     ],
+     "172.16.2.0/30": [
+      "interface swp2|connected"
+     ],
+     "198.18.1.0/24": [
+      "interface swp1 ip 10.0.24.1|ospfE2"
+     ],
+     "198.51.100.0/24": [
+      "interface swp1 ip 10.0.24.1|ospfE2"
+     ]
+    },
+    "isp1": {
+     "10.1.1.0/24": [
+      "ip 172.16.1.1|bgp"
+     ],
+     "10.1.2.0/24": [
+      "ip 172.16.1.1|bgp"
+     ],
+     "172.16.1.0/30": [
+      "interface swp1|connected"
+     ],
+     "198.18.1.0/24": [
+      "interface swp3|connected"
+     ],
+     "198.51.100.0/24": [
+      "interface swp2|connected"
+     ]
+    },
+    "isp2": {
+     "172.16.2.0/30": [
+      "interface swp1|connected"
+     ],
+     "198.18.2.0/24": [
+      "interface swp3|connected"
+     ],
+     "203.0.113.0/24": [
+      "interface swp2|connected"
+     ]
+    }
+   }
+  },
+  "Q8": {
+   "base": [],
+   "cand-dangling-ref": [
+    {
+     "context": "bgp ipv4 unicast neighbor route-map in",
+     "file": "configs/e1.cfg",
+     "name": "RM-ISP1-IN",
+     "type": "route-map"
+    }
+   ],
+   "cand-missing-neighbour": []
+  }
+ },
+ "T-DUAL": {
+  "Q6": {
+   "dual": {
+    "deactivate a1": {
+     "decision": "PERMIT",
+     "dispositions": [
+      "DELIVERED_TO_SUBNET"
+     ]
+    },
+    "deactivate a2": {
+     "decision": "PERMIT",
+     "dispositions": [
+      "DELIVERED_TO_SUBNET"
+     ]
+    },
+    "none": {
+     "decision": "PERMIT",
+     "dispositions": [
+      "DELIVERED_TO_SUBNET"
+     ]
+    }
+   },
+   "shared": {
+    "deactivate a1": {
+     "decision": "PERMIT",
+     "dispositions": [
+      "DELIVERED_TO_SUBNET"
+     ]
+    },
+    "deactivate a2": {
+     "decision": "PERMIT",
+     "dispositions": [
+      "DELIVERED_TO_SUBNET"
+     ]
+    },
+    "deactivate core": {
+     "decision": "DENY",
+     "dispositions": [
+      "NO_ROUTE"
+     ]
+    },
+    "none": {
+     "decision": "PERMIT",
+     "dispositions": [
+      "DELIVERED_TO_SUBNET"
+     ]
+    }
+   }
+  }
+ },
+ "T-FW": {
+  "Q1": {
+   "base": {
+    "eos": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F3": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     }
+    },
+    "iosxe": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F3": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     }
+    },
+    "panos": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F3": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_OUT"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_OUT"
+      ]
+     }
+    }
+   },
+   "cand-a": {
+    "eos": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F3": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     }
+    },
+    "iosxe": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F3": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     }
+    },
+    "panos": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F3": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_OUT"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_OUT"
+      ]
+     }
+    }
+   },
+   "cand-b": {
+    "eos": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F3": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     }
+    },
+    "iosxe": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F3": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     }
+    },
+    "panos": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F3": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_OUT"
+      ]
+     }
+    }
+   },
+   "cand-c": {
+    "eos": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     },
+     "F3": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     }
+    },
+    "iosxe": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     },
+     "F3": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_IN"
+      ]
+     }
+    },
+    "panos": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_OUT"
+      ]
+     },
+     "F3": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_OUT"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_OUT"
+      ]
+     }
+    }
+   },
+   "cand-d": {
+    "panos": {
+     "F1": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F2": {
+      "decision": "PERMIT",
+      "dispositions": [
+       "DELIVERED_TO_SUBNET"
+      ]
+     },
+     "F3": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_OUT"
+      ]
+     },
+     "F4": {
+      "decision": "DENY",
+      "dispositions": [
+       "DENIED_OUT"
+      ]
+     }
+    }
+   }
+  },
+  "Q2": {
+   "base_vs_cand-a": {
+    "eos": [],
+    "iosxe": [],
+    "panos": []
+   },
+   "base_vs_cand-b": {
+    "eos": [
+     {
+      "base": [
+       "DENIED_IN"
+      ],
+      "candidate": [
+       "EXITS_NETWORK"
+      ],
+      "flow": {
+       "dstIp": "10.10.30.0",
+       "dstPort": 80,
+       "ingressInterface": "Ethernet1",
+       "ipProtocol": "TCP",
+       "srcIp": "10.10.10.2"
+      }
+     }
+    ],
+    "iosxe": [
+     {
+      "base": [
+       "DENIED_IN"
+      ],
+      "candidate": [
+       "EXITS_NETWORK"
+      ],
+      "flow": {
+       "dstIp": "10.10.30.0",
+       "dstPort": 80,
+       "ingressInterface": "GigabitEthernet1",
+       "ipProtocol": "TCP",
+       "srcIp": "10.10.10.2"
+      }
+     }
+    ],
+    "panos": [
+     {
+      "base": [
+       "DENIED_OUT"
+      ],
+      "candidate": [
+       "EXITS_NETWORK"
+      ],
+      "flow": {
+       "dstIp": "10.10.30.0",
+       "dstPort": 80,
+       "ingressInterface": "ethernet1/1",
+       "ipProtocol": "TCP",
+       "srcIp": "10.10.10.2"
+      }
+     }
+    ]
+   },
+   "base_vs_cand-c": {
+    "eos": [
+     {
+      "base": [
+       "EXITS_NETWORK"
+      ],
+      "candidate": [
+       "DENIED_IN"
+      ],
+      "flow": {
+       "dstIp": "10.10.30.0",
+       "dstPort": 5432,
+       "ingressInterface": "Ethernet2",
+       "ipProtocol": "TCP",
+       "srcIp": "10.10.20.2"
+      }
+     }
+    ],
+    "iosxe": [
+     {
+      "base": [
+       "EXITS_NETWORK"
+      ],
+      "candidate": [
+       "DENIED_IN"
+      ],
+      "flow": {
+       "dstIp": "10.10.30.0",
+       "dstPort": 5432,
+       "ingressInterface": "GigabitEthernet2",
+       "ipProtocol": "TCP",
+       "srcIp": "10.10.20.2"
+      }
+     }
+    ],
+    "panos": [
+     {
+      "base": [
+       "EXITS_NETWORK"
+      ],
+      "candidate": [
+       "DENIED_OUT"
+      ],
+      "flow": {
+       "dstIp": "10.10.30.0",
+       "dstPort": 5432,
+       "ingressInterface": "ethernet1/2",
+       "ipProtocol": "TCP",
+       "srcIp": "10.10.20.2"
+      }
+     }
+    ]
+   }
+  },
+  "Q3": {
+   "eos": [
+    {
+     "base_action": "DENY",
+     "base_line": "20 deny ip any any",
+     "candidate_action": "PERMIT",
+     "candidate_line": "15 permit tcp 10.10.10.0/24 10.10.30.0/24",
+     "filter": "USERS_IN",
+     "flow": {
+      "dstIp": "10.10.30.0",
+      "dstPort": 80,
+      "ipProtocol": "TCP",
+      "srcIp": "10.10.10.0"
+     }
+    }
+   ],
+   "iosxe": [
+    {
+     "base_action": "DENY",
+     "base_line": "20 deny ip any any",
+     "candidate_action": "PERMIT",
+     "candidate_line": "15 permit tcp 10.10.10.0 0.0.0.255 10.10.30.0 0.0.0.255",
+     "filter": "USERS_IN",
+     "flow": {
+      "dstIp": "10.10.30.0",
+      "dstPort": 80,
+      "ipProtocol": "TCP",
+      "srcIp": "10.10.10.0"
+     }
+    }
+   ],
+   "panos": [
+    {
+     "base_action": "DENY",
+     "base_line": "no-match",
+     "candidate_action": "PERMIT",
+     "candidate_line": "users-to-db-broad",
+     "filter": "zone~users~vsys1~to~zone~db~vsys1",
+     "flow": {
+      "dstIp": "10.10.30.0",
+      "dstPort": 80,
+      "ipProtocol": "TCP",
+      "srcIp": "10.10.10.0"
+     }
+    },
+    {
+     "base_action": "DENY",
+     "base_line": "line:5",
+     "candidate_action": "PERMIT",
+     "candidate_line": "line:4",
+     "filter": "~db~vsys1~OUTGOING_FILTER~",
+     "flow": {
+      "dstIp": "10.10.30.0",
+      "dstPort": 80,
+      "ipProtocol": "TCP",
+      "srcIp": "10.10.10.0"
+     }
+    },
+    {
+     "base_action": "DENY",
+     "base_line": "Match rules for exiting interface ethernet1/3 in vsys vsys1 zone db",
+     "candidate_action": "PERMIT",
+     "candidate_line": "Match rules for exiting interface ethernet1/3 in vsys vsys1 zone db",
+     "filter": "~ethernet1/3~OUTGOING_FILTER~",
+     "flow": {
+      "dstIp": "10.10.30.0",
+      "dstPort": 80,
+      "ipProtocol": "TCP",
+      "srcIp": "10.10.10.0"
+     }
+    }
+   ]
+  }
+ },
+ "T-VLAN": {
+  "Q7": {
+   "base": {
+    "a1[Ethernet10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Ethernet11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Ethernet1]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Ethernet2]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Port-Channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet1",
+      "Ethernet2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a2[Ethernet10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Ethernet11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Ethernet1]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Ethernet2]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Port-Channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet1",
+      "Ethernet2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a3[GigabitEthernet0/10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a3[GigabitEthernet0/11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a3[GigabitEthernet0/1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a3[GigabitEthernet0/2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a3[Port-channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/1",
+      "GigabitEthernet0/2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a4[GigabitEthernet0/10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a4[GigabitEthernet0/11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a4[GigabitEthernet0/1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a4[GigabitEthernet0/2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a4[Port-channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/1",
+      "GigabitEthernet0/2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Ethernet1]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Ethernet2]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Ethernet3]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Ethernet48]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Ethernet4]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Port-Channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet1",
+      "Ethernet2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Port-Channel2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet3",
+      "Ethernet4"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Vlan110]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    },
+    "d1[Vlan120]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    },
+    "d2[GigabitEthernet0/1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/3]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/48]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/4]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[Port-channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/1",
+      "GigabitEthernet0/2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[Port-channel2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/3",
+      "GigabitEthernet0/4"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[Vlan110]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    },
+    "d2[Vlan120]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    }
+   },
+   "cand-native": {
+    "a1[Ethernet10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Ethernet11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Ethernet1]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Ethernet2]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Port-Channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet1",
+      "Ethernet2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a2[Ethernet10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Ethernet11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Ethernet1]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Ethernet2]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Port-Channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet1",
+      "Ethernet2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a3[GigabitEthernet0/10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a3[GigabitEthernet0/11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a3[GigabitEthernet0/1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 120,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a3[GigabitEthernet0/2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 120,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a3[Port-channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/1",
+      "GigabitEthernet0/2"
+     ],
+     "Native_VLAN": 120,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a4[GigabitEthernet0/10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a4[GigabitEthernet0/11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a4[GigabitEthernet0/1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a4[GigabitEthernet0/2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a4[Port-channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/1",
+      "GigabitEthernet0/2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Ethernet1]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Ethernet2]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Ethernet3]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Ethernet48]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Ethernet4]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Port-Channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet1",
+      "Ethernet2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Port-Channel2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet3",
+      "Ethernet4"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Vlan110]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    },
+    "d1[Vlan120]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    },
+    "d2[GigabitEthernet0/1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/3]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/48]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/4]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[Port-channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/1",
+      "GigabitEthernet0/2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[Port-channel2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/3",
+      "GigabitEthernet0/4"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[Vlan110]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    },
+    "d2[Vlan120]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    }
+   },
+   "cand-prune": {
+    "a1[Ethernet10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Ethernet11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Ethernet1]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Ethernet2]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a1[Port-Channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet1",
+      "Ethernet2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a2[Ethernet10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Ethernet11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Ethernet1]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Ethernet2]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a2[Port-Channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet1",
+      "Ethernet2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a3[GigabitEthernet0/10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a3[GigabitEthernet0/11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a3[GigabitEthernet0/1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a3[GigabitEthernet0/2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a3[Port-channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/1",
+      "GigabitEthernet0/2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a4[GigabitEthernet0/10]": {
+     "Access_VLAN": 110,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a4[GigabitEthernet0/11]": {
+     "Access_VLAN": 120,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "a4[GigabitEthernet0/1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a4[GigabitEthernet0/2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "a4[Port-channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/1",
+      "GigabitEthernet0/2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Ethernet1]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Ethernet2]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Ethernet3]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Ethernet48]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Ethernet4]": {
+     "Access_VLAN": 1,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": "Port-Channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": true,
+     "Switchport_Mode": "ACCESS"
+    },
+    "d1[Port-Channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet1",
+      "Ethernet2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Port-Channel2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "Ethernet3",
+      "Ethernet4"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d1[Vlan110]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    },
+    "d1[Vlan120]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    },
+    "d2[GigabitEthernet0/1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel1",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/3]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/48]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[GigabitEthernet0/4]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": "Port-channel2",
+     "Channel_Group_Members": [],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[Port-channel1]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/1",
+      "GigabitEthernet0/2"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[Port-channel2]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "110,120",
+     "Channel_Group": null,
+     "Channel_Group_Members": [
+      "GigabitEthernet0/3",
+      "GigabitEthernet0/4"
+     ],
+     "Native_VLAN": 1,
+     "Switchport": true,
+     "Switchport_Mode": "TRUNK"
+    },
+    "d2[Vlan110]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    },
+    "d2[Vlan120]": {
+     "Access_VLAN": null,
+     "Active": true,
+     "Allowed_VLANs": "",
+     "Channel_Group": null,
+     "Channel_Group_Members": [],
+     "Native_VLAN": null,
+     "Switchport": false,
+     "Switchport_Mode": "NONE"
+    }
+   }
+  },
+  "all_interface_properties": [
+   "Access_VLAN",
+   "Active",
+   "Admin_Up",
+   "All_Prefixes",
+   "Allowed_VLANs",
+   "Auto_State_VLAN",
+   "Bandwidth",
+   "Blacklisted",
+   "Channel_Group",
+   "Channel_Group_Members",
+   "DHCP_Relay_Addresses",
+   "Declared_Names",
+   "Description",
+   "Encapsulation_VLAN",
+   "HSRP_Groups",
+   "HSRP_Version",
+   "Inactive_Reason",
+   "Incoming_Filter_Name",
+   "Interface",
+   "MLAG_ID",
+   "MTU",
+   "Native_VLAN",
+   "Outgoing_Filter_Name",
+   "PBR_Policy_Name",
+   "Primary_Address",
+   "Primary_Network",
+   "Proxy_ARP",
+   "Rip_Enabled",
+   "Rip_Passive",
+   "Spanning_Tree_Portfast",
+   "Speed",
+   "Switchport",
+   "Switchport_Mode",
+   "Switchport_Trunk_Encapsulation",
+   "VRF",
+   "VRRP_Groups",
+   "Zone_Name"
+  ],
+  "stp_properties": [
+   "Spanning_Tree_Portfast"
+  ],
+  "switched_vlans": {
+   "base": [
+    {
+     "Interfaces": [
+      "a1[Ethernet1]",
+      "a1[Ethernet2]"
+     ],
+     "Node": "a1",
+     "VLAN_ID": 1,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a2[Ethernet10]",
+      "a2[Port-Channel1]"
+     ],
+     "Node": "a2",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d1[Ethernet48]",
+      "d1[Port-Channel1]",
+      "d1[Port-Channel2]",
+      "d1[Vlan120]"
+     ],
+     "Node": "d1",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a2[Ethernet1]",
+      "a2[Ethernet2]"
+     ],
+     "Node": "a2",
+     "VLAN_ID": 1,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a3[GigabitEthernet0/1]",
+      "a3[GigabitEthernet0/2]",
+      "a3[GigabitEthernet0/10]",
+      "a3[Port-channel1]"
+     ],
+     "Node": "a3",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d2[GigabitEthernet0/1]",
+      "d2[GigabitEthernet0/2]",
+      "d2[GigabitEthernet0/3]",
+      "d2[GigabitEthernet0/4]",
+      "d2[GigabitEthernet0/48]",
+      "d2[Port-channel1]",
+      "d2[Port-channel2]",
+      "d2[Vlan110]"
+     ],
+     "Node": "d2",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a4[GigabitEthernet0/1]",
+      "a4[GigabitEthernet0/2]",
+      "a4[GigabitEthernet0/10]",
+      "a4[Port-channel1]"
+     ],
+     "Node": "a4",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d1[Ethernet48]",
+      "d1[Port-Channel1]",
+      "d1[Port-Channel2]",
+      "d1[Vlan110]"
+     ],
+     "Node": "d1",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a4[GigabitEthernet0/1]",
+      "a4[GigabitEthernet0/2]",
+      "a4[GigabitEthernet0/11]",
+      "a4[Port-channel1]"
+     ],
+     "Node": "a4",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d2[GigabitEthernet0/1]",
+      "d2[GigabitEthernet0/2]",
+      "d2[GigabitEthernet0/3]",
+      "d2[GigabitEthernet0/4]",
+      "d2[GigabitEthernet0/48]",
+      "d2[Port-channel1]",
+      "d2[Port-channel2]",
+      "d2[Vlan120]"
+     ],
+     "Node": "d2",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a1[Ethernet11]",
+      "a1[Port-Channel1]"
+     ],
+     "Node": "a1",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a2[Ethernet11]",
+      "a2[Port-Channel1]"
+     ],
+     "Node": "a2",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d1[Ethernet1]",
+      "d1[Ethernet2]",
+      "d1[Ethernet3]",
+      "d1[Ethernet4]"
+     ],
+     "Node": "d1",
+     "VLAN_ID": 1,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a1[Ethernet10]",
+      "a1[Port-Channel1]"
+     ],
+     "Node": "a1",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a3[GigabitEthernet0/1]",
+      "a3[GigabitEthernet0/2]",
+      "a3[GigabitEthernet0/11]",
+      "a3[Port-channel1]"
+     ],
+     "Node": "a3",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    }
+   ],
+   "cand-native": [
+    {
+     "Interfaces": [
+      "a1[Ethernet1]",
+      "a1[Ethernet2]"
+     ],
+     "Node": "a1",
+     "VLAN_ID": 1,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a2[Ethernet10]",
+      "a2[Port-Channel1]"
+     ],
+     "Node": "a2",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d1[Ethernet48]",
+      "d1[Port-Channel1]",
+      "d1[Port-Channel2]",
+      "d1[Vlan120]"
+     ],
+     "Node": "d1",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a2[Ethernet1]",
+      "a2[Ethernet2]"
+     ],
+     "Node": "a2",
+     "VLAN_ID": 1,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a3[GigabitEthernet0/1]",
+      "a3[GigabitEthernet0/2]",
+      "a3[GigabitEthernet0/10]",
+      "a3[Port-channel1]"
+     ],
+     "Node": "a3",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d2[GigabitEthernet0/1]",
+      "d2[GigabitEthernet0/2]",
+      "d2[GigabitEthernet0/3]",
+      "d2[GigabitEthernet0/4]",
+      "d2[GigabitEthernet0/48]",
+      "d2[Port-channel1]",
+      "d2[Port-channel2]",
+      "d2[Vlan110]"
+     ],
+     "Node": "d2",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a4[GigabitEthernet0/1]",
+      "a4[GigabitEthernet0/2]",
+      "a4[GigabitEthernet0/10]",
+      "a4[Port-channel1]"
+     ],
+     "Node": "a4",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d1[Ethernet48]",
+      "d1[Port-Channel1]",
+      "d1[Port-Channel2]",
+      "d1[Vlan110]"
+     ],
+     "Node": "d1",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a4[GigabitEthernet0/1]",
+      "a4[GigabitEthernet0/2]",
+      "a4[GigabitEthernet0/11]",
+      "a4[Port-channel1]"
+     ],
+     "Node": "a4",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d2[GigabitEthernet0/1]",
+      "d2[GigabitEthernet0/2]",
+      "d2[GigabitEthernet0/3]",
+      "d2[GigabitEthernet0/4]",
+      "d2[GigabitEthernet0/48]",
+      "d2[Port-channel1]",
+      "d2[Port-channel2]",
+      "d2[Vlan120]"
+     ],
+     "Node": "d2",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a1[Ethernet11]",
+      "a1[Port-Channel1]"
+     ],
+     "Node": "a1",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a2[Ethernet11]",
+      "a2[Port-Channel1]"
+     ],
+     "Node": "a2",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d1[Ethernet1]",
+      "d1[Ethernet2]",
+      "d1[Ethernet3]",
+      "d1[Ethernet4]"
+     ],
+     "Node": "d1",
+     "VLAN_ID": 1,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a1[Ethernet10]",
+      "a1[Port-Channel1]"
+     ],
+     "Node": "a1",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a3[GigabitEthernet0/1]",
+      "a3[GigabitEthernet0/2]",
+      "a3[GigabitEthernet0/11]",
+      "a3[Port-channel1]"
+     ],
+     "Node": "a3",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    }
+   ],
+   "cand-prune": [
+    {
+     "Interfaces": [
+      "a1[Ethernet1]",
+      "a1[Ethernet2]"
+     ],
+     "Node": "a1",
+     "VLAN_ID": 1,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a2[Ethernet10]",
+      "a2[Port-Channel1]"
+     ],
+     "Node": "a2",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d1[Ethernet48]",
+      "d1[Port-Channel1]",
+      "d1[Port-Channel2]",
+      "d1[Vlan120]"
+     ],
+     "Node": "d1",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a2[Ethernet1]",
+      "a2[Ethernet2]"
+     ],
+     "Node": "a2",
+     "VLAN_ID": 1,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a3[GigabitEthernet0/1]",
+      "a3[GigabitEthernet0/2]",
+      "a3[GigabitEthernet0/10]",
+      "a3[Port-channel1]"
+     ],
+     "Node": "a3",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d2[GigabitEthernet0/1]",
+      "d2[GigabitEthernet0/2]",
+      "d2[GigabitEthernet0/3]",
+      "d2[GigabitEthernet0/4]",
+      "d2[GigabitEthernet0/48]",
+      "d2[Port-channel1]",
+      "d2[Port-channel2]",
+      "d2[Vlan110]"
+     ],
+     "Node": "d2",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a1[Ethernet11]"
+     ],
+     "Node": "a1",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a4[GigabitEthernet0/1]",
+      "a4[GigabitEthernet0/2]",
+      "a4[GigabitEthernet0/10]",
+      "a4[Port-channel1]"
+     ],
+     "Node": "a4",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d1[Ethernet48]",
+      "d1[Port-Channel1]",
+      "d1[Port-Channel2]",
+      "d1[Vlan110]"
+     ],
+     "Node": "d1",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a4[GigabitEthernet0/1]",
+      "a4[GigabitEthernet0/2]",
+      "a4[GigabitEthernet0/11]",
+      "a4[Port-channel1]"
+     ],
+     "Node": "a4",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d2[GigabitEthernet0/1]",
+      "d2[GigabitEthernet0/2]",
+      "d2[GigabitEthernet0/3]",
+      "d2[GigabitEthernet0/4]",
+      "d2[GigabitEthernet0/48]",
+      "d2[Port-channel1]",
+      "d2[Port-channel2]",
+      "d2[Vlan120]"
+     ],
+     "Node": "d2",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a2[Ethernet11]",
+      "a2[Port-Channel1]"
+     ],
+     "Node": "a2",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "d1[Ethernet1]",
+      "d1[Ethernet2]",
+      "d1[Ethernet3]",
+      "d1[Ethernet4]"
+     ],
+     "Node": "d1",
+     "VLAN_ID": 1,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a1[Ethernet10]",
+      "a1[Port-Channel1]"
+     ],
+     "Node": "a1",
+     "VLAN_ID": 110,
+     "VXLAN_VNI": null
+    },
+    {
+     "Interfaces": [
+      "a3[GigabitEthernet0/1]",
+      "a3[GigabitEthernet0/2]",
+      "a3[GigabitEthernet0/11]",
+      "a3[Port-channel1]"
+     ],
+     "Node": "a3",
+     "VLAN_ID": 120,
+     "VXLAN_VNI": null
+    }
+   ]
+  }
+ },
+ "coverage": {
+  "taws": {
+   "files": {},
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tcore-base": {
+   "files": {
+    "configs/c1.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/c2.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/e1.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/e2.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/isp1.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/isp2.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    }
+   },
+   "init_issues": [
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "ip ospf dead-interval 4",
+     "type": "Parse warning"
+    },
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "ip ospf hello-interval 1",
+     "type": "Parse warning"
+    },
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "no bgp ebgp-requires-policy",
+     "type": "Parse warning"
+    }
+   ],
+   "parse_warnings": [
+    {
+     "file": "configs/c1.cfg",
+     "line": 27,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c1.cfg",
+     "line": 28,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/c1.cfg",
+     "line": 33,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c1.cfg",
+     "line": 34,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 27,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 28,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 33,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 34,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/e1.cfg",
+     "line": 24,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/e1.cfg",
+     "line": 25,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/e1.cfg",
+     "line": 32,
+     "text": "no bgp ebgp-requires-policy"
+    },
+    {
+     "file": "configs/e2.cfg",
+     "line": 24,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/e2.cfg",
+     "line": 25,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/e2.cfg",
+     "line": 32,
+     "text": "no bgp ebgp-requires-policy"
+    },
+    {
+     "file": "configs/isp1.cfg",
+     "line": 29,
+     "text": "no bgp ebgp-requires-policy"
+    },
+    {
+     "file": "configs/isp2.cfg",
+     "line": 29,
+     "text": "no bgp ebgp-requires-policy"
+    }
+   ]
+  },
+  "tcore-cand-dangling-ref": {
+   "files": {
+    "configs/c1.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/c2.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/e1.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/e2.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/isp1.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/isp2.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    }
+   },
+   "init_issues": [
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "ip ospf dead-interval 4",
+     "type": "Parse warning"
+    },
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "ip ospf hello-interval 1",
+     "type": "Parse warning"
+    },
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "no bgp ebgp-requires-policy",
+     "type": "Parse warning"
+    }
+   ],
+   "parse_warnings": [
+    {
+     "file": "configs/c1.cfg",
+     "line": 27,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c1.cfg",
+     "line": 28,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/c1.cfg",
+     "line": 33,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c1.cfg",
+     "line": 34,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 27,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 28,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 33,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 34,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/e1.cfg",
+     "line": 24,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/e1.cfg",
+     "line": 25,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/e1.cfg",
+     "line": 32,
+     "text": "no bgp ebgp-requires-policy"
+    },
+    {
+     "file": "configs/e2.cfg",
+     "line": 24,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/e2.cfg",
+     "line": 25,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/e2.cfg",
+     "line": 32,
+     "text": "no bgp ebgp-requires-policy"
+    },
+    {
+     "file": "configs/isp1.cfg",
+     "line": 29,
+     "text": "no bgp ebgp-requires-policy"
+    },
+    {
+     "file": "configs/isp2.cfg",
+     "line": 29,
+     "text": "no bgp ebgp-requires-policy"
+    }
+   ]
+  },
+  "tcore-cand-missing-neighbour": {
+   "files": {
+    "configs/c1.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/c2.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/e1.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/e2.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/isp1.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/isp2.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    }
+   },
+   "init_issues": [
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "ip ospf dead-interval 4",
+     "type": "Parse warning"
+    },
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "ip ospf hello-interval 1",
+     "type": "Parse warning"
+    },
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "no bgp ebgp-requires-policy",
+     "type": "Parse warning"
+    }
+   ],
+   "parse_warnings": [
+    {
+     "file": "configs/c1.cfg",
+     "line": 27,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c1.cfg",
+     "line": 28,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/c1.cfg",
+     "line": 33,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c1.cfg",
+     "line": 34,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 27,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 28,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 33,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/c2.cfg",
+     "line": 34,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/e1.cfg",
+     "line": 24,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/e1.cfg",
+     "line": 25,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/e1.cfg",
+     "line": 32,
+     "text": "no bgp ebgp-requires-policy"
+    },
+    {
+     "file": "configs/e2.cfg",
+     "line": 24,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/e2.cfg",
+     "line": 25,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/e2.cfg",
+     "line": 32,
+     "text": "no bgp ebgp-requires-policy"
+    },
+    {
+     "file": "configs/isp1.cfg",
+     "line": 29,
+     "text": "no bgp ebgp-requires-policy"
+    },
+    {
+     "file": "configs/isp2.cfg",
+     "line": 29,
+     "text": "no bgp ebgp-requires-policy"
+    }
+   ]
+  },
+  "tdual-dual": {
+   "files": {
+    "configs/a1.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/a2.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/acc.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/svc.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    }
+   },
+   "init_issues": [
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "ip ospf dead-interval 4",
+     "type": "Parse warning"
+    },
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "ip ospf hello-interval 1",
+     "type": "Parse warning"
+    }
+   ],
+   "parse_warnings": [
+    {
+     "file": "configs/a1.cfg",
+     "line": 24,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/a1.cfg",
+     "line": 25,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/a1.cfg",
+     "line": 30,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/a1.cfg",
+     "line": 31,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/a2.cfg",
+     "line": 24,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/a2.cfg",
+     "line": 25,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/a2.cfg",
+     "line": 30,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/a2.cfg",
+     "line": 31,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/acc.cfg",
+     "line": 27,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/acc.cfg",
+     "line": 28,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/acc.cfg",
+     "line": 33,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/acc.cfg",
+     "line": 34,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/svc.cfg",
+     "line": 27,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/svc.cfg",
+     "line": 28,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/svc.cfg",
+     "line": 33,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/svc.cfg",
+     "line": 34,
+     "text": "ip ospf dead-interval 4"
+    }
+   ]
+  },
+  "tdual-shared": {
+   "files": {
+    "configs/a1.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/a2.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/acc.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/core.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/svc.cfg": {
+     "format": "CUMULUS_CONCATENATED",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    }
+   },
+   "init_issues": [
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "ip ospf dead-interval 4",
+     "type": "Parse warning"
+    },
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "ip ospf hello-interval 1",
+     "type": "Parse warning"
+    }
+   ],
+   "parse_warnings": [
+    {
+     "file": "configs/a1.cfg",
+     "line": 24,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/a1.cfg",
+     "line": 25,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/a1.cfg",
+     "line": 30,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/a1.cfg",
+     "line": 31,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/a2.cfg",
+     "line": 24,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/a2.cfg",
+     "line": 25,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/a2.cfg",
+     "line": 30,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/a2.cfg",
+     "line": 31,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/acc.cfg",
+     "line": 27,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/acc.cfg",
+     "line": 28,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/acc.cfg",
+     "line": 33,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/acc.cfg",
+     "line": 34,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/core.cfg",
+     "line": 27,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/core.cfg",
+     "line": 28,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/core.cfg",
+     "line": 33,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/core.cfg",
+     "line": 34,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/core.cfg",
+     "line": 39,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/core.cfg",
+     "line": 40,
+     "text": "ip ospf dead-interval 4"
+    },
+    {
+     "file": "configs/svc.cfg",
+     "line": 24,
+     "text": "ip ospf hello-interval 1"
+    },
+    {
+     "file": "configs/svc.cfg",
+     "line": 25,
+     "text": "ip ospf dead-interval 4"
+    }
+   ]
+  },
+  "tfw-eos-base": {
+   "files": {
+    "configs/fw-eos.cfg": {
+     "format": "ARISTA",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-eos-cand-a": {
+   "files": {
+    "configs/fw-eos.cfg": {
+     "format": "ARISTA",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-eos-cand-b": {
+   "files": {
+    "configs/fw-eos.cfg": {
+     "format": "ARISTA",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-eos-cand-c": {
+   "files": {
+    "configs/fw-eos.cfg": {
+     "format": "ARISTA",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-iosxe-base": {
+   "files": {
+    "configs/fw-iosxe.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-iosxe-cand-a": {
+   "files": {
+    "configs/fw-iosxe.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-iosxe-cand-b": {
+   "files": {
+    "configs/fw-iosxe.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-iosxe-cand-c": {
+   "files": {
+    "configs/fw-iosxe.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-panos-base": {
+   "files": {
+    "configs/fw-panos.cfg": {
+     "format": "PALO_ALTO",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-panos-cand-a": {
+   "files": {
+    "configs/fw-panos.cfg": {
+     "format": "PALO_ALTO",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-panos-cand-b": {
+   "files": {
+    "configs/fw-panos.cfg": {
+     "format": "PALO_ALTO",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-panos-cand-c": {
+   "files": {
+    "configs/fw-panos.cfg": {
+     "format": "PALO_ALTO",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tfw-panos-cand-d": {
+   "files": {
+    "configs/fw-panos.cfg": {
+     "format": "PALO_ALTO",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [],
+   "parse_warnings": []
+  },
+  "tvlan-base": {
+   "files": {
+    "configs/a1.cfg": {
+     "format": "ARISTA",
+     "status": "PASSED"
+    },
+    "configs/a2.cfg": {
+     "format": "ARISTA",
+     "status": "PASSED"
+    },
+    "configs/a3.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    },
+    "configs/a4.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    },
+    "configs/d1.cfg": {
+     "format": "ARISTA",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/d2.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "spanning-tree vlan-id 110,120 priority 4096",
+     "type": "Parse warning"
+    }
+   ],
+   "parse_warnings": [
+    {
+     "file": "configs/d1.cfg",
+     "line": 5,
+     "text": "spanning-tree vlan-id 110,120 priority 4096"
+    }
+   ]
+  },
+  "tvlan-cand-native": {
+   "files": {
+    "configs/a1.cfg": {
+     "format": "ARISTA",
+     "status": "PASSED"
+    },
+    "configs/a2.cfg": {
+     "format": "ARISTA",
+     "status": "PASSED"
+    },
+    "configs/a3.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    },
+    "configs/a4.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    },
+    "configs/d1.cfg": {
+     "format": "ARISTA",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/d2.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "spanning-tree vlan-id 110,120 priority 4096",
+     "type": "Parse warning"
+    }
+   ],
+   "parse_warnings": [
+    {
+     "file": "configs/d1.cfg",
+     "line": 5,
+     "text": "spanning-tree vlan-id 110,120 priority 4096"
+    }
+   ]
+  },
+  "tvlan-cand-prune": {
+   "files": {
+    "configs/a1.cfg": {
+     "format": "ARISTA",
+     "status": "PASSED"
+    },
+    "configs/a2.cfg": {
+     "format": "ARISTA",
+     "status": "PASSED"
+    },
+    "configs/a3.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    },
+    "configs/a4.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    },
+    "configs/d1.cfg": {
+     "format": "ARISTA",
+     "status": "PARTIALLY_UNRECOGNIZED"
+    },
+    "configs/d2.cfg": {
+     "format": "CISCO_IOS",
+     "status": "PASSED"
+    }
+   },
+   "init_issues": [
+    {
+     "details": "This syntax is unrecognized",
+     "line_text": "spanning-tree vlan-id 110,120 priority 4096",
+     "type": "Parse warning"
+    }
+   ],
+   "parse_warnings": [
+    {
+     "file": "configs/d1.cfg",
+     "line": 5,
+     "text": "spanning-tree vlan-id 110,120 priority 4096"
+    }
+   ]
+  }
+ },
+ "timings": {
+  "Q1:tfw-eos-base:F1": 0.277,
+  "Q1:tfw-eos-base:F2": 0.27,
+  "Q1:tfw-eos-base:F3": 0.119,
+  "Q1:tfw-eos-base:F4": 0.115,
+  "Q1:tfw-eos-cand-a:F1": 0.278,
+  "Q1:tfw-eos-cand-a:F2": 0.119,
+  "Q1:tfw-eos-cand-a:F3": 0.132,
+  "Q1:tfw-eos-cand-a:F4": 0.133,
+  "Q1:tfw-eos-cand-b:F1": 0.277,
+  "Q1:tfw-eos-cand-b:F2": 0.118,
+  "Q1:tfw-eos-cand-b:F3": 0.27,
+  "Q1:tfw-eos-cand-b:F4": 0.118,
+  "Q1:tfw-eos-cand-c:F1": 0.27,
+  "Q1:tfw-eos-cand-c:F2": 0.116,
+  "Q1:tfw-eos-cand-c:F3": 0.271,
+  "Q1:tfw-eos-cand-c:F4": 0.119,
+  "Q1:tfw-iosxe-base:F1": 0.549,
+  "Q1:tfw-iosxe-base:F2": 0.286,
+  "Q1:tfw-iosxe-base:F3": 0.129,
+  "Q1:tfw-iosxe-base:F4": 0.283,
+  "Q1:tfw-iosxe-cand-a:F1": 0.28,
+  "Q1:tfw-iosxe-cand-a:F2": 0.277,
+  "Q1:tfw-iosxe-cand-a:F3": 0.283,
+  "Q1:tfw-iosxe-cand-a:F4": 0.125,
+  "Q1:tfw-iosxe-cand-b:F1": 0.279,
+  "Q1:tfw-iosxe-cand-b:F2": 0.125,
+  "Q1:tfw-iosxe-cand-b:F3": 0.121,
+  "Q1:tfw-iosxe-cand-b:F4": 0.12,
+  "Q1:tfw-iosxe-cand-c:F1": 0.297,
+  "Q1:tfw-iosxe-cand-c:F2": 0.275,
+  "Q1:tfw-iosxe-cand-c:F3": 0.119,
+  "Q1:tfw-iosxe-cand-c:F4": 0.275,
+  "Q1:tfw-panos-base:F1": 0.285,
+  "Q1:tfw-panos-base:F2": 0.118,
+  "Q1:tfw-panos-base:F3": 0.124,
+  "Q1:tfw-panos-base:F4": 0.269,
+  "Q1:tfw-panos-cand-a:F1": 0.273,
+  "Q1:tfw-panos-cand-a:F2": 0.119,
+  "Q1:tfw-panos-cand-a:F3": 0.117,
+  "Q1:tfw-panos-cand-a:F4": 0.117,
+  "Q1:tfw-panos-cand-b:F1": 0.27,
+  "Q1:tfw-panos-cand-b:F2": 0.116,
+  "Q1:tfw-panos-cand-b:F3": 0.115,
+  "Q1:tfw-panos-cand-b:F4": 0.116,
+  "Q1:tfw-panos-cand-c:F1": 0.271,
+  "Q1:tfw-panos-cand-c:F2": 0.113,
+  "Q1:tfw-panos-cand-c:F3": 0.112,
+  "Q1:tfw-panos-cand-c:F4": 0.116,
+  "Q1:tfw-panos-cand-d:F1": 0.274,
+  "Q1:tfw-panos-cand-d:F2": 0.115,
+  "Q1:tfw-panos-cand-d:F3": 0.114,
+  "Q1:tfw-panos-cand-d:F4": 0.122,
+  "Q2:eos:cand-a": 0.119,
+  "Q2:eos:cand-b": 0.118,
+  "Q2:eos:cand-c": 0.121,
+  "Q2:iosxe:cand-a": 0.121,
+  "Q2:iosxe:cand-b": 0.27,
+  "Q2:iosxe:cand-c": 0.121,
+  "Q2:panos:cand-a": 0.115,
+  "Q2:panos:cand-b": 0.116,
+  "Q2:panos:cand-c": 0.115,
+  "Q3:eos": 0.124,
+  "Q3:iosxe": 0.12,
+  "Q3:panos": 0.118,
+  "Q4:tcore-base": 0.114,
+  "Q4:tcore-cand-dangling-ref": 0.114,
+  "Q4:tcore-cand-missing-neighbour": 0.113,
+  "Q5:tcore-base": 0.114,
+  "Q5:tcore-cand-dangling-ref": 0.113,
+  "Q5:tcore-cand-missing-neighbour": 0.113,
+  "Q7:tvlan-base": 0.115,
+  "Q7:tvlan-cand-native": 0.113,
+  "Q7:tvlan-cand-prune": 0.114,
+  "Q8:tcore-base": 0.111,
+  "Q8:tcore-cand-dangling-ref": 0.114,
+  "Q8:tcore-cand-missing-neighbour": 0.111,
+  "fork:tdual-dual-no-a1": 0.126,
+  "fork:tdual-dual-no-a2": 0.114,
+  "fork:tdual-shared-no-a1": 0.271,
+  "fork:tdual-shared-no-a2": 0.116,
+  "fork:tdual-shared-no-core": 0.27,
+  "init:taws": 0.5,
+  "init:tcore-base": 0.505,
+  "init:tcore-cand-dangling-ref": 0.27,
+  "init:tcore-cand-missing-neighbour": 0.27,
+  "init:tdual-dual": 0.273,
+  "init:tdual-shared": 0.27,
+  "init:tfw-eos-base": 0.507,
+  "init:tfw-eos-cand-a": 0.118,
+  "init:tfw-eos-cand-b": 0.118,
+  "init:tfw-eos-cand-c": 0.272,
+  "init:tfw-iosxe-base": 1.49,
+  "init:tfw-iosxe-cand-a": 0.286,
+  "init:tfw-iosxe-cand-b": 0.276,
+  "init:tfw-iosxe-cand-c": 0.275,
+  "init:tfw-panos-base": 0.506,
+  "init:tfw-panos-cand-a": 0.275,
+  "init:tfw-panos-cand-b": 0.118,
+  "init:tfw-panos-cand-c": 0.272,
+  "init:tfw-panos-cand-d": 0.116,
+  "init:tvlan-base": 0.272,
+  "init:tvlan-cand-native": 0.27,
+  "init:tvlan-cand-prune": 0.27
+ }
+}

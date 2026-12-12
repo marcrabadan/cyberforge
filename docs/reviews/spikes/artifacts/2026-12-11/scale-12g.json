@@ -1,0 +1,71 @@
+{
+ "cap": "12g (host has 15 GiB; spec cap 16 GiB)",
+ "runs": {
+  "100": {
+   "devices": 100,
+   "spines": 4,
+   "leaves": 94,
+   "borders": 2,
+   "prefixes": 2068,
+   "acl_lines": 500,
+   "ebgp_sessions": 768,
+   "container_boot_s": 2.1,
+   "init_s": 4.4,
+   "bgpSessionStatus_s": 9.3,
+   "routes_spine0_s": 0.6,
+   "routes_spine0": 2164,
+   "fileParseStatus_s": 0.1,
+   "bgp_rows": 768,
+   "bgp_established": 768,
+   "parse_status": {
+    "PASSED": 100
+   },
+   "peak_mem_GiB": 7.19,
+   "idle_mem_GiB": 0.25
+  },
+  "200": {
+   "devices": 200,
+   "spines": 6,
+   "leaves": 192,
+   "borders": 2,
+   "prefixes": 2112,
+   "acl_lines": 500,
+   "ebgp_sessions": 2328,
+   "container_boot_s": 2.1,
+   "init_s": 4.5,
+   "bgpSessionStatus_s": 22.5,
+   "routes_spine0_s": 0.6,
+   "routes_spine0": 2306,
+   "fileParseStatus_s": 0.1,
+   "bgp_rows": 2328,
+   "bgp_established": 2328,
+   "parse_status": {
+    "PASSED": 200
+   },
+   "peak_mem_GiB": 9.74,
+   "idle_mem_GiB": 0.25
+  },
+  "300": {
+   "devices": 300,
+   "spines": 8,
+   "leaves": 290,
+   "borders": 2,
+   "prefixes": 2030,
+   "acl_lines": 500,
+   "ebgp_sessions": 4672,
+   "container_boot_s": 2.1,
+   "init_s": 5.5,
+   "bgpSessionStatus_s": 40.5,
+   "routes_spine0_s": 0.6,
+   "routes_spine0": 2322,
+   "fileParseStatus_s": 0.3,
+   "bgp_rows": 4672,
+   "bgp_established": 4672,
+   "parse_status": {
+    "PASSED": 300
+   },
+   "peak_mem_GiB": 10.23,
+   "idle_mem_GiB": 0.24
+  }
+ }
+}
