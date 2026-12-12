@@ -53,7 +53,7 @@ class CatalogTest(unittest.TestCase):
                 s = json.loads((SAMPLES / x["file"]).read_text())
                 base = "/api/projects/" + c.post("/api/projects", json={"name": "Example " + str(x["number"])}).json()["id"]
                 self.assertTrue(c.post(base + "/assets/import", json={"text": dated(s["assets_csv"]), "commit": True}).json()["committed"], x["id"])
-                self.assertTrue(c.post(base + "/relationships/import", json={"text": s["relationships_csv"], "commit": True}).json()["committed"], x["id"])
+                self.assertTrue(c.post(base + "/relationships/import", json={"text": s["relationships_csv"], "commit": True, "revision": c.get(base).json()["revision"]}).json()["committed"], x["id"])
                 self.assertTrue(c.post(base + "/components/import", json={"text": s["components_csv"], "commit": True}).json()["committed"], x["id"])
                 self.assertEqual(c.put(base + "/advisories", json={"items": s["advisories"]}).status_code, 200, x["id"])
                 self.assertEqual(c.get(base + "/architecture-review").status_code, 200, x["id"])
@@ -99,7 +99,7 @@ class ExerciseTest(unittest.TestCase):
             return {(f["rule"], f["asset_id"]) for f in designer.validate(p)["findings"]}, {(f["asset_id"], f["advisory_id"]) for f in correlation.findings(p)}
         for ident, first in (("single-server", "website"), ("small-office", "isp-rtr")):
             s, assets, rels, comps, _ = model(entries[ident])
-            plan = training.patch_plan({"assets": assets, "relationships": rels, "advisories": s["advisories"], "components": comps})
+            plan = training.patch_plan({"assets": assets, "relationships": rels, "advisories": s["advisories"], "components": comps})["items"]
             self.assertEqual(plan[0]["asset_id"], first, ident)  # "ranks first" in the exercise text
         rules, vulns = found("small-office")
         self.assertIn(("management-exposed", "isp-rtr"), rules); self.assertIn(("pc-accounts", "CVE-2025-62215"), vulns)
