@@ -82,6 +82,7 @@ owner's decision and does not make it.
 ### D-09: Batfish dependency (requires technical validation)
 - **Recommended:** decide after spikes S1–S5 against the go/no-go criteria in TECHNICAL_FEASIBILITY_PLAN §2.6.
 - **If no-go:** alternatives in TECHNICAL_FEASIBILITY_PLAN §7; Increments 0–1 unaffected.
+- **Evidence (Project Phase 4, 2026-12-11):** [S1–S5 and H1 result record](spikes/S1-S5-H1-2026-12-11.md). It recommends conditional acceptance. The decision itself is not taken.
 
 ### D-10: MVP boundary
 - **Recommended:** Increments 0–3 (~40 weeks, estimate).

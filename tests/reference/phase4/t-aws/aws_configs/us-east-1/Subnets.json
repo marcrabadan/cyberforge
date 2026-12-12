@@ -1,0 +1,67 @@
+{
+ "Subnets": [
+  {
+   "SubnetId": "subnet-web",
+   "VpcId": "vpc-0a50",
+   "CidrBlock": "10.50.1.0/24",
+   "AvailabilityZone": "us-east-1a",
+   "State": "available",
+   "Tags": [
+    {
+     "Key": "Name",
+     "Value": "subnet-web"
+    }
+   ],
+   "OwnerId": "111122223333",
+   "MapPublicIpOnLaunch": false,
+   "AvailableIpAddressCount": 250,
+   "SubnetArn": "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-web",
+   "DefaultForAz": false,
+   "AvailabilityZoneId": "use1-az1",
+   "Ipv6CidrBlockAssociationSet": [],
+   "AssignIpv6AddressOnCreation": false
+  },
+  {
+   "SubnetId": "subnet-app",
+   "VpcId": "vpc-0a50",
+   "CidrBlock": "10.50.2.0/24",
+   "AvailabilityZone": "us-east-1a",
+   "State": "available",
+   "Tags": [
+    {
+     "Key": "Name",
+     "Value": "subnet-app"
+    }
+   ],
+   "OwnerId": "111122223333",
+   "MapPublicIpOnLaunch": false,
+   "AvailableIpAddressCount": 250,
+   "SubnetArn": "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-app",
+   "DefaultForAz": false,
+   "AvailabilityZoneId": "use1-az1",
+   "Ipv6CidrBlockAssociationSet": [],
+   "AssignIpv6AddressOnCreation": false
+  },
+  {
+   "SubnetId": "subnet-db",
+   "VpcId": "vpc-0a50",
+   "CidrBlock": "10.50.3.0/24",
+   "AvailabilityZone": "us-east-1a",
+   "State": "available",
+   "Tags": [
+    {
+     "Key": "Name",
+     "Value": "subnet-db"
+    }
+   ],
+   "OwnerId": "111122223333",
+   "MapPublicIpOnLaunch": false,
+   "AvailableIpAddressCount": 250,
+   "SubnetArn": "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-db",
+   "DefaultForAz": false,
+   "AvailabilityZoneId": "use1-az1",
+   "Ipv6CidrBlockAssociationSet": [],
+   "AssignIpv6AddressOnCreation": false
+  }
+ ]
+}

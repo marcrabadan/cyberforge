@@ -1,0 +1,14 @@
+{
+ "InternetGateways": [
+  {
+   "InternetGatewayId": "igw-0a50",
+   "Attachments": [
+    {
+     "VpcId": "vpc-0a50",
+     "State": "available"
+    }
+   ],
+   "Tags": []
+  }
+ ]
+}

@@ -1,0 +1,2005 @@
+{
+ "summary": {
+  "batfish": {
+   "match": 165,
+   "mismatch": 5
+  },
+  "lab": {
+   "match": 78,
+   "mismatch": 0
+  }
+ },
+ "mismatches": [
+  {
+   "case": "T-FW/Q1/panos/cand-d/F1",
+   "expected": "UNKNOWN",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": false,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/e1/198.51.100.0/24",
+   "expected": "absent",
+   "batfish": "172.16.1.2",
+   "lab": "absent",
+   "batfish_match": false,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/e1/198.18.1.0/24",
+   "expected": "absent",
+   "batfish": "172.16.1.2",
+   "lab": "absent",
+   "batfish_match": false,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/c1/198.51.100.0/24",
+   "expected": "absent",
+   "batfish": "10.0.13.2",
+   "lab": "absent",
+   "batfish_match": false,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/c1/198.18.1.0/24",
+   "expected": "absent",
+   "batfish": "10.0.13.2",
+   "lab": "absent",
+   "batfish_match": false,
+   "lab_match": true,
+   "note": ""
+  }
+ ],
+ "rows": [
+  {
+   "case": "T-FW/Q1/iosxe/base/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/base/F2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/base/F3",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/base/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/base/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/base/F2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/base/F3",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/base/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/base/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/base/F2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/base/F3",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/base/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/base/F1",
+   "expected": "PERMIT",
+   "batfish": null,
+   "lab": "PERMIT",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/base/F2",
+   "expected": "PERMIT",
+   "batfish": null,
+   "lab": "PERMIT",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/base/F3",
+   "expected": "DENY",
+   "batfish": null,
+   "lab": "DENY",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/base/F4",
+   "expected": "DENY",
+   "batfish": null,
+   "lab": "DENY",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-a/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-a/F2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-a/F3",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-a/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-a/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-a/F2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-a/F3",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-a/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-a/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-a/F2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-a/F3",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-a/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-b/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-b/F2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-b/F3",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-b/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-b/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-b/F2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-b/F3",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-b/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-b/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-b/F2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-b/F3",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-b/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/cand-b/F1",
+   "expected": "PERMIT",
+   "batfish": null,
+   "lab": "PERMIT",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/cand-b/F2",
+   "expected": "PERMIT",
+   "batfish": null,
+   "lab": "PERMIT",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/cand-b/F3",
+   "expected": "PERMIT",
+   "batfish": null,
+   "lab": "PERMIT",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/cand-b/F4",
+   "expected": "DENY",
+   "batfish": null,
+   "lab": "DENY",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-c/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-c/F2",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-c/F3",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/iosxe/cand-c/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-c/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-c/F2",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-c/F3",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/eos/cand-c/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-c/F1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-c/F2",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-c/F3",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-c/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/cand-c/F1",
+   "expected": "PERMIT",
+   "batfish": null,
+   "lab": "PERMIT",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/cand-c/F2",
+   "expected": "DENY",
+   "batfish": null,
+   "lab": "DENY",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/cand-c/F3",
+   "expected": "DENY",
+   "batfish": null,
+   "lab": "DENY",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/linux/cand-c/F4",
+   "expected": "DENY",
+   "batfish": null,
+   "lab": "DENY",
+   "batfish_match": null,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-d/F1",
+   "expected": "UNKNOWN",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": false,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-d/F2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-d/F3",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q1/panos/cand-d/F4",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q2/iosxe/base_vs_cand-a",
+   "expected": {
+    "newly_permitted": [],
+    "newly_denied": []
+   },
+   "batfish": {
+    "newly_permitted": [],
+    "newly_denied": []
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": "differentialReachability returns one example flow per changed header space"
+  },
+  {
+   "case": "T-FW/Q2/eos/base_vs_cand-a",
+   "expected": {
+    "newly_permitted": [],
+    "newly_denied": []
+   },
+   "batfish": {
+    "newly_permitted": [],
+    "newly_denied": []
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": "differentialReachability returns one example flow per changed header space"
+  },
+  {
+   "case": "T-FW/Q2/panos/base_vs_cand-a",
+   "expected": {
+    "newly_permitted": [],
+    "newly_denied": []
+   },
+   "batfish": {
+    "newly_permitted": [],
+    "newly_denied": []
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": "differentialReachability returns one example flow per changed header space"
+  },
+  {
+   "case": "T-FW/Q2/iosxe/base_vs_cand-b",
+   "expected": {
+    "newly_permitted": [
+     [
+      "10.10.10",
+      "10.10.30"
+     ]
+    ],
+    "newly_denied": []
+   },
+   "batfish": {
+    "newly_permitted": [
+     [
+      "10.10.10",
+      "10.10.30"
+     ]
+    ],
+    "newly_denied": []
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": "differentialReachability returns one example flow per changed header space"
+  },
+  {
+   "case": "T-FW/Q2/eos/base_vs_cand-b",
+   "expected": {
+    "newly_permitted": [
+     [
+      "10.10.10",
+      "10.10.30"
+     ]
+    ],
+    "newly_denied": []
+   },
+   "batfish": {
+    "newly_permitted": [
+     [
+      "10.10.10",
+      "10.10.30"
+     ]
+    ],
+    "newly_denied": []
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": "differentialReachability returns one example flow per changed header space"
+  },
+  {
+   "case": "T-FW/Q2/panos/base_vs_cand-b",
+   "expected": {
+    "newly_permitted": [
+     [
+      "10.10.10",
+      "10.10.30"
+     ]
+    ],
+    "newly_denied": []
+   },
+   "batfish": {
+    "newly_permitted": [
+     [
+      "10.10.10",
+      "10.10.30"
+     ]
+    ],
+    "newly_denied": []
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": "differentialReachability returns one example flow per changed header space"
+  },
+  {
+   "case": "T-FW/Q2/iosxe/base_vs_cand-c",
+   "expected": {
+    "newly_permitted": [],
+    "newly_denied": [
+     [
+      "10.10.20",
+      "10.10.30"
+     ]
+    ]
+   },
+   "batfish": {
+    "newly_permitted": [],
+    "newly_denied": [
+     [
+      "10.10.20",
+      "10.10.30"
+     ]
+    ]
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": "differentialReachability returns one example flow per changed header space"
+  },
+  {
+   "case": "T-FW/Q2/eos/base_vs_cand-c",
+   "expected": {
+    "newly_permitted": [],
+    "newly_denied": [
+     [
+      "10.10.20",
+      "10.10.30"
+     ]
+    ]
+   },
+   "batfish": {
+    "newly_permitted": [],
+    "newly_denied": [
+     [
+      "10.10.20",
+      "10.10.30"
+     ]
+    ]
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": "differentialReachability returns one example flow per changed header space"
+  },
+  {
+   "case": "T-FW/Q2/panos/base_vs_cand-c",
+   "expected": {
+    "newly_permitted": [],
+    "newly_denied": [
+     [
+      "10.10.20",
+      "10.10.30"
+     ]
+    ]
+   },
+   "batfish": {
+    "newly_permitted": [],
+    "newly_denied": [
+     [
+      "10.10.20",
+      "10.10.30"
+     ]
+    ]
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": "differentialReachability returns one example flow per changed header space"
+  },
+  {
+   "case": "T-FW/Q3/iosxe/cand-b",
+   "expected": "USERS_IN line 15",
+   "batfish": "USERS_IN line 15",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q3/eos/cand-b",
+   "expected": "USERS_IN line 15",
+   "batfish": "USERS_IN line 15",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-FW/Q3/panos/cand-b",
+   "expected": "rule users-to-db-broad",
+   "batfish": "rule users-to-db-broad",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q4/base/e1->172.16.1.2",
+   "expected": "ESTABLISHED",
+   "batfish": "ESTABLISHED",
+   "lab": "ESTABLISHED",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q4/base/isp1->172.16.1.1",
+   "expected": "ESTABLISHED",
+   "batfish": "ESTABLISHED",
+   "lab": "ESTABLISHED",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q4/base/e2->172.16.2.2",
+   "expected": "ESTABLISHED",
+   "batfish": "ESTABLISHED",
+   "lab": "ESTABLISHED",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q4/base/isp2->172.16.2.1",
+   "expected": "ESTABLISHED",
+   "batfish": "ESTABLISHED",
+   "lab": "ESTABLISHED",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q4/cand-missing-neighbour/e1->172.16.1.2",
+   "expected": "ESTABLISHED",
+   "batfish": "ESTABLISHED",
+   "lab": "ESTABLISHED",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q4/cand-missing-neighbour/isp1->172.16.1.1",
+   "expected": "ESTABLISHED",
+   "batfish": "ESTABLISHED",
+   "lab": "ESTABLISHED",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q4/cand-missing-neighbour/isp2->172.16.2.1",
+   "expected": "NOT_ESTABLISHED",
+   "batfish": "NOT_ESTABLISHED",
+   "lab": "NOT_ESTABLISHED",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q4/cand-dangling-ref/e1->172.16.1.2",
+   "expected": "ESTABLISHED",
+   "batfish": "ESTABLISHED",
+   "lab": "ESTABLISHED",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q4/cand-dangling-ref/isp1->172.16.1.1",
+   "expected": "ESTABLISHED",
+   "batfish": "ESTABLISHED",
+   "lab": "ESTABLISHED",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q4/cand-dangling-ref/e2->172.16.2.2",
+   "expected": "ESTABLISHED",
+   "batfish": "ESTABLISHED",
+   "lab": "ESTABLISHED",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q4/cand-dangling-ref/isp2->172.16.2.1",
+   "expected": "ESTABLISHED",
+   "batfish": "ESTABLISHED",
+   "lab": "ESTABLISHED",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/c1/198.51.100.0/24",
+   "expected": "10.0.13.2",
+   "batfish": "10.0.13.2",
+   "lab": "10.0.13.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/c1/198.18.1.0/24",
+   "expected": "10.0.13.2",
+   "batfish": "10.0.13.2",
+   "lab": "10.0.13.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/c1/203.0.113.0/24",
+   "expected": "10.0.12.2",
+   "batfish": "10.0.12.2",
+   "lab": "10.0.12.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/c1/198.18.2.0/24",
+   "expected": "10.0.12.2",
+   "batfish": "10.0.12.2",
+   "lab": "10.0.12.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/c1/10.1.2.0/24",
+   "expected": "10.0.12.2",
+   "batfish": "10.0.12.2",
+   "lab": "10.0.12.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/c2/198.51.100.0/24",
+   "expected": "10.0.12.1",
+   "batfish": "10.0.12.1",
+   "lab": "10.0.12.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/c2/198.18.1.0/24",
+   "expected": "10.0.12.1",
+   "batfish": "10.0.12.1",
+   "lab": "10.0.12.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/c2/203.0.113.0/24",
+   "expected": "10.0.24.2",
+   "batfish": "10.0.24.2",
+   "lab": "10.0.24.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/c2/198.18.2.0/24",
+   "expected": "10.0.24.2",
+   "batfish": "10.0.24.2",
+   "lab": "10.0.24.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/c2/10.1.1.0/24",
+   "expected": "10.0.12.1",
+   "batfish": "10.0.12.1",
+   "lab": "10.0.12.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/e1/198.51.100.0/24",
+   "expected": "172.16.1.2",
+   "batfish": "172.16.1.2",
+   "lab": "172.16.1.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/e1/198.18.1.0/24",
+   "expected": "172.16.1.2",
+   "batfish": "172.16.1.2",
+   "lab": "172.16.1.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/e1/203.0.113.0/24",
+   "expected": "10.0.13.1",
+   "batfish": "10.0.13.1",
+   "lab": "10.0.13.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/e1/198.18.2.0/24",
+   "expected": "10.0.13.1",
+   "batfish": "10.0.13.1",
+   "lab": "10.0.13.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/e2/198.51.100.0/24",
+   "expected": "10.0.24.1",
+   "batfish": "10.0.24.1",
+   "lab": "10.0.24.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/e2/198.18.1.0/24",
+   "expected": "10.0.24.1",
+   "batfish": "10.0.24.1",
+   "lab": "10.0.24.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/e2/203.0.113.0/24",
+   "expected": "172.16.2.2",
+   "batfish": "172.16.2.2",
+   "lab": "172.16.2.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/e2/198.18.2.0/24",
+   "expected": "172.16.2.2",
+   "batfish": "172.16.2.2",
+   "lab": "172.16.2.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/isp1/10.1.1.0/24",
+   "expected": "172.16.1.1",
+   "batfish": "172.16.1.1",
+   "lab": "172.16.1.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/isp1/10.1.2.0/24",
+   "expected": "172.16.1.1",
+   "batfish": "172.16.1.1",
+   "lab": "172.16.1.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/isp1/203.0.113.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/isp1/198.18.2.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/isp2/10.1.1.0/24",
+   "expected": "172.16.2.1",
+   "batfish": "172.16.2.1",
+   "lab": "172.16.2.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/isp2/10.1.2.0/24",
+   "expected": "172.16.2.1",
+   "batfish": "172.16.2.1",
+   "lab": "172.16.2.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/isp2/198.51.100.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/base/isp2/198.18.1.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/c1/198.51.100.0/24",
+   "expected": "10.0.13.2",
+   "batfish": "10.0.13.2",
+   "lab": "10.0.13.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/c1/198.18.1.0/24",
+   "expected": "10.0.13.2",
+   "batfish": "10.0.13.2",
+   "lab": "10.0.13.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/c1/203.0.113.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/c1/198.18.2.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/c2/198.51.100.0/24",
+   "expected": "10.0.12.1",
+   "batfish": "10.0.12.1",
+   "lab": "10.0.12.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/c2/198.18.1.0/24",
+   "expected": "10.0.12.1",
+   "batfish": "10.0.12.1",
+   "lab": "10.0.12.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/c2/203.0.113.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/c2/198.18.2.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/e2/203.0.113.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/e2/198.18.2.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/isp1/10.1.1.0/24",
+   "expected": "172.16.1.1",
+   "batfish": "172.16.1.1",
+   "lab": "172.16.1.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/isp1/10.1.2.0/24",
+   "expected": "172.16.1.1",
+   "batfish": "172.16.1.1",
+   "lab": "172.16.1.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/isp2/10.1.1.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-missing-neighbour/isp2/10.1.2.0/24",
+   "expected": "absent",
+   "batfish": "absent",
+   "lab": "absent",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/e1/198.51.100.0/24",
+   "expected": "absent",
+   "batfish": "172.16.1.2",
+   "lab": "absent",
+   "batfish_match": false,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/e1/198.18.1.0/24",
+   "expected": "absent",
+   "batfish": "172.16.1.2",
+   "lab": "absent",
+   "batfish_match": false,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/e1/203.0.113.0/24",
+   "expected": "10.0.13.1",
+   "batfish": "10.0.13.1",
+   "lab": "10.0.13.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/c1/198.51.100.0/24",
+   "expected": "absent",
+   "batfish": "10.0.13.2",
+   "lab": "absent",
+   "batfish_match": false,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/c1/198.18.1.0/24",
+   "expected": "absent",
+   "batfish": "10.0.13.2",
+   "lab": "absent",
+   "batfish_match": false,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/c1/203.0.113.0/24",
+   "expected": "10.0.12.2",
+   "batfish": "10.0.12.2",
+   "lab": "10.0.12.2",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/isp1/10.1.1.0/24",
+   "expected": "172.16.1.1",
+   "batfish": "172.16.1.1",
+   "lab": "172.16.1.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q5/cand-dangling-ref/isp1/10.1.2.0/24",
+   "expected": "172.16.1.1",
+   "batfish": "172.16.1.1",
+   "lab": "172.16.1.1",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q8/cand-dangling-ref",
+   "expected": [
+    "RM-ISP1-IN"
+   ],
+   "batfish": [
+    "RM-ISP1-IN"
+   ],
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-CORE/Q8/base",
+   "expected": [],
+   "batfish": [],
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-DUAL/Q6/dual/none",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": "PERMIT",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-DUAL/Q6/dual/deactivate a1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": "PERMIT",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-DUAL/Q6/dual/deactivate a2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": "PERMIT",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-DUAL/Q6/shared/none",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": "PERMIT",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-DUAL/Q6/shared/deactivate a1",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": "PERMIT",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-DUAL/Q6/shared/deactivate a2",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": "PERMIT",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-DUAL/Q6/shared/deactivate core",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": "DENY",
+   "batfish_match": true,
+   "lab_match": true,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d1[Port-Channel1]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d1[Port-Channel2]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d1[Ethernet1]",
+   "expected": {
+    "channel_group": "Port-Channel1"
+   },
+   "batfish": {
+    "channel_group": "Port-Channel1"
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d1[Ethernet2]",
+   "expected": {
+    "channel_group": "Port-Channel1"
+   },
+   "batfish": {
+    "channel_group": "Port-Channel1"
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d1[Ethernet3]",
+   "expected": {
+    "channel_group": "Port-Channel2"
+   },
+   "batfish": {
+    "channel_group": "Port-Channel2"
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d1[Ethernet4]",
+   "expected": {
+    "channel_group": "Port-Channel2"
+   },
+   "batfish": {
+    "channel_group": "Port-Channel2"
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d1[Ethernet48]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a1[Port-Channel1]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a1[Ethernet1]",
+   "expected": {
+    "channel_group": "Port-Channel1"
+   },
+   "batfish": {
+    "channel_group": "Port-Channel1"
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a1[Ethernet2]",
+   "expected": {
+    "channel_group": "Port-Channel1"
+   },
+   "batfish": {
+    "channel_group": "Port-Channel1"
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a1[Ethernet10]",
+   "expected": {
+    "mode": "ACCESS",
+    "access_vlan": 110
+   },
+   "batfish": {
+    "mode": "ACCESS",
+    "access_vlan": 110
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a1[Ethernet11]",
+   "expected": {
+    "mode": "ACCESS",
+    "access_vlan": 120
+   },
+   "batfish": {
+    "mode": "ACCESS",
+    "access_vlan": 120
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a2[Port-Channel1]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a2[Ethernet10]",
+   "expected": {
+    "mode": "ACCESS",
+    "access_vlan": 110
+   },
+   "batfish": {
+    "mode": "ACCESS",
+    "access_vlan": 110
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a2[Ethernet11]",
+   "expected": {
+    "mode": "ACCESS",
+    "access_vlan": 120
+   },
+   "batfish": {
+    "mode": "ACCESS",
+    "access_vlan": 120
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d2[Port-channel1]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d2[Port-channel2]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d2[GigabitEthernet0/1]",
+   "expected": {
+    "channel_group": "Port-channel1"
+   },
+   "batfish": {
+    "channel_group": "Port-channel1"
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d2[GigabitEthernet0/2]",
+   "expected": {
+    "channel_group": "Port-channel1"
+   },
+   "batfish": {
+    "channel_group": "Port-channel1"
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d2[GigabitEthernet0/3]",
+   "expected": {
+    "channel_group": "Port-channel2"
+   },
+   "batfish": {
+    "channel_group": "Port-channel2"
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d2[GigabitEthernet0/4]",
+   "expected": {
+    "channel_group": "Port-channel2"
+   },
+   "batfish": {
+    "channel_group": "Port-channel2"
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/d2[GigabitEthernet0/48]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a3[Port-channel1]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a3[GigabitEthernet0/1]",
+   "expected": {
+    "channel_group": "Port-channel1"
+   },
+   "batfish": {
+    "channel_group": "Port-channel1"
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a3[GigabitEthernet0/10]",
+   "expected": {
+    "mode": "ACCESS",
+    "access_vlan": 110
+   },
+   "batfish": {
+    "mode": "ACCESS",
+    "access_vlan": 110
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a3[GigabitEthernet0/11]",
+   "expected": {
+    "mode": "ACCESS",
+    "access_vlan": 120
+   },
+   "batfish": {
+    "mode": "ACCESS",
+    "access_vlan": 120
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a4[Port-channel1]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 1
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a4[GigabitEthernet0/10]",
+   "expected": {
+    "mode": "ACCESS",
+    "access_vlan": 110
+   },
+   "batfish": {
+    "mode": "ACCESS",
+    "access_vlan": 110
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/base/a4[GigabitEthernet0/11]",
+   "expected": {
+    "mode": "ACCESS",
+    "access_vlan": 120
+   },
+   "batfish": {
+    "mode": "ACCESS",
+    "access_vlan": 120
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/cand-prune/a1[Port-Channel1]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110",
+    "native": 1
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110",
+    "native": 1
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/cand-native/a3[Port-channel1]",
+   "expected": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 120
+   },
+   "batfish": {
+    "mode": "TRUNK",
+    "allowed": "110,120",
+    "native": 120
+   },
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-VLAN/Q7/stp-priority-and-cost",
+   "expected": "not exposed",
+   "batfish": "not exposed",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": "exposed STP-related fields: Spanning_Tree_Portfast"
+  },
+  {
+   "case": "T-AWS/Q9/app1->db1 tcp/5432",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-AWS/Q9/web1->db1 tcp/5432",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-AWS/Q9/app1->db1 tcp/22",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-AWS/Q9/web1->app1 tcp/8443",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-AWS/Q9/web1->app1 tcp/22",
+   "expected": "DENY",
+   "batfish": "DENY",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  },
+  {
+   "case": "T-AWS/Q9/internet->web1 tcp/443",
+   "expected": "PERMIT",
+   "batfish": "PERMIT",
+   "lab": null,
+   "batfish_match": true,
+   "lab_match": null,
+   "note": ""
+  }
+ ]
+}

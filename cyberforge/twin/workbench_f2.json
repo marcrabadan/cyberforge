@@ -1,0 +1,254 @@
+{
+ "source": "spikes/phase4/run_workbench_f2.py",
+ "table": {
+  "2117c74e1b5aac578e19eea2cbe5ca481dbe6be3e70e58775ca6149e9a08d6c9": {
+   "answers": {
+    "c1->a1 tcp/22 (prohibited)": {
+     "verdict": "DENY",
+     "witness": "forward: DENIED_OUT | 1. node: fw1 | RECEIVED(ethernet1/1.110) | FORWARDED(Forwarded out interface: ethernet1/1.120, Routes: [connected (Network: 10.120.0.0/24, Next Hop: interface ethernet1/1.120)]) | DENIED(~ethernet1/1.120~OUTGOING_FILTER~ (EGRESS_ORIGINAL_FLOW_FILTER))"
+    },
+    "c1->a1 tcp/443": {
+     "verdict": "UNKNOWN",
+     "witness": "rule client-to-app matches on application identity, which configuration cannot decide"
+    },
+    "c1->a2 tcp/443": {
+     "verdict": "UNKNOWN",
+     "witness": "rule client-to-app matches on application identity, which configuration cannot decide"
+    },
+    "c1->d1 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->d2 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c2->a1 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    }
+   },
+   "coverage": {
+    "app_id_rules": [
+     "client-to-app"
+    ],
+    "red_flags": [],
+    "undefined": {},
+    "unrecognized_used": {}
+   },
+   "label": "app-id"
+  },
+  "2ed0a4bc94d145d0334d271213702731876b40bbb3cf4806da628a501c3189a2": {
+   "answers": {
+    "c1->a1 tcp/22 (prohibited)": {
+     "verdict": "DENY",
+     "witness": "forward: DENIED_OUT | 1. node: fw1 | RECEIVED(ethernet1/1.110) | FORWARDED(Forwarded out interface: ethernet1/1.120, Routes: [connected (Network: 10.120.0.0/24, Next Hop: interface ethernet1/1.120)]) | DENIED(~ethernet1/1.120~OUTGOING_FILTER~ (EGRESS_ORIGINAL_FLOW_FILTER))"
+    },
+    "c1->a1 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->a2 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->d1 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->d2 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c2->a1 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    }
+   },
+   "coverage": {
+    "app_id_rules": [],
+    "red_flags": [],
+    "undefined": {},
+    "unrecognized_used": {}
+   },
+   "label": "baseline"
+  },
+  "3f15f26233c64054bb4e323564da6477c90c8385a65bc9b0914027a66677d104": {
+   "answers": {
+    "c1->a1 tcp/22 (prohibited)": {
+     "verdict": "DENY",
+     "witness": "forward: DENIED_OUT | 1. node: fw1 | RECEIVED(ethernet1/1.110) | FORWARDED(Forwarded out interface: ethernet1/1.120, Routes: [connected (Network: 10.120.0.0/24, Next Hop: interface ethernet1/1.120)]) | DENIED(~ethernet1/1.120~OUTGOING_FILTER~ (EGRESS_ORIGINAL_FLOW_FILTER))"
+    },
+    "c1->a1 tcp/443": {
+     "verdict": "DENY",
+     "witness": "forward: DENIED_OUT | 1. node: fw1 | RECEIVED(ethernet1/1.110) | FORWARDED(Forwarded out interface: ethernet1/1.120, Routes: [connected (Network: 10.120.0.0/24, Next Hop: interface ethernet1/1.120)]) | DENIED(~ethernet1/1.120~OUTGOING_FILTER~ (EGRESS_ORIGINAL_FLOW_FILTER))"
+    },
+    "c1->a2 tcp/443": {
+     "verdict": "DENY",
+     "witness": "forward: DENIED_OUT | 1. node: fw1 | RECEIVED(ethernet1/1.110) | FORWARDED(Forwarded out interface: ethernet1/1.120, Routes: [connected (Network: 10.120.0.0/24, Next Hop: interface ethernet1/1.120)]) | DENIED(~ethernet1/1.120~OUTGOING_FILTER~ (EGRESS_ORIGINAL_FLOW_FILTER))"
+    },
+    "c1->d1 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->d2 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c2->a1 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    }
+   },
+   "coverage": {
+    "app_id_rules": [],
+    "red_flags": [],
+    "undefined": {},
+    "unrecognized_used": {}
+   },
+   "label": "fw-rule-removed"
+  },
+  "4cd5c07a3e5b5347904873578acb3ba5d91245006e6b2a0cbb7fd87be41817d4": {
+   "answers": {
+    "c1->a1 tcp/22 (prohibited)": {
+     "verdict": "DENY",
+     "witness": "forward: DENIED_OUT | 1. node: fw1 | RECEIVED(ethernet1/1.110) | FORWARDED(Forwarded out interface: ethernet1/1.120, Routes: [connected (Network: 10.120.0.0/24, Next Hop: interface ethernet1/1.120)]) | DENIED(~ethernet1/1.120~OUTGOING_FILTER~ (EGRESS_ORIGINAL_FLOW_FILTER))"
+    },
+    "c1->a1 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->a2 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->d1 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->d2 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c2->a1 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    }
+   },
+   "coverage": {
+    "app_id_rules": [],
+    "red_flags": [],
+    "undefined": {},
+    "unrecognized_used": {}
+   },
+   "label": "vlan120-pruned"
+  },
+  "7540b80f2aef5d37958e7ec518aa8df37a4ec8bceb2b2945a4a9e452762e84d1": {
+   "answers": {
+    "c1->a1 tcp/22 (prohibited)": {
+     "verdict": "DENY",
+     "witness": "forward: DENIED_OUT | 1. node: fw1 | RECEIVED(ethernet1/1.110) | FORWARDED(Forwarded out interface: ethernet1/1.120, Routes: [connected (Network: 10.120.0.0/24, Next Hop: interface ethernet1/1.120)]) | DENIED(~ethernet1/1.120~OUTGOING_FILTER~ (EGRESS_ORIGINAL_FLOW_FILTER))"
+    },
+    "c1->a1 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->a2 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->d1 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->d2 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c2->a1 tcp/443": {
+     "verdict": "DENY",
+     "witness": "return: NO_ROUTE | 1. node: fw1 | RECEIVED(ethernet1/1.120) | MATCHED_SESSION(Incoming Interfaces: [ethernet1/1.120], Action: PostNatFibLookup, Match Criteria: [ipProtocol=TCP, srcIp=10.120.0.11, dstIp=10.200.0.10, srcPort=443, dstPort=49152]) | NO_ROUTE(Discarded)"
+    }
+   },
+   "coverage": {
+    "app_id_rules": [],
+    "red_flags": [],
+    "undefined": {},
+    "unrecognized_used": {}
+   },
+   "label": "return-route-removed"
+  },
+  "8c91d0e59c6ca8acce5bd79640a4c0b6fe3e51ecbb7a9a495aea1fa6df0f52da": {
+   "answers": {
+    "c1->a1 tcp/22 (prohibited)": {
+     "verdict": "DENY",
+     "witness": "forward: DENIED_OUT | 1. node: fw1 | RECEIVED(ethernet1/1.110) | FORWARDED(Forwarded out interface: ethernet1/1.120, Routes: [connected (Network: 10.120.0.0/24, Next Hop: interface ethernet1/1.120)]) | DENIED(~ethernet1/1.120~OUTGOING_FILTER~ (EGRESS_ORIGINAL_FLOW_FILTER))"
+    },
+    "c1->a1 tcp/443": {
+     "verdict": "UNKNOWN",
+     "witness": "rule client-to-app matches on application identity, which configuration cannot decide"
+    },
+    "c1->a2 tcp/443": {
+     "verdict": "UNKNOWN",
+     "witness": "rule client-to-app matches on application identity, which configuration cannot decide"
+    },
+    "c1->d1 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->d2 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c2->a1 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    }
+   },
+   "coverage": {
+    "app_id_rules": [
+     "client-to-app"
+    ],
+    "red_flags": [],
+    "undefined": {},
+    "unrecognized_used": {}
+   },
+   "label": "app-id+vlan120-pruned"
+  },
+  "f4307cf7e5bd305ffe62bb946943538945e8bf8c9638c58271e257f704d1e888": {
+   "answers": {
+    "c1->a1 tcp/22 (prohibited)": {
+     "verdict": "DENY",
+     "witness": "forward: DENIED_OUT | 1. node: fw1 | RECEIVED(ethernet1/1.110) | FORWARDED(Forwarded out interface: ethernet1/1.120, Routes: [connected (Network: 10.120.0.0/24, Next Hop: interface ethernet1/1.120)]) | DENIED(~ethernet1/1.120~OUTGOING_FILTER~ (EGRESS_ORIGINAL_FLOW_FILTER))"
+    },
+    "c1->a1 tcp/443": {
+     "verdict": "DENY",
+     "witness": "forward: DENIED_OUT | 1. node: fw1 | RECEIVED(ethernet1/1.110) | FORWARDED(Forwarded out interface: ethernet1/1.120, Routes: [connected (Network: 10.120.0.0/24, Next Hop: interface ethernet1/1.120)]) | DENIED(~ethernet1/1.120~OUTGOING_FILTER~ (EGRESS_ORIGINAL_FLOW_FILTER))"
+    },
+    "c1->a2 tcp/443": {
+     "verdict": "DENY",
+     "witness": "forward: DENIED_OUT | 1. node: fw1 | RECEIVED(ethernet1/1.110) | FORWARDED(Forwarded out interface: ethernet1/1.120, Routes: [connected (Network: 10.120.0.0/24, Next Hop: interface ethernet1/1.120)]) | DENIED(~ethernet1/1.120~OUTGOING_FILTER~ (EGRESS_ORIGINAL_FLOW_FILTER))"
+    },
+    "c1->d1 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c1->d2 udp/53": {
+     "verdict": "PERMIT",
+     "witness": null
+    },
+    "c2->a1 tcp/443": {
+     "verdict": "PERMIT",
+     "witness": null
+    }
+   },
+   "coverage": {
+    "app_id_rules": [],
+    "red_flags": [],
+    "undefined": {},
+    "unrecognized_used": {}
+   },
+   "label": "fw-rule-removed+vlan120-pruned"
+  }
+ }
+}

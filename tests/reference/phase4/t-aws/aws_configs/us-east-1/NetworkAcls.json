@@ -1,0 +1,102 @@
+{
+ "NetworkAcls": [
+  {
+   "NetworkAclId": "acl-default",
+   "VpcId": "vpc-0a50",
+   "IsDefault": true,
+   "Entries": [
+    {
+     "RuleNumber": 100,
+     "Protocol": "-1",
+     "RuleAction": "allow",
+     "Egress": false,
+     "CidrBlock": "0.0.0.0/0"
+    },
+    {
+     "RuleNumber": 32767,
+     "Protocol": "-1",
+     "RuleAction": "deny",
+     "Egress": false,
+     "CidrBlock": "0.0.0.0/0"
+    },
+    {
+     "RuleNumber": 100,
+     "Protocol": "-1",
+     "RuleAction": "allow",
+     "Egress": true,
+     "CidrBlock": "0.0.0.0/0"
+    },
+    {
+     "RuleNumber": 32767,
+     "Protocol": "-1",
+     "RuleAction": "deny",
+     "Egress": true,
+     "CidrBlock": "0.0.0.0/0"
+    }
+   ],
+   "Associations": [
+    {
+     "NetworkAclAssociationId": "aclassoc-web",
+     "NetworkAclId": "acl-default",
+     "SubnetId": "subnet-web"
+    },
+    {
+     "NetworkAclAssociationId": "aclassoc-app",
+     "NetworkAclId": "acl-default",
+     "SubnetId": "subnet-app"
+    }
+   ],
+   "Tags": []
+  },
+  {
+   "NetworkAclId": "acl-db",
+   "VpcId": "vpc-0a50",
+   "IsDefault": false,
+   "Entries": [
+    {
+     "RuleNumber": 50,
+     "Protocol": "-1",
+     "RuleAction": "deny",
+     "Egress": false,
+     "CidrBlock": "10.50.1.0/24"
+    },
+    {
+     "RuleNumber": 100,
+     "Protocol": "-1",
+     "RuleAction": "allow",
+     "Egress": false,
+     "CidrBlock": "0.0.0.0/0"
+    },
+    {
+     "RuleNumber": 32767,
+     "Protocol": "-1",
+     "RuleAction": "deny",
+     "Egress": false,
+     "CidrBlock": "0.0.0.0/0"
+    },
+    {
+     "RuleNumber": 100,
+     "Protocol": "-1",
+     "RuleAction": "allow",
+     "Egress": true,
+     "CidrBlock": "0.0.0.0/0"
+    },
+    {
+     "RuleNumber": 32767,
+     "Protocol": "-1",
+     "RuleAction": "deny",
+     "Egress": true,
+     "CidrBlock": "0.0.0.0/0"
+    }
+   ],
+   "Associations": [
+    {
+     "NetworkAclAssociationId": "aclassoc-db",
+     "NetworkAclId": "acl-db",
+     "SubnetId": "subnet-db"
+    }
+   ],
+   "Tags": []
+  }
+ ]
+}

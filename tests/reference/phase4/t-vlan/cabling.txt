@@ -1,0 +1,6 @@
+# Physical cabling (layer-1 facts supplied by the operator, not parsed from configuration)
+d1 Ethernet1,Ethernet2 <-> a1 Ethernet1,Ethernet2  (LAG d1 Po1 / a1 Po1)
+d1 Ethernet3,Ethernet4 <-> a2 Ethernet1,Ethernet2  (LAG d1 Po2 / a2 Po1)
+d2 Gi0/1,Gi0/2 <-> a3 Gi0/1,Gi0/2  (LAG d2 Po1 / a3 Po1)
+d2 Gi0/3,Gi0/4 <-> a4 Gi0/1,Gi0/2  (LAG d2 Po2 / a4 Po1)
+d1 Ethernet48 <-> d2 Gi0/48  (trunk)

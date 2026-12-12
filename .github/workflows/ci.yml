@@ -27,7 +27,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: python -m unittest discover -s tests -p test_postgres.py -v && python -m unittest discover -s tests -p test_migrate.py -v && python -m unittest discover -s tests -p test_production_postgres.py -v && python -m unittest discover -s tests -p 'test_p31_*.py' -v
+      - run: python -m unittest discover -s tests -p test_postgres.py -v && python -m unittest discover -s tests -p test_migrate.py -v && python -m unittest discover -s tests -p test_production_postgres.py -v && python -m unittest discover -s tests -p 'test_p31_*.py' -v && python -m unittest discover -s tests -p 'test_p4_*.py' -v
         env:
           CYBERFORGE_DATABASE_URL: postgresql://cyberforge:ci-only-password@localhost:5432/cyberforge
       - name: PostgreSQL backup and restore verification
@@ -137,6 +137,25 @@ jobs:
       - run: pip install pip-audit
       - run: pip-audit -r requirements.txt
 
+  phase4-estate-lab:
+    # Project Phase 4 E04/E05/E06 real-software oracle with 802.1Q (VLAN-filtering bridge, tagged
+    # sub-interfaces), FRR, dnsmasq and netfilter in Linux namespaces. Fixture addresses only.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y frr dnsmasq-base dnsutils conntrack netcat-openbsd iproute2 iptables
+      - run: sudo modprobe 8021q && sudo modprobe nf_conntrack_netlink || true
+      - run: sudo --preserve-env=ESTATE_LAB_MODE python3 spikes/phase4/run_estate_lab.py estate-lab.json
+        env:
+          ESTATE_LAB_MODE: 8021q
+      - run: python3 spikes/phase4/compare_estate_lab.py estate-lab.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase4-estate-lab
+          path: estate-lab.json
+          if-no-files-found: warn
   protocol-lab:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

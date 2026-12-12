@@ -1,0 +1,69 @@
+{
+ "RouteTables": [
+  {
+   "RouteTableId": "rtb-public",
+   "VpcId": "vpc-0a50",
+   "Routes": [
+    {
+     "DestinationCidrBlock": "10.50.0.0/16",
+     "GatewayId": "local",
+     "Origin": "CreateRouteTable",
+     "State": "active"
+    },
+    {
+     "DestinationCidrBlock": "0.0.0.0/0",
+     "GatewayId": "igw-0a50",
+     "Origin": "CreateRoute",
+     "State": "active"
+    }
+   ],
+   "Associations": [
+    {
+     "RouteTableAssociationId": "rtbassoc-web",
+     "RouteTableId": "rtb-public",
+     "SubnetId": "subnet-web",
+     "Main": false
+    }
+   ],
+   "Tags": []
+  },
+  {
+   "RouteTableId": "rtb-private",
+   "VpcId": "vpc-0a50",
+   "Routes": [
+    {
+     "DestinationCidrBlock": "10.50.0.0/16",
+     "GatewayId": "local",
+     "Origin": "CreateRouteTable",
+     "State": "active"
+    },
+    {
+     "DestinationCidrBlock": "192.168.0.0/16",
+     "GatewayId": "vgw-0a50",
+     "Origin": "CreateRoute",
+     "State": "active"
+    }
+   ],
+   "Associations": [
+    {
+     "RouteTableAssociationId": "rtbassoc-main",
+     "RouteTableId": "rtb-private",
+     "Main": true
+    },
+    {
+     "RouteTableAssociationId": "rtbassoc-app",
+     "RouteTableId": "rtb-private",
+     "SubnetId": "subnet-app",
+     "Main": false
+    },
+    {
+     "RouteTableAssociationId": "rtbassoc-db",
+     "RouteTableId": "rtb-private",
+     "SubnetId": "subnet-db",
+     "Main": false
+    }
+   ],
+   "Tags": []
+  }
+ ]
+}

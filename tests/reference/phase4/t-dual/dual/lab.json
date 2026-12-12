@@ -1,0 +1,58 @@
+{
+  "topology": "T-DUAL/dual",
+  "nodes": [
+    "acc",
+    "a1",
+    "a2",
+    "svc"
+  ],
+  "links": [
+    [
+      "acc",
+      "swp1",
+      "a1",
+      "swp1"
+    ],
+    [
+      "acc",
+      "swp2",
+      "a2",
+      "swp1"
+    ],
+    [
+      "a1",
+      "swp2",
+      "svc",
+      "swp1"
+    ],
+    [
+      "a2",
+      "swp2",
+      "svc",
+      "swp2"
+    ]
+  ],
+  "hosts": [
+    {
+      "name": "client",
+      "attach": [
+        "acc",
+        "swp3"
+      ],
+      "address": "10.3.0.10/24",
+      "gateway": "10.3.0.1"
+    },
+    {
+      "name": "server",
+      "attach": [
+        "svc",
+        "swp3"
+      ],
+      "address": "10.2.0.10/24",
+      "gateway": "10.2.0.1",
+      "listen_tcp": [
+        443
+      ]
+    }
+  ]
+}

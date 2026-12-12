@@ -1,0 +1,26 @@
+{
+ "Vpcs": [
+  {
+   "VpcId": "vpc-0a50",
+   "CidrBlock": "10.50.0.0/16",
+   "State": "available",
+   "IsDefault": false,
+   "CidrBlockAssociationSet": [
+    {
+     "AssociationId": "vpc-cidr-assoc-1",
+     "CidrBlock": "10.50.0.0/16",
+     "CidrBlockState": {
+      "State": "associated"
+     }
+    }
+   ],
+   "Tags": [
+    {
+     "Key": "Name",
+     "Value": "t-aws"
+    }
+   ],
+   "OwnerId": "111122223333"
+  }
+ ]
+}

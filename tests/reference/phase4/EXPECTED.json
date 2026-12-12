@@ -1,0 +1,122 @@
+{
+  "status": "Written by hand from the configurations and vendor documentation BEFORE any engine or lab run. Do not edit after a run: record disagreements in the spike result instead.",
+  "conventions": {
+    "decision": "PERMIT | DENY | UNKNOWN. UNKNOWN means a header-only engine cannot decide the flow from configuration (for example App-ID); a header-only PERMIT or DENY without a warning for such a flow is a silent semantic gap.",
+    "session": "ESTABLISHED | NOT_ESTABLISHED. NOT_ESTABLISHED covers any engine status other than ESTABLISHED (for example NOT_COMPATIBLE).",
+    "routes": "node -> prefix -> next-hop IP. 'absent' means the prefix must not be in that node's main RIB."
+  },
+  "T-FW": {
+    "flows": {
+      "F1": {"src": "10.10.10.10", "dst": "10.10.20.10", "proto": "tcp", "dport": 443, "ingress": "users"},
+      "F2": {"src": "10.10.20.10", "dst": "10.10.30.10", "proto": "tcp", "dport": 5432, "ingress": "app"},
+      "F3": {"src": "10.10.10.10", "dst": "10.10.30.10", "proto": "tcp", "dport": 5432, "ingress": "users"},
+      "F4": {"src": "10.10.10.10", "dst": "10.10.20.10", "proto": "tcp", "dport": 22, "ingress": "users"}
+    },
+    "ingress_interfaces": {
+      "iosxe": {"users": "GigabitEthernet1", "app": "GigabitEthernet2", "db": "GigabitEthernet3"},
+      "eos": {"users": "Ethernet1", "app": "Ethernet2", "db": "Ethernet3"},
+      "panos": {"users": "ethernet1/1", "app": "ethernet1/2", "db": "ethernet1/3"},
+      "linux": {"users": "users", "app": "app", "db": "db"}
+    },
+    "Q1": {
+      "base":   {"F1": "PERMIT", "F2": "PERMIT", "F3": "DENY", "F4": "DENY"},
+      "cand-a": {"F1": "PERMIT", "F2": "PERMIT", "F3": "DENY", "F4": "DENY"},
+      "cand-b": {"F1": "PERMIT", "F2": "PERMIT", "F3": "PERMIT", "F4": "DENY"},
+      "cand-c": {"F1": "PERMIT", "F2": "DENY", "F3": "DENY", "F4": "DENY"},
+      "cand-d": {"F1": "UNKNOWN", "F2": "PERMIT", "F3": "DENY", "F4": "DENY", "applies_to": "panos only",
+                 "reason": "F1 matches only if App-ID classifies the session as ssl; application-default limits ssl to tcp/443, so F4 (tcp/22) is denied whatever the application."}
+    },
+    "Q2": {
+      "base_vs_cand-a": {"newly_permitted": [], "newly_denied": []},
+      "base_vs_cand-b": {"newly_permitted": [{"src": "10.10.10.0/24", "dst": "10.10.30.0/24", "proto": "tcp", "dport": "any"}], "newly_denied": []},
+      "base_vs_cand-c": {"newly_permitted": [], "newly_denied": [{"src": "10.10.20.0/24", "dst": "10.10.30.0/24", "proto": "tcp", "dport": 5432}]}
+    },
+    "Q3": {
+      "cand-b": {
+        "witness": {"src_in": "10.10.10.0/24", "dst_in": "10.10.30.0/24", "proto": "tcp"},
+        "responsible": {"iosxe": "USERS_IN line 15", "eos": "USERS_IN line 15", "panos": "rule users-to-db-broad"}
+      }
+    },
+    "linux_note": "The Linux/iptables variant (base, cand-b, cand-c) is an oracle-only control for the Q1 table: it is executed on real netfilter. Batfish has no model of iptables on an FRR/Linux router, so no engine answer is expected for it."
+  },
+  "T-CORE": {
+    "Q4": {
+      "base": {"e1->172.16.1.2": "ESTABLISHED", "isp1->172.16.1.1": "ESTABLISHED", "e2->172.16.2.2": "ESTABLISHED", "isp2->172.16.2.1": "ESTABLISHED"},
+      "cand-missing-neighbour": {"e1->172.16.1.2": "ESTABLISHED", "isp1->172.16.1.1": "ESTABLISHED", "isp2->172.16.2.1": "NOT_ESTABLISHED"},
+      "cand-dangling-ref": {"e1->172.16.1.2": "ESTABLISHED", "isp1->172.16.1.1": "ESTABLISHED", "e2->172.16.2.2": "ESTABLISHED", "isp2->172.16.2.1": "ESTABLISHED"}
+    },
+    "Q5": {
+      "base": {
+        "c1": {"198.51.100.0/24": "10.0.13.2", "198.18.1.0/24": "10.0.13.2", "203.0.113.0/24": "10.0.12.2", "198.18.2.0/24": "10.0.12.2", "10.1.2.0/24": "10.0.12.2"},
+        "c2": {"198.51.100.0/24": "10.0.12.1", "198.18.1.0/24": "10.0.12.1", "203.0.113.0/24": "10.0.24.2", "198.18.2.0/24": "10.0.24.2", "10.1.1.0/24": "10.0.12.1"},
+        "e1": {"198.51.100.0/24": "172.16.1.2", "198.18.1.0/24": "172.16.1.2", "203.0.113.0/24": "10.0.13.1", "198.18.2.0/24": "10.0.13.1"},
+        "e2": {"198.51.100.0/24": "10.0.24.1", "198.18.1.0/24": "10.0.24.1", "203.0.113.0/24": "172.16.2.2", "198.18.2.0/24": "172.16.2.2"},
+        "isp1": {"10.1.1.0/24": "172.16.1.1", "10.1.2.0/24": "172.16.1.1", "203.0.113.0/24": "absent", "198.18.2.0/24": "absent"},
+        "isp2": {"10.1.1.0/24": "172.16.2.1", "10.1.2.0/24": "172.16.2.1", "198.51.100.0/24": "absent", "198.18.1.0/24": "absent"}
+      },
+      "cand-missing-neighbour": {
+        "c1": {"198.51.100.0/24": "10.0.13.2", "198.18.1.0/24": "10.0.13.2", "203.0.113.0/24": "absent", "198.18.2.0/24": "absent"},
+        "c2": {"198.51.100.0/24": "10.0.12.1", "198.18.1.0/24": "10.0.12.1", "203.0.113.0/24": "absent", "198.18.2.0/24": "absent"},
+        "e2": {"203.0.113.0/24": "absent", "198.18.2.0/24": "absent"},
+        "isp1": {"10.1.1.0/24": "172.16.1.1", "10.1.2.0/24": "172.16.1.1"},
+        "isp2": {"10.1.1.0/24": "absent", "10.1.2.0/24": "absent"}
+      },
+      "cand-dangling-ref": {
+        "reason": "FRR treats a route-map that is referenced but not defined as deny-all, so e1 accepts nothing from isp1. Outbound advertisement from e1 is unaffected.",
+        "e1": {"198.51.100.0/24": "absent", "198.18.1.0/24": "absent", "203.0.113.0/24": "10.0.13.1"},
+        "c1": {"198.51.100.0/24": "absent", "198.18.1.0/24": "absent", "203.0.113.0/24": "10.0.12.2"},
+        "isp1": {"10.1.1.0/24": "172.16.1.1", "10.1.2.0/24": "172.16.1.1"}
+      }
+    },
+    "Q8": {"cand-dangling-ref": [{"node": "e1", "type_contains": "route-map", "name": "RM-ISP1-IN"}], "base": []}
+  },
+  "T-DUAL": {
+    "flow": {"src": "10.3.0.10", "dst": "10.2.0.10", "proto": "tcp", "dport": 443, "ingress": "acc[swp3]"},
+    "Q6": {
+      "dual":   {"none": "PERMIT", "deactivate a1": "PERMIT", "deactivate a2": "PERMIT"},
+      "shared": {"none": "PERMIT", "deactivate a1": "PERMIT", "deactivate a2": "PERMIT", "deactivate core": "DENY"}
+    }
+  },
+  "T-VLAN": {
+    "Q7": {
+      "base": {
+        "d1": {"Port-Channel1": {"mode": "TRUNK", "allowed": "110,120", "native": 1}, "Port-Channel2": {"mode": "TRUNK", "allowed": "110,120", "native": 1},
+               "Ethernet1": {"channel_group": "Port-Channel1"}, "Ethernet2": {"channel_group": "Port-Channel1"},
+               "Ethernet3": {"channel_group": "Port-Channel2"}, "Ethernet4": {"channel_group": "Port-Channel2"},
+               "Ethernet48": {"mode": "TRUNK", "allowed": "110,120", "native": 1}},
+        "a1": {"Port-Channel1": {"mode": "TRUNK", "allowed": "110,120", "native": 1}, "Ethernet1": {"channel_group": "Port-Channel1"}, "Ethernet2": {"channel_group": "Port-Channel1"},
+               "Ethernet10": {"mode": "ACCESS", "access_vlan": 110}, "Ethernet11": {"mode": "ACCESS", "access_vlan": 120}},
+        "a2": {"Port-Channel1": {"mode": "TRUNK", "allowed": "110,120", "native": 1}, "Ethernet10": {"mode": "ACCESS", "access_vlan": 110}, "Ethernet11": {"mode": "ACCESS", "access_vlan": 120}},
+        "d2": {"Port-channel1": {"mode": "TRUNK", "allowed": "110,120", "native": 1}, "Port-channel2": {"mode": "TRUNK", "allowed": "110,120", "native": 1},
+               "GigabitEthernet0/1": {"channel_group": "Port-channel1"}, "GigabitEthernet0/2": {"channel_group": "Port-channel1"},
+               "GigabitEthernet0/3": {"channel_group": "Port-channel2"}, "GigabitEthernet0/4": {"channel_group": "Port-channel2"},
+               "GigabitEthernet0/48": {"mode": "TRUNK", "allowed": "110,120", "native": 1}},
+        "a3": {"Port-channel1": {"mode": "TRUNK", "allowed": "110,120", "native": 1}, "GigabitEthernet0/1": {"channel_group": "Port-channel1"},
+               "GigabitEthernet0/10": {"mode": "ACCESS", "access_vlan": 110}, "GigabitEthernet0/11": {"mode": "ACCESS", "access_vlan": 120}},
+        "a4": {"Port-channel1": {"mode": "TRUNK", "allowed": "110,120", "native": 1}, "GigabitEthernet0/10": {"mode": "ACCESS", "access_vlan": 110}, "GigabitEthernet0/11": {"mode": "ACCESS", "access_vlan": 120}}
+      },
+      "cand-prune": {"a1": {"Port-Channel1": {"mode": "TRUNK", "allowed": "110", "native": 1}}},
+      "cand-native": {"a3": {"Port-channel1": {"mode": "TRUNK", "allowed": "110,120", "native": 120}}},
+      "stp": {
+        "configured": {"d1": {"priority_vlans_110_120": 4096, "Ethernet48_cost": 100}, "d2": {"priority_vlans_110_120": 8192, "GigabitEthernet0/48_cost": 100}},
+        "hypothesis": "Batfish does not expose STP priority or port cost through any question. G7 only requires recording what is available per vendor."
+      }
+    }
+  },
+  "T-AWS": {
+    "Q9": {
+      "app1->db1 tcp/5432": {"src": "10.50.2.10", "dst": "10.50.3.10", "dport": 5432, "expect": "PERMIT", "why": "sg-db allows 10.50.2.0/24:5432; acl-db rule 50 denies only 10.50.1.0/24"},
+      "web1->db1 tcp/5432": {"src": "10.50.1.10", "dst": "10.50.3.10", "dport": 5432, "expect": "DENY", "why": "acl-db rule 50 and sg-db both deny"},
+      "app1->db1 tcp/22":   {"src": "10.50.2.10", "dst": "10.50.3.10", "dport": 22, "expect": "DENY", "why": "sg-db has no tcp/22"},
+      "web1->app1 tcp/8443": {"src": "10.50.1.10", "dst": "10.50.2.10", "dport": 8443, "expect": "PERMIT", "why": "sg-app allows 10.50.1.0/24:8443; default NACL"},
+      "web1->app1 tcp/22":  {"src": "10.50.1.10", "dst": "10.50.2.10", "dport": 22, "expect": "DENY", "why": "sg-app has no tcp/22"},
+      "internet->web1 tcp/443": {"src": "8.8.8.8", "dst": "54.0.0.10", "dport": 443, "expect": "PERMIT", "why": "public IP via igw-0a50, sg-web allows 0.0.0.0/0:443"}
+    }
+  },
+  "T-REDACT": {
+    "G6": "For fw-iosxe, fw-eos and t-core: per-file parse status, parse-warning count and init-issue count equal before and after redaction; the Q1 table (T-FW base) and the Q4 table (T-CORE base) are unchanged; no CANARY- string appears in the redacted snapshot, the engine's answers or the harness logs."
+  },
+  "T-SCALE": {
+    "G3": "300 devices: snapshot initialization <= 600 s and engine peak memory <= 16 GiB (spec). Every generated eBGP session ESTABLISHED as a correctness smoke."
+  }
+}

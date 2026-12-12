@@ -1,0 +1,231 @@
+{
+ "canary_in_original_answers": true,
+ "canary_in_redacted_answers": false,
+ "canary_in_redacted_files": [],
+ "cases": {
+  "fw-eos": {
+   "equal": {
+    "Q1": true,
+    "coverage": true
+   },
+   "original": {
+    "Q1": {
+     "F1": [
+      "DELIVERED_TO_SUBNET"
+     ],
+     "F2": [
+      "DELIVERED_TO_SUBNET"
+     ],
+     "F3": [
+      "DENIED_IN"
+     ],
+     "F4": [
+      "DENIED_IN"
+     ]
+    },
+    "coverage": {
+     "files": {
+      "configs/fw-eos.cfg": "PARTIALLY_UNRECOGNIZED"
+     },
+     "init_issues": 2,
+     "parse_warnings": 2,
+     "warning_texts": [
+      "enable password 0 CANARY-ENABLE-EOS",
+      "username netops privilege 15 secret 0 CANARY-USER-EOS"
+     ]
+    }
+   },
+   "redacted": {
+    "Q1": {
+     "F1": [
+      "DELIVERED_TO_SUBNET"
+     ],
+     "F2": [
+      "DELIVERED_TO_SUBNET"
+     ],
+     "F3": [
+      "DENIED_IN"
+     ],
+     "F4": [
+      "DENIED_IN"
+     ]
+    },
+    "coverage": {
+     "files": {
+      "configs/fw-eos.cfg": "PARTIALLY_UNRECOGNIZED"
+     },
+     "init_issues": 2,
+     "parse_warnings": 2,
+     "warning_texts": [
+      "enable password 0 <<redacted:v1:enable-secret:k1:VIC7MRYWEQXERUDLIJQL54BZXY>>",
+      "username netops privilege 15 secret 0 <<redacted:v1:user-secret:k1:TCL42FNORHDB3O2VDDHHPDNC4I>>"
+     ]
+    }
+   }
+  },
+  "fw-iosxe": {
+   "equal": {
+    "Q1": true,
+    "coverage": true
+   },
+   "original": {
+    "Q1": {
+     "F1": [
+      "DELIVERED_TO_SUBNET"
+     ],
+     "F2": [
+      "DELIVERED_TO_SUBNET"
+     ],
+     "F3": [
+      "DENIED_IN"
+     ],
+     "F4": [
+      "DENIED_IN"
+     ]
+    },
+    "coverage": {
+     "files": {
+      "configs/fw-iosxe.cfg": "PASSED"
+     },
+     "init_issues": 0,
+     "parse_warnings": 0,
+     "warning_texts": []
+    }
+   },
+   "redacted": {
+    "Q1": {
+     "F1": [
+      "DELIVERED_TO_SUBNET"
+     ],
+     "F2": [
+      "DELIVERED_TO_SUBNET"
+     ],
+     "F3": [
+      "DENIED_IN"
+     ],
+     "F4": [
+      "DENIED_IN"
+     ]
+    },
+    "coverage": {
+     "files": {
+      "configs/fw-iosxe.cfg": "PASSED"
+     },
+     "init_issues": 0,
+     "parse_warnings": 0,
+     "warning_texts": []
+    }
+   }
+  },
+  "t-core": {
+   "equal": {
+    "Q4": true,
+    "coverage": true,
+    "ospf_sessions": true
+   },
+   "original": {
+    "Q4": {
+     "e1->172.16.1.2": "ESTABLISHED",
+     "e2->172.16.2.2": "ESTABLISHED",
+     "isp1->172.16.1.1": "ESTABLISHED",
+     "isp2->172.16.2.1": "ESTABLISHED"
+    },
+    "coverage": {
+     "files": {
+      "configs/c1.cfg": "PARTIALLY_UNRECOGNIZED",
+      "configs/c2.cfg": "PARTIALLY_UNRECOGNIZED",
+      "configs/e1.cfg": "PARTIALLY_UNRECOGNIZED",
+      "configs/e2.cfg": "PARTIALLY_UNRECOGNIZED",
+      "configs/isp1.cfg": "PARTIALLY_UNRECOGNIZED",
+      "configs/isp2.cfg": "PARTIALLY_UNRECOGNIZED"
+     },
+     "init_issues": 3,
+     "parse_warnings": 16,
+     "warning_texts": [
+      "ip ospf dead-interval 4",
+      "ip ospf dead-interval 4",
+      "ip ospf dead-interval 4",
+      "ip ospf dead-interval 4",
+      "ip ospf dead-interval 4",
+      "ip ospf dead-interval 4",
+      "ip ospf hello-interval 1",
+      "ip ospf hello-interval 1",
+      "ip ospf hello-interval 1",
+      "ip ospf hello-interval 1",
+      "ip ospf hello-interval 1",
+      "ip ospf hello-interval 1",
+      "no bgp ebgp-requires-policy",
+      "no bgp ebgp-requires-policy",
+      "no bgp ebgp-requires-policy",
+      "no bgp ebgp-requires-policy"
+     ]
+    },
+    "ospf_sessions": [
+     "c1[swp1]<->c2[swp1]:ESTABLISHED",
+     "c1[swp2]<->e1[swp1]:ESTABLISHED",
+     "c2[swp1]<->c1[swp1]:ESTABLISHED",
+     "c2[swp2]<->e2[swp1]:ESTABLISHED",
+     "e1[swp1]<->c1[swp2]:ESTABLISHED",
+     "e2[swp1]<->c2[swp2]:ESTABLISHED"
+    ]
+   },
+   "redacted": {
+    "Q4": {
+     "e1->172.16.1.2": "ESTABLISHED",
+     "e2->172.16.2.2": "ESTABLISHED",
+     "isp1->172.16.1.1": "ESTABLISHED",
+     "isp2->172.16.2.1": "ESTABLISHED"
+    },
+    "coverage": {
+     "files": {
+      "configs/c1.cfg": "PARTIALLY_UNRECOGNIZED",
+      "configs/c2.cfg": "PARTIALLY_UNRECOGNIZED",
+      "configs/e1.cfg": "PARTIALLY_UNRECOGNIZED",
+      "configs/e2.cfg": "PARTIALLY_UNRECOGNIZED",
+      "configs/isp1.cfg": "PARTIALLY_UNRECOGNIZED",
+      "configs/isp2.cfg": "PARTIALLY_UNRECOGNIZED"
+     },
+     "init_issues": 3,
+     "parse_warnings": 16,
+     "warning_texts": [
+      "ip ospf dead-interval 4",
+      "ip ospf dead-interval 4",
+      "ip ospf dead-interval 4",
+      "ip ospf dead-interval 4",
+      "ip ospf dead-interval 4",
+      "ip ospf dead-interval 4",
+      "ip ospf hello-interval 1",
+      "ip ospf hello-interval 1",
+      "ip ospf hello-interval 1",
+      "ip ospf hello-interval 1",
+      "ip ospf hello-interval 1",
+      "ip ospf hello-interval 1",
+      "no bgp ebgp-requires-policy",
+      "no bgp ebgp-requires-policy",
+      "no bgp ebgp-requires-policy",
+      "no bgp ebgp-requires-policy"
+     ]
+    },
+    "ospf_sessions": [
+     "c1[swp1]<->c2[swp1]:ESTABLISHED",
+     "c1[swp2]<->e1[swp1]:ESTABLISHED",
+     "c2[swp1]<->c1[swp1]:ESTABLISHED",
+     "c2[swp2]<->e2[swp1]:ESTABLISHED",
+     "e1[swp1]<->c1[swp2]:ESTABLISHED",
+     "e2[swp1]<->c2[swp2]:ESTABLISHED"
+    ]
+   }
+  }
+ },
+ "redacted_files_checked": 8,
+ "redactions": {
+  "fw-eos": 3,
+  "fw-iosxe": 3,
+  "t-core/c1": 1,
+  "t-core/c2": 1,
+  "t-core/e1": 1,
+  "t-core/e2": 0,
+  "t-core/isp1": 1,
+  "t-core/isp2": 0
+ }
+}

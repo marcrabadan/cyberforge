@@ -1,0 +1,90 @@
+{
+ "NetworkInterfaces": [
+  {
+   "NetworkInterfaceId": "eni-web1",
+   "SubnetId": "subnet-web",
+   "VpcId": "vpc-0a50",
+   "PrivateIpAddress": "10.50.1.10",
+   "PrivateIpAddresses": [
+    {
+     "Primary": true,
+     "PrivateIpAddress": "10.50.1.10",
+     "Association": {
+      "PublicIp": "54.0.0.10",
+      "IpOwnerId": "amazon"
+     }
+    }
+   ],
+   "Groups": [
+    {
+     "GroupId": "sg-web",
+     "GroupName": "web"
+    }
+   ],
+   "Attachment": {
+    "InstanceId": "i-web1",
+    "Status": "attached",
+    "DeviceIndex": 0
+   },
+   "Status": "in-use",
+   "InterfaceType": "interface",
+   "Description": "",
+   "Association": {
+    "PublicIp": "54.0.0.10",
+    "IpOwnerId": "amazon"
+   }
+  },
+  {
+   "NetworkInterfaceId": "eni-app1",
+   "SubnetId": "subnet-app",
+   "VpcId": "vpc-0a50",
+   "PrivateIpAddress": "10.50.2.10",
+   "PrivateIpAddresses": [
+    {
+     "Primary": true,
+     "PrivateIpAddress": "10.50.2.10"
+    }
+   ],
+   "Groups": [
+    {
+     "GroupId": "sg-app",
+     "GroupName": "app"
+    }
+   ],
+   "Attachment": {
+    "InstanceId": "i-app1",
+    "Status": "attached",
+    "DeviceIndex": 0
+   },
+   "Status": "in-use",
+   "InterfaceType": "interface",
+   "Description": ""
+  },
+  {
+   "NetworkInterfaceId": "eni-db1",
+   "SubnetId": "subnet-db",
+   "VpcId": "vpc-0a50",
+   "PrivateIpAddress": "10.50.3.10",
+   "PrivateIpAddresses": [
+    {
+     "Primary": true,
+     "PrivateIpAddress": "10.50.3.10"
+    }
+   ],
+   "Groups": [
+    {
+     "GroupId": "sg-db",
+     "GroupName": "db"
+    }
+   ],
+   "Attachment": {
+    "InstanceId": "i-db1",
+    "Status": "attached",
+    "DeviceIndex": 0
+   },
+   "Status": "in-use",
+   "InterfaceType": "interface",
+   "Description": ""
+  }
+ ]
+}

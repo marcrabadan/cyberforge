@@ -1,0 +1,1823 @@
+{
+ "checks": {
+  "f1_5k_sweep_under_60s": true,
+  "f1_incremental_p95_under_200ms_at_5k": true,
+  "integrity_constant_across_sizes": true,
+  "small_run_under_120s": true
+ },
+ "experiment": "E12",
+ "host": {
+  "cpus": 4,
+  "mem_gib": 15.7
+ },
+ "workloads": {
+  "entities-50000": {
+   "cold": {
+    "commit_s": {
+     "max": 1.0256,
+     "median": 0.9714
+    },
+    "cpu_s": {
+     "max": 5.2237,
+     "median": 5.0188
+    },
+    "diff_s": {
+     "max": 2.229,
+     "median": 2.1779
+    },
+    "edit_s": {
+     "max": 1.6946,
+     "median": 1.6731
+    },
+    "entities": {
+     "max": 50000,
+     "median": 50000
+    },
+    "failed_request_s": {
+     "max": 0.0006,
+     "median": 0.0006
+    },
+    "generate_s": {
+     "max": 0.0368,
+     "median": 0.0352
+    },
+    "import_s": {
+     "max": 0.2637,
+     "median": 0.2589
+    },
+    "integrity_all": true,
+    "integrity_failures": [],
+    "list_s": {
+     "max": 0.9545,
+     "median": 0.902
+    },
+    "peak_rss_mib": {
+     "max": 502.3281,
+     "median": 473.9805
+    },
+    "pg_cpu_s": {
+     "max": 1.29,
+     "median": 1.06
+    },
+    "stored_blob_bytes": {
+     "max": 9741353,
+     "median": 9741353
+    },
+    "stored_rows": {
+     "max": 5,
+     "median": 5
+    },
+    "wall_s": {
+     "max": 6.2259,
+     "median": 6.0091
+    }
+   },
+   "samples": {
+    "cold": [
+     {
+      "commit_s": 1.0256071069998143,
+      "cpu_s": 5.22372,
+      "diff_s": 2.228993342000649,
+      "edit_s": 1.6730939609997222,
+      "entities": 50000,
+      "failed_request_s": 0.0006261050002649426,
+      "generate_s": 0.036840926000877516,
+      "import_s": 0.2637372970002616,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "list_count": true
+      },
+      "list_s": 0.9019739260002098,
+      "peak_rss_mib": 473.98046875,
+      "pg_cpu_s": 1.2900000000000205,
+      "stored_blob_bytes": 9741353,
+      "stored_rows": 5,
+      "wall_s": 6.225889993000237
+     },
+     {
+      "commit_s": 0.9714026769997872,
+      "cpu_s": 4.975638999999999,
+      "diff_s": 2.0812553610003306,
+      "edit_s": 1.6945623929996145,
+      "entities": 50000,
+      "failed_request_s": 0.0006128409995653783,
+      "generate_s": 0.034572847000163165,
+      "import_s": 0.25891399099964474,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "list_count": true
+      },
+      "list_s": 0.8776021960002254,
+      "peak_rss_mib": 502.328125,
+      "pg_cpu_s": 1.0600000000000023,
+      "stored_blob_bytes": 9741353,
+      "stored_rows": 5,
+      "wall_s": 5.998895016999995
+     },
+     {
+      "commit_s": 0.9366778040002828,
+      "cpu_s": 5.018822999999999,
+      "diff_s": 2.1779311119998965,
+      "edit_s": 1.5721379690003232,
+      "entities": 50000,
+      "failed_request_s": 0.0005800799999633455,
+      "generate_s": 0.03519685799983563,
+      "import_s": 0.24469523100015067,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "list_count": true
+      },
+      "list_s": 0.954454577999968,
+      "peak_rss_mib": 470.625,
+      "pg_cpu_s": 1.0199999999999818,
+      "stored_blob_bytes": 9741353,
+      "stored_rows": 5,
+      "wall_s": 6.009060680999937
+     }
+    ],
+    "warm": [
+     {
+      "commit_s": 0.9253920580003978,
+      "cpu_s": 5.095447,
+      "diff_s": 2.275683606999337,
+      "edit_s": 1.5877364529997067,
+      "entities": 50000,
+      "failed_request_s": 0.00047428699963347754,
+      "generate_s": 0.03105943999980809,
+      "import_s": 0.2354718739998134,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "list_count": true
+      },
+      "list_s": 0.887195143000099,
+      "peak_rss_mib": 501.65625,
+      "pg_cpu_s": 0.9900000000000091,
+      "stored_blob_bytes": 9741353,
+      "stored_rows": 5,
+      "wall_s": 6.028317620000053
+     },
+     {
+      "commit_s": 0.9142955960005565,
+      "cpu_s": 4.991453,
+      "diff_s": 2.0730463979998603,
+      "edit_s": 1.642682581000372,
+      "entities": 50000,
+      "failed_request_s": 0.0004083160001755459,
+      "generate_s": 0.028184640999825206,
+      "import_s": 0.2483558459998676,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "list_count": true
+      },
+      "list_s": 0.9350894090002839,
+      "peak_rss_mib": 501.65625,
+      "pg_cpu_s": 0.9499999999999886,
+      "stored_blob_bytes": 9741353,
+      "stored_rows": 5,
+      "wall_s": 5.918945692000307
+     },
+     {
+      "commit_s": 0.9053829650001717,
+      "cpu_s": 4.957077000000001,
+      "diff_s": 2.2367314869998154,
+      "edit_s": 1.5349807769998733,
+      "entities": 50000,
+      "failed_request_s": 0.0004665420001401799,
+      "generate_s": 0.02682021900000109,
+      "import_s": 0.2554143959996509,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "list_count": true
+      },
+      "list_s": 0.840888841999913,
+      "peak_rss_mib": 502.15234375,
+      "pg_cpu_s": 0.9900000000000091,
+      "stored_blob_bytes": 9741353,
+      "stored_rows": 5,
+      "wall_s": 5.886783793000177
+     },
+     {
+      "commit_s": 0.9741760779998003,
+      "cpu_s": 5.123621000000003,
+      "diff_s": 2.2463342080000075,
+      "edit_s": 1.5887745039999572,
+      "entities": 50000,
+      "failed_request_s": 0.00037987199993949616,
+      "generate_s": 0.032815130000017234,
+      "import_s": 0.20724002699989796,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "list_count": true
+      },
+      "list_s": 0.9080136820002735,
+      "peak_rss_mib": 502.15234375,
+      "pg_cpu_s": 0.9699999999999704,
+      "stored_blob_bytes": 9741353,
+      "stored_rows": 5,
+      "wall_s": 6.044664691000435
+     },
+     {
+      "commit_s": 0.8807059410000875,
+      "cpu_s": 4.343007999999999,
+      "diff_s": 1.8280378310000742,
+      "edit_s": 1.599227804000293,
+      "entities": 50000,
+      "failed_request_s": 0.00034717800008365884,
+      "generate_s": 0.030338079999637557,
+      "import_s": 0.19965220399990358,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "list_count": true
+      },
+      "list_s": 0.6216902440000922,
+      "peak_rss_mib": 502.15234375,
+      "pg_cpu_s": 0.9300000000000068,
+      "stored_blob_bytes": 9741353,
+      "stored_rows": 5,
+      "wall_s": 5.235612033000507
+     }
+    ]
+   },
+   "warm": {
+    "commit_s": {
+     "max": 0.9742,
+     "median": 0.9143
+    },
+    "cpu_s": {
+     "max": 5.1236,
+     "median": 4.9915
+    },
+    "diff_s": {
+     "max": 2.2757,
+     "median": 2.2367
+    },
+    "edit_s": {
+     "max": 1.6427,
+     "median": 1.5888
+    },
+    "entities": {
+     "max": 50000,
+     "median": 50000
+    },
+    "failed_request_s": {
+     "max": 0.0005,
+     "median": 0.0004
+    },
+    "generate_s": {
+     "max": 0.0328,
+     "median": 0.0303
+    },
+    "import_s": {
+     "max": 0.2554,
+     "median": 0.2355
+    },
+    "integrity_all": true,
+    "integrity_failures": [],
+    "list_s": {
+     "max": 0.9351,
+     "median": 0.8872
+    },
+    "peak_rss_mib": {
+     "max": 502.1523,
+     "median": 502.1523
+    },
+    "pg_cpu_s": {
+     "max": 0.99,
+     "median": 0.97
+    },
+    "stored_blob_bytes": {
+     "max": 9741353,
+     "median": 9741353
+    },
+    "stored_rows": {
+     "max": 5,
+     "median": 5
+    },
+    "wall_s": {
+     "max": 6.0447,
+     "median": 5.9189
+    }
+   }
+  },
+  "estate-50": {
+   "cold": {
+    "commit_s": {
+     "max": 0.0051,
+     "median": 0.005
+    },
+    "cpu_s": {
+     "max": 0.0445,
+     "median": 0.0417
+    },
+    "diff_s": {
+     "max": 0.0038,
+     "median": 0.0035
+    },
+    "edit_s": {
+     "max": 0.0046,
+     "median": 0.0042
+    },
+    "entities": {
+     "max": 125,
+     "median": 125
+    },
+    "f1_incremental_p95_ms": {
+     "max": 0.0026,
+     "median": 0.0025
+    },
+    "f1_sweep_s": {
+     "max": 0.0001,
+     "median": 0.0001
+    },
+    "failed_request_s": {
+     "max": 0.001,
+     "median": 0.0008
+    },
+    "generate_s": {
+     "max": 0.0003,
+     "median": 0.0003
+    },
+    "import_s": {
+     "max": 0.0009,
+     "median": 0.0009
+    },
+    "integrity_all": true,
+    "integrity_failures": [],
+    "jobs_concurrent4_questions": {
+     "max": 5,
+     "median": 5
+    },
+    "jobs_concurrent4_queue_delay_p95_s": {
+     "max": 0.02,
+     "median": 0.0169
+    },
+    "jobs_concurrent4_s": {
+     "max": 0.026,
+     "median": 0.0245
+    },
+    "jobs_single_questions": {
+     "max": 5,
+     "median": 5
+    },
+    "jobs_single_queue_delay_p95_s": {
+     "max": 0.014,
+     "median": 0.0133
+    },
+    "jobs_single_s": {
+     "max": 0.0203,
+     "median": 0.0193
+    },
+    "list_s": {
+     "max": 0.0025,
+     "median": 0.0023
+    },
+    "peak_rss_mib": {
+     "max": 42.9141,
+     "median": 42.8203
+    },
+    "pg_cpu_s": {
+     "max": 0.02,
+     "median": 0.02
+    },
+    "stored_blob_bytes": {
+     "max": 25888,
+     "median": 25888
+    },
+    "stored_rows": {
+     "max": 5,
+     "median": 5
+    },
+    "wall_s": {
+     "max": 0.0679,
+     "median": 0.0675
+    }
+   },
+   "samples": {
+    "cold": [
+     {
+      "commit_s": 0.005139436999343161,
+      "cpu_s": 0.041680999999999996,
+      "diff_s": 0.0035240749994045473,
+      "edit_s": 0.004230448999805958,
+      "entities": 125,
+      "f1_incremental_p95_ms": 0.0026070001695188694,
+      "f1_sweep_s": 8.156700005201856e-05,
+      "failed_request_s": 0.0004777080002895673,
+      "generate_s": 0.00029190300028858474,
+      "import_s": 0.0008258299994849949,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 5,
+      "jobs_concurrent4_queue_delay_p95_s": 0.020038312999531627,
+      "jobs_concurrent4_s": 0.026011242999629758,
+      "jobs_single_questions": 5,
+      "jobs_single_queue_delay_p95_s": 0.013303301000632928,
+      "jobs_single_s": 0.01926931500020146,
+      "list_s": 0.002277117000630824,
+      "peak_rss_mib": 42.8203125,
+      "pg_cpu_s": 0.020000000000038654,
+      "stored_blob_bytes": 25888,
+      "stored_rows": 5,
+      "wall_s": 0.06748401900040335
+     },
+     {
+      "commit_s": 0.004724604000330146,
+      "cpu_s": 0.03792599999999999,
+      "diff_s": 0.003501668000353675,
+      "edit_s": 0.003996520999862696,
+      "entities": 125,
+      "f1_incremental_p95_ms": 0.002499999936844688,
+      "f1_sweep_s": 8.241199975600466e-05,
+      "failed_request_s": 0.0009736369993333938,
+      "generate_s": 0.0002942990004157764,
+      "import_s": 0.0008833819993014913,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 5,
+      "jobs_concurrent4_queue_delay_p95_s": 0.0145312209997428,
+      "jobs_concurrent4_s": 0.022662784999738506,
+      "jobs_single_questions": 5,
+      "jobs_single_queue_delay_p95_s": 0.01251905099979922,
+      "jobs_single_s": 0.01814249600010953,
+      "list_s": 0.0022599180001634522,
+      "peak_rss_mib": 42.54296875,
+      "pg_cpu_s": 0.020000000000038654,
+      "stored_blob_bytes": 25888,
+      "stored_rows": 5,
+      "wall_s": 0.06310966799992457
+     },
+     {
+      "commit_s": 0.005017280000174651,
+      "cpu_s": 0.04452400000000001,
+      "diff_s": 0.0037874330000704504,
+      "edit_s": 0.004584103999150102,
+      "entities": 125,
+      "f1_incremental_p95_ms": 0.0023760003386996686,
+      "f1_sweep_s": 9.06430004761205e-05,
+      "failed_request_s": 0.0007617419996677199,
+      "generate_s": 0.00027653500001179054,
+      "import_s": 0.0009197270001095603,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 5,
+      "jobs_concurrent4_queue_delay_p95_s": 0.016914678999455646,
+      "jobs_concurrent4_s": 0.024472215999594482,
+      "jobs_single_questions": 5,
+      "jobs_single_queue_delay_p95_s": 0.013976090000141994,
+      "jobs_single_s": 0.02028022000013152,
+      "list_s": 0.0024927089998527663,
+      "peak_rss_mib": 42.9140625,
+      "pg_cpu_s": 0.01999999999998181,
+      "stored_blob_bytes": 25888,
+      "stored_rows": 5,
+      "wall_s": 0.06786257499970816
+     }
+    ],
+    "warm": [
+     {
+      "commit_s": 0.0034063509992847685,
+      "cpu_s": 0.032521999999999975,
+      "diff_s": 0.0055095919997256715,
+      "edit_s": 0.004358010999567341,
+      "entities": 125,
+      "f1_incremental_p95_ms": 0.002523999683035072,
+      "f1_sweep_s": 8.340600015799282e-05,
+      "failed_request_s": 0.0005141490000823978,
+      "generate_s": 0.00021546799962379737,
+      "import_s": 0.00040083200019580545,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 5,
+      "jobs_concurrent4_queue_delay_p95_s": 0.009233722999852034,
+      "jobs_concurrent4_s": 0.017404221999640868,
+      "jobs_single_questions": 5,
+      "jobs_single_queue_delay_p95_s": 0.014198701000168512,
+      "jobs_single_s": 0.019948588999795902,
+      "list_s": 0.002130122000380652,
+      "peak_rss_mib": 43.2421875,
+      "pg_cpu_s": 0.01999999999998181,
+      "stored_blob_bytes": 25888,
+      "stored_rows": 5,
+      "wall_s": 0.05661587899976439
+     },
+     {
+      "commit_s": 0.003432394999435928,
+      "cpu_s": 0.030557,
+      "diff_s": 0.0036652629996751784,
+      "edit_s": 0.0040795390004859655,
+      "entities": 125,
+      "f1_incremental_p95_ms": 0.002388999746472109,
+      "f1_sweep_s": 7.495600038964767e-05,
+      "failed_request_s": 0.0004966870001226198,
+      "generate_s": 0.00022752499990019714,
+      "import_s": 0.00043395500051701674,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 5,
+      "jobs_concurrent4_queue_delay_p95_s": 0.009517647999928158,
+      "jobs_concurrent4_s": 0.015112724000573508,
+      "jobs_single_questions": 5,
+      "jobs_single_queue_delay_p95_s": 0.013332179000826727,
+      "jobs_single_s": 0.018665618000341055,
+      "list_s": 0.0019651160000648815,
+      "peak_rss_mib": 43.3671875,
+      "pg_cpu_s": 0.03000000000002956,
+      "stored_blob_bytes": 25888,
+      "stored_rows": 5,
+      "wall_s": 0.05083255699992151
+     },
+     {
+      "commit_s": 0.0034443519998603733,
+      "cpu_s": 0.032947,
+      "diff_s": 0.003936346000045887,
+      "edit_s": 0.004372723999949812,
+      "entities": 125,
+      "f1_incremental_p95_ms": 0.002459000825183466,
+      "f1_sweep_s": 7.897100022091763e-05,
+      "failed_request_s": 0.00041339000017615035,
+      "generate_s": 0.00024215200028265826,
+      "import_s": 0.0004336890006015892,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 5,
+      "jobs_concurrent4_queue_delay_p95_s": 0.009555362000355672,
+      "jobs_concurrent4_s": 0.01578771599997708,
+      "jobs_single_questions": 5,
+      "jobs_single_queue_delay_p95_s": 0.012269223999282985,
+      "jobs_single_s": 0.017005757999868365,
+      "list_s": 0.0021999570008119917,
+      "peak_rss_mib": 43.6171875,
+      "pg_cpu_s": 0.029999999999972715,
+      "stored_blob_bytes": 25888,
+      "stored_rows": 5,
+      "wall_s": 0.05036999200001446
+     },
+     {
+      "commit_s": 0.0030061010002100375,
+      "cpu_s": 0.03288700000000001,
+      "diff_s": 0.0036007489998155506,
+      "edit_s": 0.003979967000304896,
+      "entities": 125,
+      "f1_incremental_p95_ms": 0.0025540002752677538,
+      "f1_sweep_s": 7.67780002206564e-05,
+      "failed_request_s": 0.000581348000196158,
+      "generate_s": 0.0002410790002613794,
+      "import_s": 0.00044682299994747154,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 5,
+      "jobs_concurrent4_queue_delay_p95_s": 0.010442192000482464,
+      "jobs_concurrent4_s": 0.01657995099958498,
+      "jobs_single_questions": 5,
+      "jobs_single_queue_delay_p95_s": 0.0116542349996962,
+      "jobs_single_s": 0.01601559500068106,
+      "list_s": 0.0020152959996266873,
+      "peak_rss_mib": 43.7421875,
+      "pg_cpu_s": 0.01999999999998181,
+      "stored_blob_bytes": 25888,
+      "stored_rows": 5,
+      "wall_s": 0.0492515200003254
+     },
+     {
+      "commit_s": 0.00294387500071025,
+      "cpu_s": 0.03112700000000003,
+      "diff_s": 0.003812867999840819,
+      "edit_s": 0.004231621000144514,
+      "entities": 125,
+      "f1_incremental_p95_ms": 0.0025230001483578235,
+      "f1_sweep_s": 7.292999998753658e-05,
+      "failed_request_s": 0.0004323759994804277,
+      "generate_s": 0.00024579500040999847,
+      "import_s": 0.00040083399926515995,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 5,
+      "jobs_concurrent4_queue_delay_p95_s": 0.009767341000042506,
+      "jobs_concurrent4_s": 0.016333816000042134,
+      "jobs_single_questions": 5,
+      "jobs_single_queue_delay_p95_s": 0.010340599000301154,
+      "jobs_single_s": 0.015247591999468568,
+      "list_s": 0.0019474860000627814,
+      "peak_rss_mib": 43.7421875,
+      "pg_cpu_s": 0.020000000000038654,
+      "stored_blob_bytes": 25888,
+      "stored_rows": 5,
+      "wall_s": 0.0486136979998264
+     }
+    ]
+   },
+   "warm": {
+    "commit_s": {
+     "max": 0.0034,
+     "median": 0.0034
+    },
+    "cpu_s": {
+     "max": 0.0329,
+     "median": 0.0325
+    },
+    "diff_s": {
+     "max": 0.0055,
+     "median": 0.0038
+    },
+    "edit_s": {
+     "max": 0.0044,
+     "median": 0.0042
+    },
+    "entities": {
+     "max": 125,
+     "median": 125
+    },
+    "f1_incremental_p95_ms": {
+     "max": 0.0026,
+     "median": 0.0025
+    },
+    "f1_sweep_s": {
+     "max": 0.0001,
+     "median": 0.0001
+    },
+    "failed_request_s": {
+     "max": 0.0006,
+     "median": 0.0005
+    },
+    "generate_s": {
+     "max": 0.0002,
+     "median": 0.0002
+    },
+    "import_s": {
+     "max": 0.0004,
+     "median": 0.0004
+    },
+    "integrity_all": true,
+    "integrity_failures": [],
+    "jobs_concurrent4_questions": {
+     "max": 5,
+     "median": 5
+    },
+    "jobs_concurrent4_queue_delay_p95_s": {
+     "max": 0.0104,
+     "median": 0.0096
+    },
+    "jobs_concurrent4_s": {
+     "max": 0.0174,
+     "median": 0.0163
+    },
+    "jobs_single_questions": {
+     "max": 5,
+     "median": 5
+    },
+    "jobs_single_queue_delay_p95_s": {
+     "max": 0.0142,
+     "median": 0.0123
+    },
+    "jobs_single_s": {
+     "max": 0.0199,
+     "median": 0.017
+    },
+    "list_s": {
+     "max": 0.0022,
+     "median": 0.002
+    },
+    "peak_rss_mib": {
+     "max": 43.7422,
+     "median": 43.6172
+    },
+    "pg_cpu_s": {
+     "max": 0.03,
+     "median": 0.02
+    },
+    "stored_blob_bytes": {
+     "max": 25888,
+     "median": 25888
+    },
+    "stored_rows": {
+     "max": 5,
+     "median": 5
+    },
+    "wall_s": {
+     "max": 0.0566,
+     "median": 0.0504
+    }
+   }
+  },
+  "estate-500": {
+   "cold": {
+    "commit_s": {
+     "max": 0.0215,
+     "median": 0.0215
+    },
+    "cpu_s": {
+     "max": 0.2357,
+     "median": 0.221
+    },
+    "diff_s": {
+     "max": 0.0275,
+     "median": 0.0254
+    },
+    "edit_s": {
+     "max": 0.0292,
+     "median": 0.0272
+    },
+    "entities": {
+     "max": 1250,
+     "median": 1250
+    },
+    "f1_incremental_p95_ms": {
+     "max": 0.0027,
+     "median": 0.0026
+    },
+    "f1_sweep_s": {
+     "max": 0.0005,
+     "median": 0.0005
+    },
+    "failed_request_s": {
+     "max": 0.0009,
+     "median": 0.0009
+    },
+    "generate_s": {
+     "max": 0.0036,
+     "median": 0.0034
+    },
+    "import_s": {
+     "max": 0.0043,
+     "median": 0.004
+    },
+    "integrity_all": true,
+    "integrity_failures": [],
+    "jobs_concurrent4_questions": {
+     "max": 50,
+     "median": 50
+    },
+    "jobs_concurrent4_queue_delay_p95_s": {
+     "max": 0.1003,
+     "median": 0.0893
+    },
+    "jobs_concurrent4_s": {
+     "max": 0.1148,
+     "median": 0.1049
+    },
+    "jobs_single_questions": {
+     "max": 50,
+     "median": 50
+    },
+    "jobs_single_queue_delay_p95_s": {
+     "max": 0.0967,
+     "median": 0.0958
+    },
+    "jobs_single_s": {
+     "max": 0.1108,
+     "median": 0.1103
+    },
+    "list_s": {
+     "max": 0.0163,
+     "median": 0.0145
+    },
+    "peak_rss_mib": {
+     "max": 52.2773,
+     "median": 52.2227
+    },
+    "pg_cpu_s": {
+     "max": 0.16,
+     "median": 0.16
+    },
+    "stored_blob_bytes": {
+     "max": 256424,
+     "median": 256424
+    },
+    "stored_rows": {
+     "max": 5,
+     "median": 5
+    },
+    "wall_s": {
+     "max": 0.3272,
+     "median": 0.3198
+    }
+   },
+   "samples": {
+    "cold": [
+     {
+      "commit_s": 0.021536014000048453,
+      "cpu_s": 0.21413499999999996,
+      "diff_s": 0.02752828399934515,
+      "edit_s": 0.0292402539998875,
+      "entities": 1250,
+      "f1_incremental_p95_ms": 0.0026759998945635743,
+      "f1_sweep_s": 0.0005422439999165363,
+      "failed_request_s": 0.0009053919993675663,
+      "generate_s": 0.0036192320003465284,
+      "import_s": 0.004266433999873698,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 50,
+      "jobs_concurrent4_queue_delay_p95_s": 0.07834925999941333,
+      "jobs_concurrent4_s": 0.09344819399939297,
+      "jobs_single_questions": 50,
+      "jobs_single_queue_delay_p95_s": 0.09222660599971277,
+      "jobs_single_s": 0.10675360999994155,
+      "list_s": 0.01628902999982529,
+      "peak_rss_mib": 52.22265625,
+      "pg_cpu_s": 0.15999999999996817,
+      "stored_blob_bytes": 256424,
+      "stored_rows": 5,
+      "wall_s": 0.31231470100010483
+     },
+     {
+      "commit_s": 0.020071107000148913,
+      "cpu_s": 0.235677,
+      "diff_s": 0.025401691000297433,
+      "edit_s": 0.026218918000267877,
+      "entities": 1250,
+      "f1_incremental_p95_ms": 0.002554999809945002,
+      "f1_sweep_s": 0.0005355380008040811,
+      "failed_request_s": 0.0008687159997862182,
+      "generate_s": 0.0033378830003130133,
+      "import_s": 0.0039006220004011993,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 50,
+      "jobs_concurrent4_queue_delay_p95_s": 0.10028262800005905,
+      "jobs_concurrent4_s": 0.11478728499969293,
+      "jobs_single_questions": 50,
+      "jobs_single_queue_delay_p95_s": 0.09580923799967422,
+      "jobs_single_s": 0.1102550079995126,
+      "list_s": 0.014486864999526006,
+      "peak_rss_mib": 51.97265625,
+      "pg_cpu_s": 0.160000000000025,
+      "stored_blob_bytes": 256424,
+      "stored_rows": 5,
+      "wall_s": 0.32722082500004035
+     },
+     {
+      "commit_s": 0.021549821000007796,
+      "cpu_s": 0.22098099999999998,
+      "diff_s": 0.025045578000572277,
+      "edit_s": 0.027234055000008084,
+      "entities": 1250,
+      "f1_incremental_p95_ms": 0.0026409998099552467,
+      "f1_sweep_s": 0.0005328400002326816,
+      "failed_request_s": 0.000914018000003125,
+      "generate_s": 0.003389447999325057,
+      "import_s": 0.003957251000429096,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 50,
+      "jobs_concurrent4_queue_delay_p95_s": 0.08932423100031883,
+      "jobs_concurrent4_s": 0.10490924900022947,
+      "jobs_single_questions": 50,
+      "jobs_single_queue_delay_p95_s": 0.09671436400003586,
+      "jobs_single_s": 0.11081089599974803,
+      "list_s": 0.014456930000051216,
+      "peak_rss_mib": 52.27734375,
+      "pg_cpu_s": 0.160000000000025,
+      "stored_blob_bytes": 256424,
+      "stored_rows": 5,
+      "wall_s": 0.31983106799998495
+     }
+    ],
+    "warm": [
+     {
+      "commit_s": 0.019853814000271086,
+      "cpu_s": 0.245454,
+      "diff_s": 0.02891907200046262,
+      "edit_s": 0.029746924000392028,
+      "entities": 1250,
+      "f1_incremental_p95_ms": 0.002606000634841621,
+      "f1_sweep_s": 0.0005219160002525314,
+      "failed_request_s": 0.0006124849996922421,
+      "generate_s": 0.0030278819995146478,
+      "import_s": 0.0034865190000346047,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 50,
+      "jobs_concurrent4_queue_delay_p95_s": 0.09839827799987688,
+      "jobs_concurrent4_s": 0.1155323019993375,
+      "jobs_single_questions": 50,
+      "jobs_single_queue_delay_p95_s": 0.09583886799919128,
+      "jobs_single_s": 0.11019214000043576,
+      "list_s": 0.013322146000064095,
+      "peak_rss_mib": 54.34765625,
+      "pg_cpu_s": 0.17000000000001592,
+      "stored_blob_bytes": 256424,
+      "stored_rows": 5,
+      "wall_s": 0.33049599599962676
+     },
+     {
+      "commit_s": 0.018290863999936846,
+      "cpu_s": 0.25254499999999996,
+      "diff_s": 0.02860896399943158,
+      "edit_s": 0.02865250400009245,
+      "entities": 1250,
+      "f1_incremental_p95_ms": 0.002882999979192391,
+      "f1_sweep_s": 0.0004926680003336514,
+      "failed_request_s": 0.0005796909999844502,
+      "generate_s": 0.0030061950001254445,
+      "import_s": 0.0036124729995208327,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 50,
+      "jobs_concurrent4_queue_delay_p95_s": 0.10138361999997869,
+      "jobs_concurrent4_s": 0.11770912999963912,
+      "jobs_single_questions": 50,
+      "jobs_single_queue_delay_p95_s": 0.09802480100006505,
+      "jobs_single_s": 0.11218131400073617,
+      "list_s": 0.012510798999755934,
+      "peak_rss_mib": 54.80859375,
+      "pg_cpu_s": 0.160000000000025,
+      "stored_blob_bytes": 256424,
+      "stored_rows": 5,
+      "wall_s": 0.33128880399999616
+     },
+     {
+      "commit_s": 0.01953436599978886,
+      "cpu_s": 0.2532519999999999,
+      "diff_s": 0.02669526599947858,
+      "edit_s": 0.030620931000157725,
+      "entities": 1250,
+      "f1_incremental_p95_ms": 0.0028019994715577923,
+      "f1_sweep_s": 0.0005415570003606263,
+      "failed_request_s": 0.0005911430007472518,
+      "generate_s": 0.003318969000247307,
+      "import_s": 0.004031851000036113,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 50,
+      "jobs_concurrent4_queue_delay_p95_s": 0.09693472999970254,
+      "jobs_concurrent4_s": 0.11314387300080853,
+      "jobs_single_questions": 50,
+      "jobs_single_queue_delay_p95_s": 0.10284108800078684,
+      "jobs_single_s": 0.11713569599942275,
+      "list_s": 0.01465220899990527,
+      "peak_rss_mib": 55.22265625,
+      "pg_cpu_s": 0.18999999999999773,
+      "stored_blob_bytes": 256424,
+      "stored_rows": 5,
+      "wall_s": 0.33525789600025746
+     },
+     {
+      "commit_s": 0.01761417700072343,
+      "cpu_s": 0.2541130000000001,
+      "diff_s": 0.026762647999930778,
+      "edit_s": 0.027978089000498585,
+      "entities": 1250,
+      "f1_incremental_p95_ms": 0.002568999661889393,
+      "f1_sweep_s": 0.0005004349995942903,
+      "failed_request_s": 0.000573213000279793,
+      "generate_s": 0.00303129700023419,
+      "import_s": 0.0034915449996333336,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 50,
+      "jobs_concurrent4_queue_delay_p95_s": 0.10300594899945281,
+      "jobs_concurrent4_s": 0.11867615400024079,
+      "jobs_single_questions": 50,
+      "jobs_single_queue_delay_p95_s": 0.10274783099976048,
+      "jobs_single_s": 0.11667116000080568,
+      "list_s": 0.012348279999969236,
+      "peak_rss_mib": 55.22265625,
+      "pg_cpu_s": 0.15999999999996817,
+      "stored_blob_bytes": 256424,
+      "stored_rows": 5,
+      "wall_s": 0.33252280300075654
+     },
+     {
+      "commit_s": 0.018558924999524606,
+      "cpu_s": 0.28581999999999985,
+      "diff_s": 0.027376175000426883,
+      "edit_s": 0.029117273000338173,
+      "entities": 1250,
+      "f1_incremental_p95_ms": 0.0026679999791667797,
+      "f1_sweep_s": 0.0005424189994300832,
+      "failed_request_s": 0.0005795809993287548,
+      "generate_s": 0.0033986449998337775,
+      "import_s": 0.0038493230003950885,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 50,
+      "jobs_concurrent4_queue_delay_p95_s": 0.10891139199975441,
+      "jobs_concurrent4_s": 0.12523254600000655,
+      "jobs_single_questions": 50,
+      "jobs_single_queue_delay_p95_s": 0.10276587899988954,
+      "jobs_single_s": 0.11724999499983824,
+      "list_s": 0.02824694399987493,
+      "peak_rss_mib": 55.22265625,
+      "pg_cpu_s": 0.17000000000001592,
+      "stored_blob_bytes": 256424,
+      "stored_rows": 5,
+      "wall_s": 0.35951813100018626
+     }
+    ]
+   },
+   "warm": {
+    "commit_s": {
+     "max": 0.0199,
+     "median": 0.0186
+    },
+    "cpu_s": {
+     "max": 0.2858,
+     "median": 0.2533
+    },
+    "diff_s": {
+     "max": 0.0289,
+     "median": 0.0274
+    },
+    "edit_s": {
+     "max": 0.0306,
+     "median": 0.0291
+    },
+    "entities": {
+     "max": 1250,
+     "median": 1250
+    },
+    "f1_incremental_p95_ms": {
+     "max": 0.0029,
+     "median": 0.0027
+    },
+    "f1_sweep_s": {
+     "max": 0.0005,
+     "median": 0.0005
+    },
+    "failed_request_s": {
+     "max": 0.0006,
+     "median": 0.0006
+    },
+    "generate_s": {
+     "max": 0.0034,
+     "median": 0.003
+    },
+    "import_s": {
+     "max": 0.004,
+     "median": 0.0036
+    },
+    "integrity_all": true,
+    "integrity_failures": [],
+    "jobs_concurrent4_questions": {
+     "max": 50,
+     "median": 50
+    },
+    "jobs_concurrent4_queue_delay_p95_s": {
+     "max": 0.1089,
+     "median": 0.1014
+    },
+    "jobs_concurrent4_s": {
+     "max": 0.1252,
+     "median": 0.1177
+    },
+    "jobs_single_questions": {
+     "max": 50,
+     "median": 50
+    },
+    "jobs_single_queue_delay_p95_s": {
+     "max": 0.1028,
+     "median": 0.1027
+    },
+    "jobs_single_s": {
+     "max": 0.1172,
+     "median": 0.1167
+    },
+    "list_s": {
+     "max": 0.0282,
+     "median": 0.0133
+    },
+    "peak_rss_mib": {
+     "max": 55.2227,
+     "median": 55.2227
+    },
+    "pg_cpu_s": {
+     "max": 0.19,
+     "median": 0.17
+    },
+    "stored_blob_bytes": {
+     "max": 256424,
+     "median": 256424
+    },
+    "stored_rows": {
+     "max": 5,
+     "median": 5
+    },
+    "wall_s": {
+     "max": 0.3595,
+     "median": 0.3325
+    }
+   }
+  },
+  "estate-5000": {
+   "cold": {
+    "commit_s": {
+     "max": 0.2252,
+     "median": 0.2213
+    },
+    "cpu_s": {
+     "max": 3.5419,
+     "median": 3.4861
+    },
+    "diff_s": {
+     "max": 0.3897,
+     "median": 0.3667
+    },
+    "edit_s": {
+     "max": 0.3431,
+     "median": 0.3316
+    },
+    "entities": {
+     "max": 12500,
+     "median": 12500
+    },
+    "f1_incremental_p95_ms": {
+     "max": 0.006,
+     "median": 0.0059
+    },
+    "f1_sweep_s": {
+     "max": 0.0074,
+     "median": 0.007
+    },
+    "failed_request_s": {
+     "max": 0.001,
+     "median": 0.001
+    },
+    "generate_s": {
+     "max": 0.1747,
+     "median": 0.1746
+    },
+    "import_s": {
+     "max": 0.0495,
+     "median": 0.0495
+    },
+    "integrity_all": true,
+    "integrity_failures": [],
+    "jobs_concurrent4_questions": {
+     "max": 500,
+     "median": 500
+    },
+    "jobs_concurrent4_queue_delay_p95_s": {
+     "max": 1.4175,
+     "median": 1.3744
+    },
+    "jobs_concurrent4_s": {
+     "max": 1.5528,
+     "median": 1.5066
+    },
+    "jobs_single_questions": {
+     "max": 500,
+     "median": 500
+    },
+    "jobs_single_queue_delay_p95_s": {
+     "max": 1.3273,
+     "median": 1.2969
+    },
+    "jobs_single_s": {
+     "max": 1.4564,
+     "median": 1.4239
+    },
+    "list_s": {
+     "max": 0.2174,
+     "median": 0.2129
+    },
+    "peak_rss_mib": {
+     "max": 155.2461,
+     "median": 154.6992
+    },
+    "pg_cpu_s": {
+     "max": 1.79,
+     "median": 1.78
+    },
+    "stored_blob_bytes": {
+     "max": 2600037,
+     "median": 2600037
+    },
+    "stored_rows": {
+     "max": 5,
+     "median": 5
+    },
+    "wall_s": {
+     "max": 4.3598,
+     "median": 4.3548
+    }
+   },
+   "samples": {
+    "cold": [
+     {
+      "commit_s": 0.22522145899984025,
+      "cpu_s": 3.430143,
+      "diff_s": 0.3896781369994642,
+      "edit_s": 0.34313160399960907,
+      "entities": 12500,
+      "f1_incremental_p95_ms": 0.006035000296833459,
+      "f1_sweep_s": 0.007403574999443663,
+      "failed_request_s": 0.0009370020006826962,
+      "generate_s": 0.17455545499979053,
+      "import_s": 0.04945079499975691,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 500,
+      "jobs_concurrent4_queue_delay_p95_s": 1.297052423000423,
+      "jobs_concurrent4_s": 1.4236150510005245,
+      "jobs_single_questions": 500,
+      "jobs_single_queue_delay_p95_s": 1.2968579160005902,
+      "jobs_single_s": 1.423858774999644,
+      "list_s": 0.21741990800001076,
+      "peak_rss_mib": 155.24609375,
+      "pg_cpu_s": 1.7399999999999523,
+      "stored_blob_bytes": 2600037,
+      "stored_rows": 5,
+      "wall_s": 4.289270319999559
+     },
+     {
+      "commit_s": 0.2130322700004399,
+      "cpu_s": 3.541858,
+      "diff_s": 0.36666627199974755,
+      "edit_s": 0.3301560569998401,
+      "entities": 12500,
+      "f1_incremental_p95_ms": 0.005912999768042937,
+      "f1_sweep_s": 0.006984134999584057,
+      "failed_request_s": 0.0009682979998615338,
+      "generate_s": 0.17104480499983765,
+      "import_s": 0.049533327000062854,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 500,
+      "jobs_concurrent4_queue_delay_p95_s": 1.4175485890000346,
+      "jobs_concurrent4_s": 1.5528224780000528,
+      "jobs_single_questions": 500,
+      "jobs_single_queue_delay_p95_s": 1.294080403999942,
+      "jobs_single_s": 1.4223743269994884,
+      "list_s": 0.21020987200063246,
+      "peak_rss_mib": 149.04296875,
+      "pg_cpu_s": 1.7799999999999727,
+      "stored_blob_bytes": 2600037,
+      "stored_rows": 5,
+      "wall_s": 4.359772204999899
+     },
+     {
+      "commit_s": 0.22127846399962436,
+      "cpu_s": 3.486074,
+      "diff_s": 0.36075022800014267,
+      "edit_s": 0.3316083370000342,
+      "entities": 12500,
+      "f1_incremental_p95_ms": 0.005681999937223736,
+      "f1_sweep_s": 0.006994155000029423,
+      "failed_request_s": 0.000961560999712674,
+      "generate_s": 0.17469499100025132,
+      "import_s": 0.04801588200007245,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 500,
+      "jobs_concurrent4_queue_delay_p95_s": 1.374435708999954,
+      "jobs_concurrent4_s": 1.506588892999389,
+      "jobs_single_questions": 500,
+      "jobs_single_queue_delay_p95_s": 1.3273333010001807,
+      "jobs_single_s": 1.4564480079998248,
+      "list_s": 0.21287477100031538,
+      "peak_rss_mib": 154.69921875,
+      "pg_cpu_s": 1.7899999999999636,
+      "stored_blob_bytes": 2600037,
+      "stored_rows": 5,
+      "wall_s": 4.354766851999557
+     }
+    ],
+    "warm": [
+     {
+      "commit_s": 0.27558740800031956,
+      "cpu_s": 3.533302999999999,
+      "diff_s": 0.4517897340001582,
+      "edit_s": 0.36568952100060415,
+      "entities": 12500,
+      "f1_incremental_p95_ms": 0.005649999366141856,
+      "f1_sweep_s": 0.0074595590003809775,
+      "failed_request_s": 0.0006886470000608824,
+      "generate_s": 0.170642953999959,
+      "import_s": 0.06657228699987172,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 500,
+      "jobs_concurrent4_queue_delay_p95_s": 1.3067288530000951,
+      "jobs_concurrent4_s": 1.4327045709997037,
+      "jobs_single_questions": 500,
+      "jobs_single_queue_delay_p95_s": 1.408313980999992,
+      "jobs_single_s": 1.5380494969995198,
+      "list_s": 0.16250916500030144,
+      "peak_rss_mib": 170.14453125,
+      "pg_cpu_s": 1.839999999999975,
+      "stored_blob_bytes": 2600037,
+      "stored_rows": 5,
+      "wall_s": 4.501782221999747
+     },
+     {
+      "commit_s": 0.20782441499977722,
+      "cpu_s": 3.4592040000000006,
+      "diff_s": 0.37142283899993345,
+      "edit_s": 0.37431996899977094,
+      "entities": 12500,
+      "f1_incremental_p95_ms": 0.006305999704636633,
+      "f1_sweep_s": 0.007428306999827328,
+      "failed_request_s": 0.000679492999552167,
+      "generate_s": 0.16296143999989,
+      "import_s": 0.04934431899982883,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 500,
+      "jobs_concurrent4_queue_delay_p95_s": 1.3227536550002696,
+      "jobs_concurrent4_s": 1.4530992609998066,
+      "jobs_single_questions": 500,
+      "jobs_single_queue_delay_p95_s": 1.3904500759999792,
+      "jobs_single_s": 1.520144834000348,
+      "list_s": 0.15969616599977599,
+      "peak_rss_mib": 176.984375,
+      "pg_cpu_s": 1.82000000000005,
+      "stored_blob_bytes": 2600037,
+      "stored_rows": 5,
+      "wall_s": 4.342243584000244
+     },
+     {
+      "commit_s": 0.20438454899976932,
+      "cpu_s": 3.401885999999999,
+      "diff_s": 0.4556347289999394,
+      "edit_s": 0.3372338210001544,
+      "entities": 12500,
+      "f1_incremental_p95_ms": 0.00645400086796144,
+      "f1_sweep_s": 0.007429377999869757,
+      "failed_request_s": 0.0007728989994575386,
+      "generate_s": 0.18190871900060301,
+      "import_s": 0.051520842000172706,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 500,
+      "jobs_concurrent4_queue_delay_p95_s": 1.250167311000041,
+      "jobs_concurrent4_s": 1.3796511769996869,
+      "jobs_single_questions": 500,
+      "jobs_single_queue_delay_p95_s": 1.3652061479997428,
+      "jobs_single_s": 1.4994111059995703,
+      "list_s": 0.1610355190005066,
+      "peak_rss_mib": 177.4921875,
+      "pg_cpu_s": 1.7999999999999545,
+      "stored_blob_bytes": 2600037,
+      "stored_rows": 5,
+      "wall_s": 4.31449049999992
+     },
+     {
+      "commit_s": 0.20885654399990017,
+      "cpu_s": 3.467523,
+      "diff_s": 0.38300704799985397,
+      "edit_s": 0.36208238800008985,
+      "entities": 12500,
+      "f1_incremental_p95_ms": 0.00559699947189074,
+      "f1_sweep_s": 0.007175292000283662,
+      "failed_request_s": 0.0014450499993472476,
+      "generate_s": 0.170235173999572,
+      "import_s": 0.04977811600019777,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 500,
+      "jobs_concurrent4_queue_delay_p95_s": 1.3373302469999544,
+      "jobs_concurrent4_s": 1.4636768090003898,
+      "jobs_single_questions": 500,
+      "jobs_single_queue_delay_p95_s": 1.3944499240005825,
+      "jobs_single_s": 1.5291717719992448,
+      "list_s": 0.15815329900033248,
+      "peak_rss_mib": 177.4921875,
+      "pg_cpu_s": 1.8700000000000045,
+      "stored_blob_bytes": 2600037,
+      "stored_rows": 5,
+      "wall_s": 4.371116304999305
+     },
+     {
+      "commit_s": 0.21024494300036167,
+      "cpu_s": 3.360185999999999,
+      "diff_s": 0.448145153999576,
+      "edit_s": 0.3556293609999557,
+      "entities": 12500,
+      "f1_incremental_p95_ms": 0.00617500063526677,
+      "f1_sweep_s": 0.0075836160003746045,
+      "failed_request_s": 0.0006655930001215893,
+      "generate_s": 0.17587829100011731,
+      "import_s": 0.04949786300039705,
+      "integrity": {
+       "cross_workspace_read_not_found": true,
+       "diff_exact": true,
+       "edit_one_update": true,
+       "f1_incremental_equals_reference": true,
+       "f1_sweep_equals_reference": true,
+       "failed_request_rejected": true,
+       "import_complete": true,
+       "jobs_concurrent4_aggregate_equals_reference": true,
+       "jobs_concurrent4_all_published_once": true,
+       "jobs_single_aggregate_equals_reference": true,
+       "jobs_single_all_published_once": true,
+       "list_count": true
+      },
+      "jobs_concurrent4_questions": 500,
+      "jobs_concurrent4_queue_delay_p95_s": 1.2394046270001127,
+      "jobs_concurrent4_s": 1.3671265569992102,
+      "jobs_single_questions": 500,
+      "jobs_single_queue_delay_p95_s": 1.3609235509993596,
+      "jobs_single_s": 1.4894852240004184,
+      "list_s": 0.1627114299999448,
+      "peak_rss_mib": 177.4921875,
+      "pg_cpu_s": 1.8000000000000114,
+      "stored_blob_bytes": 2600037,
+      "stored_rows": 5,
+      "wall_s": 4.298228122000182
+     }
+    ]
+   },
+   "warm": {
+    "commit_s": {
+     "max": 0.2756,
+     "median": 0.2089
+    },
+    "cpu_s": {
+     "max": 3.5333,
+     "median": 3.4592
+    },
+    "diff_s": {
+     "max": 0.4556,
+     "median": 0.4481
+    },
+    "edit_s": {
+     "max": 0.3743,
+     "median": 0.3621
+    },
+    "entities": {
+     "max": 12500,
+     "median": 12500
+    },
+    "f1_incremental_p95_ms": {
+     "max": 0.0065,
+     "median": 0.0062
+    },
+    "f1_sweep_s": {
+     "max": 0.0076,
+     "median": 0.0074
+    },
+    "failed_request_s": {
+     "max": 0.0014,
+     "median": 0.0007
+    },
+    "generate_s": {
+     "max": 0.1819,
+     "median": 0.1706
+    },
+    "import_s": {
+     "max": 0.0666,
+     "median": 0.0498
+    },
+    "integrity_all": true,
+    "integrity_failures": [],
+    "jobs_concurrent4_questions": {
+     "max": 500,
+     "median": 500
+    },
+    "jobs_concurrent4_queue_delay_p95_s": {
+     "max": 1.3373,
+     "median": 1.3067
+    },
+    "jobs_concurrent4_s": {
+     "max": 1.4637,
+     "median": 1.4327
+    },
+    "jobs_single_questions": {
+     "max": 500,
+     "median": 500
+    },
+    "jobs_single_queue_delay_p95_s": {
+     "max": 1.4083,
+     "median": 1.3905
+    },
+    "jobs_single_s": {
+     "max": 1.538,
+     "median": 1.5201
+    },
+    "list_s": {
+     "max": 0.1627,
+     "median": 0.161
+    },
+    "peak_rss_mib": {
+     "max": 177.4922,
+     "median": 177.4922
+    },
+    "pg_cpu_s": {
+     "max": 1.87,
+     "median": 1.82
+    },
+    "stored_blob_bytes": {
+     "max": 2600037,
+     "median": 2600037
+    },
+    "stored_rows": {
+     "max": 5,
+     "median": 5
+    },
+    "wall_s": {
+     "max": 4.5018,
+     "median": 4.3422
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,13 @@
+{
+  "topology": "T-CORE",
+  "comment": "Links and stub LANs for the FRR/Linux-namespace oracle (spike H1). Interface addresses live in each node's frr.conf.",
+  "nodes": ["c1", "c2", "e1", "e2", "isp1", "isp2"],
+  "links": [
+    ["c1", "swp1", "c2", "swp1"],
+    ["c1", "swp2", "e1", "swp1"],
+    ["c2", "swp2", "e2", "swp1"],
+    ["e1", "swp2", "isp1", "swp1"],
+    ["e2", "swp2", "isp2", "swp1"]
+  ],
+  "stubs": [["c1", "swp3"], ["c2", "swp3"], ["isp1", "swp2"], ["isp1", "swp3"], ["isp2", "swp2"], ["isp2", "swp3"]]
+}
