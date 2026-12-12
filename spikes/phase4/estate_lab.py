@@ -164,7 +164,8 @@ class EstateLab:
 
     def vlan_ports(self, vlan):
         if self.mode == "8021q":
-            return sorted(l.split()[0] for l in ex("s1", "bridge vlan show").splitlines() if f" {vlan}" in l)
+            rows = json.loads(ex("s1", "bridge -j vlan show") or "[]")
+            return sorted(r["ifname"] for r in rows if r["ifname"] != "br0" and any(v.get("vlan") == vlan for v in r.get("vlans", [])))
         return sorted(l.split(":")[1].strip().split("@")[0] for l in ex("s1", f"ip -o link show master br{vlan}").splitlines())
 
     def _frr(self):
