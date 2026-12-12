@@ -657,7 +657,7 @@ def patch_plan(pid:str,sort:Literal["score","blast_radius"]="score",offset:int=0
     p=get(pid)
     try: plan=training.patch_plan(p,sort,offset,limit)
     except ValueError as e: raise HTTPException(422,str(e))
-    plan["envelope"]=envelope.legacy("patch_plan",inputs={"model_digest":model_digest(p),"advisories":envelope.digest(p.get("advisories",[])),"sort":sort,"offset":offset,"limit":limit})
+    plan["envelope"]=envelope.legacy("patch_plan",inputs={"model_digest":model_digest(p),"advisories":envelope.digest(p.get("advisories",[])),"components":envelope.digest(p.get("components",[])),"package_evidence":envelope.digest(p.get("package_evidence",{})),"intelligence":envelope.digest(p.get("intelligence",{})),"sort":sort,"offset":offset,"limit":limit})
     return plan
 
 @api.post("/projects/{pid}/missions")

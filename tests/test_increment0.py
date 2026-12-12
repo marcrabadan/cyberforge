@@ -129,6 +129,10 @@ class AC03PatchQueue(unittest.TestCase):
             self.assertEqual((r["total"], len(r["items"]), r["items"][0]["asset_id"]), (2, 1, "b"))
             self.assertEqual(r["envelope"]["fidelity"]["service.impact"], "F1")
             self.assertEqual(t.c.get(base + "/patch-plan?limit=0").status_code, 422)
+            # Software evidence is an input too: a new component changes the envelope's inputs digest.
+            before = r["envelope"]["inputs_digest"]
+            t.c.post(base + "/components/import", json={"text": "asset_id,ecosystem,name,version,public\na,Application,Other,2,false\n", "commit": True})
+            self.assertNotEqual(t.c.get(base + "/patch-plan?sort=blast_radius&limit=1").json()["envelope"]["inputs_digest"], before)
 
 class AC04EvidencePrecedence(unittest.TestCase):
     def test_unknown_version_plus_exact_component_is_candidate_with_both_observations(self):
