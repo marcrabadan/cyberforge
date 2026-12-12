@@ -10,7 +10,7 @@ EXAMPLES=__import__("pathlib").Path(__file__).resolve().parent.parent/"examples"
 
 def main():
     with sync_playwright() as p:
-        browser=p.chromium.launch()
+        browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE") or None)
         page=browser.new_page()
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
@@ -60,9 +60,9 @@ def main():
         page.locator("#invCriticality").select_option("3");click("invSave");done()
         page.locator("#iacFormat").select_option("compose");page.locator("#iacFile").set_input_files({"name":"compose.yaml","mimeType":"text/yaml","buffer":b"services:\n  sample:\n    image: example\n"});click("iacPreview");done();expect(page.locator("#iacOutput")).to_contain_text("sample");click("iacCommit");done()
 
-        # Governance control evidence.
+        # Retired features (ADR-0013) are hidden in the console during their deprecation release.
         tab("governance")
-        click("controlLoad");done();page.locator("#controlKey").select_option("access");page.locator("#controlState").select_option("reviewed");fill("controlEvidence","Browser evidence reference");click("controlSave");done();expect(page.locator("#controlOutput")).to_contain_text("Browser evidence reference")
+        for retired in ("drillRunner","mentorTool","triageTool","controlsPanel"): expect(page.locator("#"+retired)).to_be_hidden()
 
         # Impact.
         tab("impact")
@@ -71,7 +71,7 @@ def main():
         expect(page.locator("#impactResult")).to_contain_text("1 dependent asset")
         expect(page.locator("#graph .node.failed")).to_have_count(1)
         sid=page.locator("#resilienceSnapshot").input_value()
-        click("resilienceRun");done();expect(page.locator("#resilienceOutput")).to_contain_text("Resilience score")
+        click("resilienceRun");done();expect(page.locator("#resilienceOutput")).to_contain_text("criticality-weighted assets");expect(page.locator("#resilienceOutput")).not_to_contain_text("Resilience score")
         open_tool("regressionTool")
         fill("regFailures","db");click("regCreate");done();expect(page.locator("#regOutput")).to_contain_text('"passed": true')
 

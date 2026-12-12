@@ -16,7 +16,7 @@ class ApiTest(unittest.TestCase):
             csv="asset_id,type,hostname,zone,criticality\na,server,app,dmz,5\nb,server,db,data,4\n"
             r=client.post(base+"/assets/import",json={"text":csv,"commit":True})
             self.assertTrue(r.json()["committed"])
-            self.assertTrue(client.post(base+"/relationships/import",json={"text":"source_id,target_id,relation_type\na,b,depends_on\n","commit":True}).json()["committed"])
+            self.assertTrue(client.post(base+"/relationships/import",json={"text":"source_id,target_id,relation_type\na,b,depends_on\n","commit":True,"revision":client.get(base).json()["revision"]}).json()["committed"])
             snap=client.post(base+"/snapshots").json()["id"]
             sim=client.post(base+"/simulations",json={"snapshot_id":snap,"failed":["b"]}).json()
             self.assertEqual(sim["affected"],["a","b"])

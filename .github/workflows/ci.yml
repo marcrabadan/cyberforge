@@ -35,6 +35,8 @@ jobs:
           CF_CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: ./scripts/verify_database.sh
       - run: python -c "from cyberforge.api import app; assert app.title"
+      - name: Forbidden-claims documentation lint (SIMULATION_FIDELITY §8)
+        run: python scripts/check_claims.py
       - name: Live HTTP smoke (local lab mode)
         env:
           CYBERFORGE_TOKEN: ci-only-token-not-for-production-123
@@ -65,6 +67,7 @@ jobs:
             sleep 1
           done
           python scripts/browser_e2e.py
+          python scripts/browser_historical_e2e.py
       - name: Real Keycloak browser SSO and refresh
         run: ./scripts/verify_browser_sso.sh
       - run: node --check cyberforge/static/app.js

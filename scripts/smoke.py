@@ -29,8 +29,9 @@ def main():
         if not condition: raise RuntimeError(message)
     try:
         for path,text in (("/assets/import",asset_csv),("/relationships/import",rel_csv)):
-            check(not request(prefix+path,"POST",{"text":text,"commit":False})["errors"],"CSV preview failed")
-            check(request(prefix+path,"POST",{"text":text,"commit":True})["committed"],"CSV commit failed")
+            preview=request(prefix+path,"POST",{"text":text,"commit":False})
+            check(not preview["errors"],"CSV preview failed")
+            check(request(prefix+path,"POST",{"text":text,"commit":True,"revision":preview["revision"]})["committed"],"CSV commit failed")
         snap=request(prefix+"/snapshots","POST")["id"]
         result=request(prefix+"/simulations","POST",{"snapshot_id":snap,"failed":["db"]})
         check(result["affected"]==["app","db"],"Dependency simulation failed")

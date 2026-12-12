@@ -9,6 +9,12 @@ def revision(project):
     raw=json.dumps([project["assets"],project["relationships"],project.get("layout",{}),project.get("controls",{})],sort_keys=True,separators=(",",":"))
     return hashlib.sha256(raw.encode()).hexdigest()
 
+def digest(model):
+    """Content digest of the analysed model: assets, relationships and declared controls. Layout is
+    presentation and is excluded, so moving a node does not make a snapshot look stale."""
+    raw=json.dumps([model["assets"],model["relationships"],model.get("controls",{})],sort_keys=True,separators=(",",":"))
+    return "sha256:"+hashlib.sha256(raw.encode()).hexdigest()
+
 def view(project):
     return {"revision":revision(project),"assets":project["assets"],"relationships":project["relationships"],"layout":project.get("layout",{}),"controls":project.get("controls",{})}
 

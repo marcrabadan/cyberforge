@@ -109,6 +109,10 @@ published; triage of sub-High image findings before any image is published (the 
 
 ## Increment 0: Trust baseline (≈ 5 w, MVP)
 
+**Execution status (2026-12-12, Project Phase 5).** AC-0.1 – AC-0.8 pass on the release-N build; retired features
+are in their deprecation release, and release N+1 (410, code, controller and Helm removal) follows once it ships.
+See the [results record](../reviews/phase-5/INCREMENT_0_RESULTS.md) and the [Project Phase 5 plan](../reviews/phase-5/PHASE_5_PLAN.md).
+
 - **Business objective:** make every existing result trustworthy and honestly labelled; remove misleading scope.
 - **Functional scope:** fix D1, D4, evidence precedence, stale relationship import, historical overlay (A12); legacy envelope subset; remove the composite score; suppress unsupported authored events; removals per ADR-0013; reference-suite structure with the audit's 3,024-case oracle; documentation lint for forbidden claims.
 - **Technical requirements:** no schema change beyond snapshot/simulation digests; deprecation then `410`.

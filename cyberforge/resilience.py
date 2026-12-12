@@ -21,7 +21,15 @@ def impact(s,failed,alternates=()):
     affected=set(paths)
     total=sum(a["criticality"] for a in assets)
     lost=sum(a["criticality"] for a in assets if a["asset_id"] in affected)
-    return {"affected":sorted(affected),"critical_affected":sorted(a["asset_id"] for a in assets if a["asset_id"] in affected and a["criticality"]>=4),"availability":round(100*(total-lost)/total),"lost_weight":lost}
+    return {"affected":sorted(affected),"critical_affected":sorted(a["asset_id"] for a in assets if a["asset_id"] in affected and a["criticality"]>=4),
+            "availability":round(100*(total-lost)/total),"lost_weight":lost,"availability_basis":availability_basis(total-lost,total)}
+
+UNIT="criticality-weighted assets"
+
+def availability_basis(available,total):
+    """Modelled availability as a ratio with its unit, so it is never read as measured uptime (A13)."""
+    return {"numerator":available,"denominator":total,"unit":UNIT,"percent":round(100*available/total) if total else None,
+            "meaning":"Sum of criticality (1–5) of assets still up, over the sum for all assets in the snapshot"}
 
 def coverage(assets,controls,key):
     eligible=assets if key in ("mfa","segmentation") else [a for a in assets if a["criticality"]>=4]
@@ -33,17 +41,24 @@ def coverage(assets,controls,key):
     return {**counts,"eligible":n,"score":round(100*counts["yes"]/known) if known else None,"coverage":round(100*known/n) if n else None,"lower_bound":round(100*counts["yes"]/n) if n else None}
 
 def assess(s):
+    """Single-failure sweep and declared-control coverage, reported separately with their units.
+    There is no composite score: the two quantities have different units (audit A13, ADR-0013)."""
     assets,rels=bounded(s)
     ordered=sorted(assets,key=lambda a:(-a["criticality"],a["asset_id"]))
     cases=[]
     for a in ordered:
         x=impact(s,[a["asset_id"]])
-        cases.append({"failed":a["asset_id"],"availability":x["availability"],"critical_affected":len(x["critical_affected"]),"affected":len(x["affected"])})
+        cases.append({"failed":a["asset_id"],"availability":x["availability"],"availability_basis":x["availability_basis"],"critical_affected":len(x["critical_affected"]),"affected":len(x["affected"])})
     cases.sort(key=lambda c:(c["availability"],-c["critical_affected"],c["failed"]))
     dimensions={k:coverage(assets,s.get("controls",{}),k) for k in designer.CONTROLS}
-    mean=round(sum(c["availability"] for c in cases)/len(cases))
-    values=[x["lower_bound"] for x in dimensions.values() if x["lower_bound"] is not None]
-    return {"score":round((mean+sum(values))/(1+len(values))),"sampled":len(cases),"total_assets":len(assets),"mean_availability":mean,"controls":dimensions,"cases":cases,"recommendations":designer.validate(s)["findings"][:30],"method":"Equal-weight average of exhaustive modeled single-failure availability and applicable declared-control lower bounds; unknown controls are unverified, not confirmed failures.","limitations":"Heuristic snapshot score, not measured uptime, probability or compliance certification."}
+    total=sum(a["criticality"] for a in assets)
+    available=sum(c["availability_basis"]["numerator"] for c in cases)
+    mean={"numerator":available,"denominator":total*len(cases),"unit":UNIT+" across single-asset failure cases","percent":round(100*available/(total*len(cases))) if total else None,
+          "meaning":"Sum over every single-asset failure of the criticality still up, over the criticality of all assets times the number of cases"}
+    return {"sampled":len(cases),"total_assets":len(assets),"mean_availability":mean["percent"],"mean_availability_basis":mean,"controls":dimensions,"cases":cases,
+            "recommendations":designer.validate(s)["findings"][:30],
+            "method":"Exhaustive modelled single-asset failures (criticality-weighted availability) and declared-control coverage per control. The two are reported separately and never combined.",
+            "limitations":"Modelled from the snapshot's declared dependencies and declared controls; not measured uptime, probability or compliance certification."}
 
 def compare(baseline,candidate,failed,alternates):
     a=impact(baseline,failed);b=impact(candidate,failed,alternates)

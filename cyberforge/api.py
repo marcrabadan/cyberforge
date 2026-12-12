@@ -7,12 +7,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 from dataclasses import replace
-from fastapi import FastAPI, Depends, Header, HTTPException, Request
+from fastapi import FastAPI, Depends, Header, HTTPException, Request, Query
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Literal
-from . import sbom, core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning, webhooks, ai_providers
+from . import sbom, core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning, webhooks, ai_providers, envelope, retired
 from .httpguard import HTTPGuard
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -36,6 +36,19 @@ app.add_exception_handler(provisioning.SCIMError,provisioning.error_handler)
 app.include_router(provisioning.router)
 ROOT = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=ROOT), name="static")
+
+@app.middleware("http")
+async def retired_features(request: Request, call_next):
+    """ADR-0013 removals: deprecation headers in release N, 410 Gone with the export link in release N+1."""
+    hit=retired.match(request.method,request.url.path)
+    if hit is None: return await call_next(request)
+    feature,pid=hit
+    if retired.FEATURES[feature]["stage"]=="gone":
+        status,headers,body=retired.gone(feature,pid)
+        return Response(body,status_code=status,headers=headers,media_type="application/json")
+    response=await call_next(request)
+    response.headers.update(retired.deprecation_headers(feature,pid))
+    return response
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
@@ -120,6 +133,7 @@ class Project(BaseModel):
 class Import(BaseModel):
     text: str = Field(max_length=2_000_000)
     commit: bool = False
+    revision: str = Field(default="",max_length=64)
 
 class Advisory(BaseModel):
     id: str = Field(min_length=1,max_length=100)
@@ -132,6 +146,12 @@ class Advisory(BaseModel):
     source: str = Field(min_length=1,max_length=500)
     fixed_patch: str = Field(default="",max_length=64)
     fixed_build: str = Field(default="",max_length=64,pattern=r"^([0-9]+(\.[0-9]+){1,5})?$")
+    @field_validator("affected_version")
+    @classmethod
+    def exact_version(cls,v):
+        # Versions are compared as exact text until ecosystem-aware ranges arrive in Increment 3 (ADR-0010).
+        if core.looks_like_range(v): raise ValueError("Version ranges such as <2.0 are not supported yet; list each affected version exactly")
+        return v
 
 class Advisories(BaseModel):
     items: list[Advisory] = Field(max_length=1000)
@@ -323,29 +343,59 @@ def create(p: Project):
 @api.get("/projects/{pid}")
 def project(pid: str):
     p=get(pid)
-    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents","authored_scenarios","learning_assignments","project_acl","control_evidence","regression_plans","sdk_labs","webhook_outbox","webhook_enabled","webhook_overflow")} | {"snapshots":[{"id":k,"created":v["created"]} for k,v in p["snapshots"].items()], "findings":correlation.findings(p)}
+    return {k:v for k,v in p.items() if k not in ("snapshots","audit","incidents","authored_scenarios","learning_assignments","project_acl","control_evidence","regression_plans","sdk_labs","webhook_outbox","webhook_enabled","webhook_overflow")} | {"snapshots":[{"id":k,"created":v["created"],"digest":snapshot_digest(v)} for k,v in p["snapshots"].items()], "findings":correlation.findings(p), "revision":designer.revision(p), "model_digest":model_digest(p)}
 
 @api.post("/projects/{pid}/assets/import")
 def import_assets(pid:str, body:Import):
     def action(p):
+        check_revision(p,body,required=False)
         info={}
         rows, errors=core.assets_csv(body.text,info)
         assets={a["asset_id"]:a for a in p["assets"]}
         updates=sum(1 for a in rows if a["asset_id"] in assets)
-        if body.commit and not errors:
+        prospective=dict(assets)
+        if not errors:
             # Existing assets are updated column by column, so older or partial files never erase other data.
-            assets.update({a["asset_id"]:core.merge_asset(assets[a["asset_id"]],a,info) if a["asset_id"] in assets else a for a in rows})
-            if len(assets)>10000: raise ValueError("Project asset limit")
-            p["assets"]=list(assets.values())
-        return {"rows":len(rows),"updates":updates,"ignored_columns":info.get("ignored",[]),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
+            try: prospective.update({a["asset_id"]:core.merge_asset(assets[a["asset_id"]],a,info) if a["asset_id"] in assets else a for a in rows})
+            except ValueError as e: errors.append({"row":None,"error":str(e)})
+            if len(prospective)>10000: errors.append({"row":None,"error":"Project asset limit (10,000 assets)"})
+        if not errors:
+            # The prospective model is validated as a whole, so a row that is valid on its own cannot break
+            # a relationship that already exists (audit D1). Nothing is written when it fails.
+            errors.extend(entity_errors(core.model_errors(list(prospective.values()),p["relationships"]),info.get("lines",{})))
+        committed=body.commit and not errors
+        if committed: p["assets"]=list(prospective.values())
+        return {"rows":len(rows),"updates":updates,"ignored_columns":info.get("ignored",[]),"errors":errors,"committed":committed,"preview":rows[:20],"revision":designer.revision(p)}
     return mutate(pid,action)
+
+def entity_errors(errors,lines):
+    """Model errors as import errors: the row of the imported asset they concern, when there is one."""
+    out=[]
+    for e in errors:
+        ids=e["entity"].split(" → ")
+        row=next((lines[i] for i in reversed(ids) if i in lines),None)
+        label=e["entity"]+(" ("+e["relation_type"]+")" if e.get("relation_type") else "")
+        out.append({"row":row,**e,"error":label+": "+e["error"]})
+    return sorted(out,key=lambda x:(x["row"] is None,x["row"] or 0))
+
+def check_revision(p,body,required):
+    """Optimistic concurrency for imports: a commit names the model revision it was prepared against."""
+    if not body.commit: return
+    if not body.revision:
+        if required: raise HTTPException(409,"Model revision required; preview the import again and commit with its revision")
+        return
+    if body.revision!=designer.revision(p): raise HTTPException(409,"Model changed since the preview; preview the import again")
 
 @api.post("/projects/{pid}/relationships/import")
 def import_relations(pid:str, body:Import):
     def action(p):
+        # The relationship file replaces every relationship, so a commit must name the revision it replaces (audit, stale import).
+        check_revision(p,body,required=True)
         rows, errors=core.relations_csv(body.text,p["assets"])
-        if body.commit and not errors: p["relationships"]=rows
-        return {"rows":len(rows),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
+        if not errors: errors.extend(entity_errors(core.model_errors(p["assets"],rows),{}))
+        committed=body.commit and not errors
+        if committed: p["relationships"]=rows
+        return {"rows":len(rows),"errors":errors,"committed":committed,"preview":rows[:20],"revision":designer.revision(p)}
     return mutate(pid,action)
 
 @api.put("/projects/{pid}/advisories")
@@ -357,14 +407,38 @@ def advisories(pid:str, body:Advisories):
         return core.findings(p["assets"],p["advisories"])
     return mutate(pid,action)
 
+def model_digest(p): return designer.digest(p)
+def snapshot_digest(snap): return snap.get("digest") or designer.digest(snap)
+
 @api.post("/projects/{pid}/snapshots")
 def snapshot(pid:str):
     def action(p):
         if len(p["snapshots"])>=25: raise ValueError("Snapshot limit reached")
         key=uid()
         p["snapshots"][key]={"created":now(),"assets":p["assets"],"relationships":p["relationships"],"controls":p.get("controls",{})}
-        return {"id":key}
+        p["snapshots"][key]["digest"]=designer.digest(p["snapshots"][key])
+        return {"id":key,"digest":p["snapshots"][key]["digest"]}
     return mutate(pid,action)
+
+def snapshot_model(snap):
+    """The topology a historical result was computed on, so views never join it with the current model (A12)."""
+    return {"assets":[{k:a.get(k) for k in ("asset_id","hostname","type","zone","criticality")} for a in snap["assets"]],"relationships":snap["relationships"]}
+
+def simulation_view(p,result):
+    snap=p["snapshots"].get(result["snapshot_id"])
+    out=dict(result)
+    if snap is None:
+        out["model"]=None
+        out["model_status"]="snapshot_deleted"
+    else:
+        out["model"]=snapshot_model(snap)
+        digest=snapshot_digest(snap)
+        recorded=result.get("snapshot_digest")
+        out["snapshot_digest"]=recorded or digest
+        out["model_status"]="current" if digest==model_digest(p) else "historical"
+        if recorded and recorded!=digest: out["model_status"]="snapshot_mismatch"
+    out.setdefault("envelope",envelope.legacy("simulation",inputs={"snapshot_id":result["snapshot_id"],"snapshot_digest":out.get("snapshot_digest")},assumptions=result.get("assumptions",[])))
+    return out
 
 @api.post("/projects/{pid}/simulations")
 def simulate(pid:str, body:Simulation):
@@ -373,10 +447,24 @@ def simulate(pid:str, body:Simulation):
         if snap is None: raise ValueError("Unknown snapshot")
         if len(p["simulations"])>=100: raise ValueError("Simulation limit reached")
         result=core.impact(snap["assets"],snap["relationships"],body.failed)
-        result.update(id=uid(),snapshot_id=body.snapshot_id,created=now())
+        digest=snapshot_digest(snap)
+        result.update(id=uid(),snapshot_id=body.snapshot_id,snapshot_digest=digest,created=now())
+        result["envelope"]=envelope.legacy("simulation",inputs={"snapshot_id":body.snapshot_id,"snapshot_digest":digest,"failed":result["failed"]},assumptions=result["assumptions"])
         p["simulations"].append(result)
-        return result
+        return simulation_view(p,result)
     return mutate(pid,action)
+
+@api.get("/projects/{pid}/simulations")
+def simulation_list(pid:str):
+    p=get(pid)
+    return [{"id":r["id"],"created":r["created"],"snapshot_id":r["snapshot_id"],"failed":r["failed"],"affected":len(r["affected"])} for r in reversed(p["simulations"])]
+
+@api.get("/projects/{pid}/simulations/{sid}")
+def simulation_read(pid:str,sid:str):
+    p=get(pid)
+    r=next((x for x in p["simulations"] if x.get("id")==sid),None)
+    if r is None: raise HTTPException(404,"Simulation not found")
+    return simulation_view(p,r)
 
 @api.get("/lab-templates")
 def templates(): return labs.public_templates()
@@ -565,7 +653,12 @@ def audit(pid:str):
 def training_catalog(): return training.catalog()
 
 @api.get("/projects/{pid}/patch-plan")
-def patch_plan(pid:str): return training.patch_plan(get(pid))
+def patch_plan(pid:str,sort:Literal["score","blast_radius"]="score",offset:int=0,limit:int=500):
+    p=get(pid)
+    try: plan=training.patch_plan(p,sort,offset,limit)
+    except ValueError as e: raise HTTPException(422,str(e))
+    plan["envelope"]=envelope.legacy("patch_plan",inputs={"model_digest":model_digest(p),"advisories":envelope.digest(p.get("advisories",[])),"sort":sort,"offset":offset,"limit":limit})
+    return plan
 
 @api.post("/projects/{pid}/missions")
 def mission_start(pid:str,body:TrainingStart):
@@ -832,14 +925,20 @@ def restore_checkpoint(pid:str,rid:str,cid:str):
 
 @api.get("/projects/{pid}/resilience/{sid}")
 def resilience_assessment(pid:str,sid:str):
-    try: return resilience.assess(require_snapshot(get(pid),sid))
+    snap=require_snapshot(get(pid),sid)
+    try: result=resilience.assess(snap)
     except ValueError as e: raise HTTPException(422,str(e))
+    result["envelope"]=envelope.legacy("resilience_assessment",inputs={"snapshot_id":sid,"snapshot_digest":snapshot_digest(snap)},assumptions=core.ASSUMPTIONS+["Control states are as declared in the snapshot; unknown is unverified, not failed."])
+    return result
 
 @api.post("/projects/{pid}/architecture-compare")
 def architecture_compare(pid:str,body:ArchitectureComparison):
     p=get(pid)
-    try: return resilience.compare(require_snapshot(p,body.baseline),require_snapshot(p,body.candidate),body.failed,[x.model_dump() for x in body.alternates])
+    base,cand=require_snapshot(p,body.baseline),require_snapshot(p,body.candidate)
+    try: result=resilience.compare(base,cand,body.failed,[x.model_dump() for x in body.alternates])
     except ValueError as e: raise HTTPException(422,str(e))
+    result["envelope"]=envelope.legacy("architecture_compare",inputs={"baseline":{"snapshot_id":body.baseline,"snapshot_digest":snapshot_digest(base)},"candidate":{"snapshot_id":body.candidate,"snapshot_digest":snapshot_digest(cand)},"failed":sorted(set(body.failed)),"alternates":[x.model_dump() for x in body.alternates]},assumptions=core.ASSUMPTIONS)
+    return result
 
 @api.get("/projects/{pid}/incidents/{rid}/investigation")
 def investigate(pid:str,rid:str,q:str="",category:str="",asset:str="",source:Literal["","simulation","imported-unverified"]=""):
@@ -978,6 +1077,12 @@ def project_policy(pid:str,body:ProjectPolicy):
         if not body.webhook_enabled: webhooks.disable(p)
         return {"restricted":body.restricted,"members":body.members if body.restricted else {},"retention_days":body.retention_days,"webhook_enabled":body.webhook_enabled}
     return mutate(pid,action)
+
+@api.get("/projects/{pid}/export")
+def retired_export(pid:str,include:str=Query(default="",max_length=200)):
+    """Export of data held by features retired under ADR-0013 (MIGRATION_STRATEGY §5)."""
+    try: return retired.export(get(pid),include)
+    except ValueError as e: raise HTTPException(422,str(e))
 
 @api.get("/projects/{pid}/integration-export")
 def integration_export(pid:str):

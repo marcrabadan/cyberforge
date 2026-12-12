@@ -116,5 +116,5 @@ def apply(p,preview,revision):
         key=(r["source_id"],r["target_id"],r["relation_type"])
         if key not in keys: keys.add(key);rel.append(r)
     if len(assets)>1000 or len(rel)>5000: raise ValueError("Design limit")
-    p.update(assets=list(assets.values()),relationships=core.normalize_relations(rel,set(assets)))
+    p.update(assets=list(assets.values()),relationships=core.normalize_relations(rel,assets))
     return designer.revision(p)

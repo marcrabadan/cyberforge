@@ -94,8 +94,10 @@ def details(idents,fetch):
 def findings(project):
     out=core.findings(project["assets"],project["advisories"])
     assets={a["asset_id"]:a for a in project["assets"]}
-    seen={(f["asset_id"],f["advisory_id"]) for f in out}
+    by_key={(f["asset_id"],f["advisory_id"]):f for f in out}
     # Local "software" advisories also match installed applications and packages by name and exact version.
+    # Precedence (audit A8): an exact installed-component match outranks an asset record without a version,
+    # and every supporting observation is kept on the finding.
     software={}
     for v in project.get("advisories",[]):
         if v.get("component")=="software": software.setdefault((v["product"].casefold(),v["affected_version"]),[]).append(v)
@@ -103,11 +105,20 @@ def findings(project):
         a=assets.get(c["asset_id"])
         if not a: continue
         for v in software.get((c["name"].casefold(),c["version"]),[]):
-            if (c["asset_id"],v["id"]) in seen or core.patched(a,v): continue
-            seen.add((c["asset_id"],v["id"]))
-            out.append({"asset_id":c["asset_id"],"advisory_id":v["id"],"status":"candidate","score":min(100,round(v["severity"]*5+a["criticality"]*8+(10 if v["known_exploited"] else 0))),
-                        "source":v["source"],"fixed_version":v["fixed_version"],"product":c["name"],"version":c["version"],"ecosystem":c["ecosystem"],
-                        "evidence":"Installed "+("application" if c["ecosystem"]=="Application" else c["ecosystem"]+" package")+" matches product and version; verify vendor applicability"})
+            if core.patched(a,v): continue
+            observation={"basis":"component","ecosystem":c["ecosystem"],"product":c["name"],"version":c["version"],"status":"candidate"}
+            row={"asset_id":c["asset_id"],"advisory_id":v["id"],"status":"candidate","score":min(100,round(v["severity"]*5+a["criticality"]*8+(10 if v["known_exploited"] else 0))),
+                 "source":v["source"],"fixed_version":v["fixed_version"],"product":c["name"],"version":c["version"],"ecosystem":c["ecosystem"],
+                 "evidence":"Installed "+("application" if c["ecosystem"]=="Application" else c["ecosystem"]+" package")+" matches product and version; verify vendor applicability"}
+            existing=by_key.get((c["asset_id"],v["id"]))
+            if existing is None:
+                row["observations"]=[observation]
+                by_key[(c["asset_id"],v["id"])]=row;out.append(row)
+            elif existing["status"]=="unknown_version":
+                observations=existing["observations"]+[observation]
+                existing.clear();existing.update(row,observations=observations)
+            elif observation not in existing["observations"]:
+                existing["observations"].append(observation)
     evidence=project.get("package_evidence",{})
     for c in project.get("components",[]):
         if not c["public"] or c["asset_id"] not in assets: continue

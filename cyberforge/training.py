@@ -63,11 +63,26 @@ def decide(run,step,choice):
     if run["step"]==len(MISSIONS[run["template"]]["stages"]): run["state"]="completed"
     return mission_view(run)
 
-def patch_plan(project):
+SORTS={
+    "score":lambda x:(-x["score"],-len(x["critical_affected"]),-len(x["affected_if_offline"]),x["asset_id"],x["advisory_id"]),
+    "blast_radius":lambda x:(-len([a for a in x["critical_affected"] if a!=x["asset_id"]]),-len([a for a in x["affected_if_offline"] if a!=x["asset_id"]]),-x["score"],x["asset_id"],x["advisory_id"]),
+}
+MAX_PAGE=1000
+
+def patch_plan(project,sort="score",offset=0,limit=500):
+    """Remediation queue. The whole eligible population is ranked before a page is cut (audit D4),
+    and the outage impact is computed once per asset rather than once per finding."""
+    if sort not in SORTS: raise ValueError("Sort by score or blast_radius")
+    if offset<0 or not 1<=limit<=MAX_PAGE: raise ValueError("Page limit must be 1–"+str(MAX_PAGE))
+    impacts={}
     rows=[]
-    for item in correlation.findings(project)[:500]:
-        affected=core.impact(project["assets"],project["relationships"],[item["asset_id"]])
+    for item in correlation.findings(project):
+        aid=item["asset_id"]
+        if aid not in impacts: impacts[aid]=core.impact(project["assets"],project["relationships"],[aid])
+        affected=impacts[aid]
         rows.append({**item,"affected_if_offline":affected["affected"],"critical_affected":affected["critical_affected"],"reduced_redundancy":sorted({x["asset_id"] for x in affected["redundancy"]["reduced"]}),
                      "decision":"Verify vendor fix and rehearse maintenance" if item.get("fixed_version") else "Verify mitigation and vendor applicability; no confirmed fix",
                      "approval_required":True})
-    return sorted(rows,key=lambda x:(-x["score"],-len(x["critical_affected"]),x["asset_id"]))
+    rows.sort(key=SORTS[sort])
+    return {"total":len(rows),"sort":sort,"offset":offset,"limit":limit,"items":rows[offset:offset+limit],
+            "basis":"Every finding is ranked before paging. Blast radius is the set of other assets that go down when the asset is offline, in the current model."}

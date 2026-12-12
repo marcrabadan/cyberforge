@@ -235,4 +235,4 @@ The product, documentation, UI copy and marketing must not state or imply:
 - any metric combining quantities of different units into one score;
 - that a spike, test, calibration or approval occurred without a linked, verifiable artifact.
 
-A documentation lint for these phrases is an Increment 0 deliverable. It does not exist yet ([ARCHITECTURE_REVIEW_RESOLUTION](ARCHITECTURE_REVIEW_RESOLUTION.md) §4).
+A documentation lint for these phrases is an Increment 0 deliverable: `scripts/check_claims.py`, run in CI (2026-12-12). It covers product-facing text (README, top-level and product docs, website, console); review and architecture records are exempt because they discuss these claims to reject them.
