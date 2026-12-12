@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CyberForge Workbench (Project Phase 4, E08)</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #1d2330; background: #f6f7f9; }
+  header { background: #1d2330; color: #fff; padding: 10px 16px; display: flex; gap: 16px; align-items: center; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  main { display: grid; grid-template-columns: 320px 1fr; gap: 12px; padding: 12px; }
+  section { background: #fff; border: 1px solid #d8dce3; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #59606e; margin: 0 0 8px; }
+  button { font: inherit; padding: 4px 10px; border: 1px solid #9aa3b2; border-radius: 4px; background: #fff; cursor: pointer; }
+  button.primary { background: #2456c7; color: #fff; border-color: #2456c7; }
+  select, input, textarea { font: inherit; }
+  #s-edit select { width: 100%; }
+  textarea { width: 100%; height: 70px; font-family: ui-monospace, monospace; font-size: 12px; }
+  table { border-collapse: collapse; }
+  td, th { border: 1px solid #d8dce3; padding: 3px 8px; text-align: center; }
+  th { background: #eef0f4; font-weight: 600; }
+  td.UP { background: #d7f2dc; } td.DOWN { background: #f8d2d2; cursor: pointer; font-weight: 600; } td.UNKNOWN { background: #fbeec2; cursor: pointer; }
+  td.NE { background: repeating-linear-gradient(45deg,#eee,#eee 4px,#fff 4px,#fff 8px); color: #777; }
+  td.now { outline: 2px solid #2456c7; outline-offset: -2px; }
+  .banner { padding: 6px 10px; border-radius: 4px; margin: 6px 0; }
+  .warn { background: #fff4d1; border: 1px solid #e3c45a; } .err { background: #fde0e0; border: 1px solid #d87a7a; }
+  .muted { color: #6b7280; font-size: 12px; }
+  ul { margin: 4px 0; padding-left: 18px; }
+  .runitem { display: block; width: 100%; text-align: left; margin: 2px 0; }
+  .runitem.active { border-color: #2456c7; background: #eaf0fd; }
+  pre { background: #f3f4f7; padding: 6px; font-size: 12px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<header><h1>CyberForge Workbench</h1><span class="muted" style="color:#c6cbd6">Project Phase 4 experiment E08: minimal, not the product UI</span>
+  <span id="proj" style="margin-left:auto"></span></header>
+<main>
+<div>
+  <section id="s-project"><h2>Project</h2>
+    <button id="new" class="primary">New project</button>
+    <button id="import" disabled>Import reference estate</button>
+    <div id="import-status" class="muted"></div>
+  </section>
+  <section id="s-edit"><h2>Edit (new revision)</h2>
+    <label>Firewall fw1<br><select id="fw1"></select></label><br>
+    <label>Switch s1 trunk<br><select id="s1"></select></label><br>
+    <button id="apply" disabled>Apply edit</button> <button id="revert" disabled>Revert last revision</button>
+    <div id="revs"></div>
+  </section>
+  <section id="s-sim"><h2>Simulate head revision</h2>
+    <label>Scenario events <span class="muted">[time, kind, target]</span></label>
+    <textarea id="events">[]</textarea>
+    <div><button id="preset-reboot">Preset: reboot a1 at t=2</button> <button id="preset-none">No events</button></div>
+    <label>Event budget <input id="budget" type="number" min="0" style="width:70px" placeholder="none"></label>
+    <label>Name <input id="runname" style="width:120px"></label><br>
+    <button id="simulate" class="primary" disabled>Simulate</button>
+  </section>
+  <section><h2>Runs</h2><div id="runs" class="muted">none</div>
+    <div style="margin-top:6px">Compare <select id="cmpa"></select> with <select id="cmpb"></select> <button id="compare">Compare</button></div>
+  </section>
+</div>
+<div>
+  <section id="s-run"><h2>Run</h2><div id="run" class="muted">Open or create a run.</div></section>
+  <section id="s-cause"><h2>Causal chain</h2><div id="cause" class="muted">Click a DOWN or UNKNOWN cell.</div></section>
+  <section id="s-compare"><h2>Compare</h2><div id="cmp" class="muted"></div></section>
+</div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let P = null, project = null, run = null, step = 0;
+
+async function api(method, path, body) {
+  const r = await fetch(path, {method, headers: {"content-type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.detail || r.status);
+  return j;
+}
+function setHash() { location.hash = "p=" + P + (run ? "&run=" + run.id : ""); }
+
+async function load() {
+  project = await api("GET", `/api/projects/${P}`);
+  $("proj").textContent = "project " + P;
+  $("import").disabled = project.imported;
+  for (const id of ["apply", "revert", "simulate"]) $(id).disabled = !project.imported;
+  $("import-status").textContent = project.imported ? "Reference estate imported." : "Blank project.";
+  const head = project.revisions.find((r) => r.id === project.head);
+  for (const dev of ["fw1", "s1"]) {
+    $(dev).innerHTML = Object.entries(project.variants[dev]).map(([k, v]) => `<option value="${k}" ${head && head[dev] === k ? "selected" : ""}>${esc(v)}</option>`).join("");
+  }
+  $("revs").innerHTML = project.revisions.length ? "<ul>" + project.revisions.map((r) =>
+    `<li>${r.id === project.head ? "<b>" : ""}r${r.n}${r.id === project.head ? " (head)</b>" : ""}: ${esc(r.label)}</li>`).join("") + "</ul>" : "";
+  $("runs").innerHTML = project.runs.length ? project.runs.map((r) =>
+    `<button class="runitem ${run && run.id === r.id ? "active" : ""}" data-run="${r.id}">${esc(r.name)} · r${r.revision_n} · served ${esc(r.served_final)}` +
+    `${r.status !== "COMPLETED" ? " · " + esc(r.status) : ""}${r.coverage.length ? " · coverage notes" : ""}</button>`).join("") : "none";
+  document.querySelectorAll("[data-run]").forEach((b) => b.onclick = () => openRun(b.dataset.run));
+  const opts = project.runs.map((r) => `<option value="${r.id}">${esc(r.name)} (r${r.revision_n})</option>`).join("");
+  $("cmpa").innerHTML = opts; $("cmpb").innerHTML = opts;
+  if (project.runs.length > 1) $("cmpb").selectedIndex = project.runs.length - 1;
+}
+
+function stateAt(c, s, t) {
+  return run.intervals.find((i) => i[0] === c && i[1] === s && i[2] <= t && t < i[3]);
+}
+function renderRun() {
+  if (!run) return;
+  const keys = [...new Set(run.intervals.map((i) => i[0] + "|" + i[1]))].sort((a, b) => (a.endsWith("served") ? -1 : b.endsWith("served") ? 1 : a.localeCompare(b)));
+  const T = run.horizon;
+  let h = `<div>Run <b id="run-name">${esc(run.name)}</b> on revision <b>r${run.revision_n}</b>: ${esc(run.revision_label)} <span class="muted">config ${run.config_digest.slice(0, 12)}</span></div>`;
+  h += `<div class="muted">events: ${esc(JSON.stringify(run.events))} · status ${esc(run.status)}</div>`;
+  if (run.budget) h += `<div class="banner err" id="budget-banner">${esc(run.budget.message)}</div>`;
+  for (const n of run.coverage) h += `<div class="banner warn coverage-note">${esc(n)}</div>`;
+  h += `<div style="margin:6px 0">Step <input id="step" type="range" min="0" max="${T - 1}" value="${step}"> t=<b id="stept">${step}</b>
+        <button id="prev">◀</button> <button id="next">▶</button></div>`;
+  h += `<table id="timeline"><tr><th>client · service</th>${[...Array(T).keys()].map((t) => `<th>t=${t}</th>`).join("")}</tr>`;
+  for (const k of keys) {
+    const [c, s] = k.split("|");
+    h += `<tr><th>${esc(c)} · ${esc(s)}</th>`;
+    for (let t = 0; t < T; t++) {
+      const iv = stateAt(c, s, t);
+      const st = iv ? iv[4] : "NE";
+      h += `<td class="${st} ${t === step ? "now" : ""}" data-c="${c}" data-s="${s}" data-t="${t}" title="${iv ? "[" + iv[2] + "," + iv[3] + ")" : "not evaluated"}">${st === "NE" ? "not evaluated" : st}</td>`;
+    }
+    h += "</tr>";
+  }
+  h += "</table>";
+  const evs = run.log.filter((e) => e.t === step && e.kind !== "cancelled");
+  h += `<div class="muted" id="step-events">Events at t=${step}: ${evs.length ? esc(evs.map((e) => e.kind + " " + e.target + (e.detail ? " → " + e.detail : "")).join("; ")) : "none"}</div>`;
+  $("run").innerHTML = h;
+  $("step").oninput = (e) => { step = +e.target.value; renderRun(); };
+  $("prev").onclick = () => { step = Math.max(0, step - 1); renderRun(); };
+  $("next").onclick = () => { step = Math.min(T - 1, step + 1); renderRun(); };
+  document.querySelectorAll("#timeline td.DOWN, #timeline td.UNKNOWN").forEach((td) => td.onclick = () => showCause(td.dataset.c, td.dataset.s, +td.dataset.t));
+}
+
+async function openRun(id) {
+  run = await api("GET", `/api/projects/${P}/runs/${id}`);
+  step = 0; setHash(); await load(); renderRun(); $("cause").innerHTML = '<span class="muted">Click a DOWN or UNKNOWN cell.</span>';
+}
+
+async function showCause(c, s, t) {
+  const r = await api("GET", `/api/projects/${P}/runs/${run.id}/cause?client=${c}&service=${s}&t=${t}`);
+  let h = `<div id="cause-head"><b>${esc(c)} · ${esc(s)}</b> is <b>${esc(r.state)}</b> during [${r.interval[0]}, ${r.interval[1]}) in run on r${r.revision_n}</div>`;
+  for (const comp of r.chain) {
+    h += `<div style="margin-top:6px"><b>${esc(comp.service)}</b>: ${esc(comp.state)} over [${comp.interval[0]}, ${comp.interval[1]}); serving: ${esc(comp.serving.join(", ") || "none")}<ul class="cause-list">`;
+    for (const x of comp.causes) {
+      const ib = x.injected_by;
+      const src = ib.type === "event" ? `event t=${ib.event.t} ${ib.event.kind} ${ib.event.target}` :
+        ib.type === "revision" ? `revision r${ib.revision_n} (${ib.label}); ${ib.config}; provenance: ${ib.provenance}` :
+        ib.type === "configuration" ? `baseline configuration` : "not attributed";
+      h += `<li><span class="fact">${esc(x.fact)}</span><br><span class="muted">← ${esc(src)}</span></li>`;
+    }
+    h += `</ul><div class="muted">entity versions: ${comp.entities.filter(Boolean).map((e) => esc(`${e.name} (${e.kind}, ${e.source}:${e.source_key}, ${e.provenance})`)).join("; ")}</div></div>`;
+  }
+  if (r.coverage.length) h += `<div class="banner warn">${r.coverage.map(esc).join("<br>")}</div>`;
+  if (r.budget) h += `<div class="banner err">${esc(r.budget.message)}</div>`;
+  $("cause").innerHTML = h;
+}
+
+$("new").onclick = async () => { P = (await api("POST", "/api/projects")).id; run = null; $("run").innerHTML = ""; setHash(); await load(); };
+$("import").onclick = async () => { await api("POST", `/api/projects/${P}/import`); await load(); };
+$("apply").onclick = async () => {
+  try { await api("POST", `/api/projects/${P}/edit`, {fw1: $("fw1").value, s1: $("s1").value}); } catch (e) { alertBox(e.message); }
+  await load();
+};
+$("revert").onclick = async () => { try { await api("POST", `/api/projects/${P}/edit`, {revert: true}); } catch (e) { alertBox(e.message); } await load(); };
+$("preset-reboot").onclick = () => { $("events").value = '[[2, "node_down", "a1"], [3, "node_up", "a1"]]'; };
+$("preset-none").onclick = () => { $("events").value = "[]"; };
+$("simulate").onclick = async () => {
+  const b = $("budget").value;
+  const r = await api("POST", `/api/projects/${P}/runs`, {events: JSON.parse($("events").value || "[]"), horizon: 6,
+    event_budget: b === "" ? null : +b, name: $("runname").value});
+  await openRun(r.id);
+};
+$("compare").onclick = async () => {
+  const r = await api("GET", `/api/projects/${P}/compare?a=${$("cmpa").value}&b=${$("cmpb").value}`);
+  $("cmp").innerHTML = `<div>A: r${r.a.revision_n} ${esc(r.a.label)}<br>B: r${r.b.revision_n} ${esc(r.b.label)}</div><table id="cmp-table"><tr><th>client · service</th><th>A final</th><th>B final</th><th>first difference</th></tr>` +
+    r.rows.map((x) => `<tr><th>${esc(x.client)} · ${esc(x.service)}</th><td class="${x.a_final}">${esc(x.a_final)}</td><td class="${x.b_final}">${esc(x.b_final)}</td><td>${x.first_difference_t === null ? "same" : "t=" + x.first_difference_t}</td></tr>`).join("") + "</table>";
+};
+function alertBox(m) { $("import-status").textContent = m; }
+
+(async () => {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("p")) { P = h.get("p"); await load(); if (h.get("run")) await openRun(h.get("run")); }
+})();
+</script>
+</body>
+</html>
