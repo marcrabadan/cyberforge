@@ -44,8 +44,8 @@ def ex(n, cmd, check=True):
 def dot1q_probe():
     """802.1Q needs the 8021q module and bridge vlan_filtering. Returns (ok, diagnostic output)."""
     sh("ip netns add cfe-probe", check=False)
-    r = subprocess.run("ip netns exec cfe-probe sh -c 'ip link add b type bridge && ip link set b type bridge vlan_filtering 1 && "
-                       "ip link add v type veth peer name w && ip link add link v name v.5 type vlan id 5' && echo yes",
+    r = subprocess.run("ip netns exec cfe-probe sh -c 'ip link add name cfbr type bridge && ip link set dev cfbr type bridge vlan_filtering 1 && "
+                       "ip link add name cfv type veth peer name cfw && ip link add link cfv name cfv.5 type vlan id 5' && echo yes",
                        shell=True, capture_output=True, text=True)
     sh("ip netns del cfe-probe", check=False)
     return r.stdout.strip().endswith("yes"), (r.stdout + r.stderr).strip()
