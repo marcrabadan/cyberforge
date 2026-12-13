@@ -30,4 +30,17 @@ Increment 2.
 
 ## Delivered so far
 
-- Increment 0, release N: [INCREMENT_0_RESULTS](INCREMENT_0_RESULTS.md).
+- Increment 0, release N: [INCREMENT_0_RESULTS](INCREMENT_0_RESULTS.md) (merged, PR 14).
+- Increment 1, in slices: [INCREMENT_1_RESULTS](INCREMENT_1_RESULTS.md).
+
+## Increment 1 slices
+
+1. Versioned model store: manifests, change sets, no-op rule, CAS heads, immutable revisions, workspace RLS.
+2. F1 engine v2 (k-of-n, three-valued), engine contract and registry, aggregation.
+3. Jobs, runs, generation fencing, result envelope, engine cache.
+4. Legacy project to workspace migration, with equivalence checks.
+5. Temporal kernel and scenarios.
+6. API v2, audit, risk acceptance and approvals.
+
+The Workbench, change editor and report UI (AC-1.23, 1.30, 1.39, 1.42) wait for D-04, which waits for the E08 human
+trials. Track O-2 (keyed redaction) runs alongside.
