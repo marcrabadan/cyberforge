@@ -156,7 +156,7 @@ async function rehearse(assetId){
   go("exercises","incidentRunner");
   const snap=await useLatestSnapshot();
   $("incidentTemplate").value="custom";$("incidentSnapshot").value=snap.id;$("incidentTarget").value=assetId;
-  $("incidentStart").click();
+  await startIncident();
 }
 
 /* ---------- Exercise library ---------- */
