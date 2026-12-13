@@ -75,6 +75,30 @@ class ModelStoreTest(unittest.TestCase):
         self.assertEqual(self.db.head(w), winners[0])
         self.assertEqual(self.db.revision(w, winners[0])["parent"], head)
 
+    def _race(self, n, fn):
+        results, lock = [], threading.Lock()
+        def run(i):
+            try: out = ("ok", fn(i))
+            except S.HeadMoved: out = ("409", None)
+            with lock: results.append(out)
+        threads = [threading.Thread(target=run, args=(i,)) for i in range(n)]
+        for t in threads: t.start()
+        for t in threads: t.join()
+        return results
+
+    def test_concurrent_first_commits_one_winner(self):
+        w = self.ws()
+        results = self._race(20, lambda i: self.db.commit(w, [asset("first%02d" % i)], author="u", expected_head=None)["revision"])
+        winners = [r for s, r in results if s == "ok"]
+        self.assertEqual(len(winners), 1); self.assertEqual(self.db.ancestry(w, self.db.head(w)), winners)
+
+    def test_overlapping_retries_with_one_key_materialize_once(self):
+        w = self.ws(); head = self.seed(w)["revision"]
+        results = self._race(20, lambda i: self.db.commit(w, [asset("x")], author="a", expected_head=head, idempotency_key="same")["revision"])
+        self.assertEqual({r for s, r in results}, {self.db.head(w)})
+        with self.db.tx(w) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM model.revision WHERE workspace=%s", (w,)).fetchone()[0], 2)
+
     def test_whole_revision_validation_names_entities(self):
         w = self.ws(); r1 = self.seed(w)
         with self.assertRaises(E.ValidationFailed) as ctx:

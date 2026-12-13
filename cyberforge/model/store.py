@@ -230,6 +230,9 @@ class ModelStore:
         idempotency_key = idempotency_key or str(uuid.uuid4())
         csid = uuid.uuid4()
         with self.tx(ws, materializing=csid) as c:
+            # One writer per branch at a time, including the first commit, when no branch row exists to lock yet.
+            c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("model.branch:" + ws + ":" + branch,))
+            # Checked under the lock, so two overlapping retries with one key cannot both materialize.
             done = c.execute("SELECT cs.state, coalesce(r.id, cs.base_revision) FROM model.change_set cs LEFT JOIN model.revision r "
                              "ON r.workspace=cs.workspace AND r.change_set=cs.id WHERE cs.workspace=%s AND cs.idempotency_key=%s",
                              (ws, idempotency_key)).fetchone()
