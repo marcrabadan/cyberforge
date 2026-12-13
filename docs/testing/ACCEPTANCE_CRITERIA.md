@@ -2,7 +2,7 @@
 
 **Status:** Proposed. Revised in the corrective review: explicit tests for corrected decisions (aggregation: AC-1.14–1.17, AC-1.22, AC-2.9; revision identity: AC-1.1, AC-1.11–1.13; keyed redaction: AC-2.7, AC-2.11–2.15); ACs added for every FR the traceability matrix found uncovered (REQUIREMENTS_TRACEABILITY §5 T1); internal phases renumbered (now "Increments"); criteria for reassessed capabilities. IDs `AC-<phase>.<n>` are referenced by the roadmap and the traceability matrix. Every criterion is verified by an **automated** test unless marked *(manual)*. Tests run in CI against the real engine involved: PostgreSQL for queue, RLS, revisions and migration; Batfish in a service container from Increment 2; the FRR/namespace harness for calibration.
 
-**None of these criteria has been executed yet.** They are specifications for future tests. The only tests executed in this review are the existing suite (ARCHITECTURE_REVIEW_RESOLUTION §5).
+**Execution status.** AC-0.1 – AC-0.8 are automated and pass (2026-12-12; [Increment 0 results](../reviews/phase-5/INCREMENT_0_RESULTS.md); AC-0.8's 410 stage is tested and takes effect in release N+1). Project Phase 4 evidence for other criteria is in its [results record](../reviews/phase-4/PHASE_4_RESULTS.md). The other criteria are specifications for future tests. The only tests executed in this review are the existing suite (ARCHITECTURE_REVIEW_RESOLUTION §5).
 
 ## 1. Global definition of done
 

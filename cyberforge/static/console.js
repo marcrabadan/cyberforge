@@ -2,7 +2,7 @@
 /* Product experience layer: readiness overview, remediation queue, exercise library,
    sample environment and printable readiness report. It only calls existing API
    endpoints and only shows numbers computed from project data. */
-let incidentRunsCache=[], queueCache=null, queueOwner="", queueSort="score", queueLimit=50;
+let incidentRunsCache=[], queueCache=null, queueTotal=0, queueOwner="", queueSort="score", queueLimit=50;
 
 const KIND_LABEL={incident:"Incident command",recovery:"Recovery lab",mission:"Decision mission",drill:"Quick drill"};
 const RUNNER={incident:"incidentRunner",recovery:"recoveryRunner",mission:"missionRunner",drill:"drillRunner"};
@@ -58,7 +58,6 @@ function renderActivity(p){
     ...incidentRunsCache.map(r=>({kind:"incident",id:r.id,title:r.title,state:r.state})),
     ...(p.recovery||[]).map(r=>({kind:"recovery",id:r.id,title:r.spec?.title||r.template,state:r.state})),
     ...(p.missions||[]).map(r=>({kind:"mission",id:r.id,title:trainingCatalog.missions.find(m=>m.id===r.template)?.title||r.template,state:r.state})),
-    ...p.labs.map(r=>({kind:"drill",id:r.id,title:templates[r.template]?.title||r.template,state:r.state})),
   ];
   if(!items.length){root.append(el("p","No exercises yet. Start with one that uses your own model.","summary-line"),button("Browse exercises","",async()=>go("exercises","libraryTitle")));return}
   const groups={incident:[],recovery:[],mission:[],drill:[]};for(const x of items)groups[x.kind].push(x);
@@ -88,16 +87,13 @@ function renderHomeExposure(){
     const tags=el("p");if(rows.some(r=>isKev(r,kev)))tags.append(badge("Known exploited","bad"));tags.append(top.fixed_version?badge("Fixed in "+top.fixed_version,"ok"):badge("No fixed version recorded"));body.append(tags);
     li.append(score,body);ul.append(li);
   }
-  root.append(ul,button("Open remediation queue ("+(queueCache||[]).length+")","",async()=>go("exposure")));
+  root.append(ul,button("Open remediation queue ("+queueTotal+")","",async()=>go("exposure")));
 }
 
 /* ---------- Remediation queue ---------- */
 function reach(r){return {blast:r.affected_if_offline.filter(a=>a!==r.asset_id),crit:r.critical_affected.filter(a=>a!==r.asset_id)}}
-function sortedQueue(){
-  const rows=[...(queueCache||[])];
-  if(queueSort==="blast")rows.sort((a,b)=>reach(b).crit.length-reach(a).crit.length||reach(b).blast.length-reach(a).blast.length||b.score-a.score);
-  return rows;
-}
+/* The server ranks every finding before it returns a page (audit D4), so the order is never a re-sort of a truncated list. */
+function sortedQueue(){return [...(queueCache||[])]}
 const STATUS={candidate:["Exact version match",""],unknown_version:["Version unknown","warn"],package_candidate:["Package match (OSV)",""],stale_candidate:["Package data older than 24 h","warn"]};
 function queueList(rows,compact=false){
   const kev=kevAdvisories(project),ul=el("ul",null,"queue"+(compact?" compact":""));
@@ -130,23 +126,24 @@ function renderQueue(){
   if(!queueCache||queueOwner!==pid)return;
   const kev=kevAdvisories(project),rows=sortedQueue();
   const critReach=rows.filter(r=>reach(r).crit.length).length,known=rows.filter(r=>isKev(r,kev)).length;
-  summary.textContent=rows.length+" candidate"+(rows.length===1?"":"s")+" on "+new Set(rows.map(r=>r.asset_id)).size+" asset"+(rows.length===1?"":"s")+". "+known+" known exploited. "+critReach+" can take down another asset with criticality 4–5.";
+  summary.textContent=queueTotal+" candidate"+(queueTotal===1?"":"s")+(rows.length<queueTotal?" (the first "+rows.length+" in this order are loaded)":"")+". Of those loaded: "+new Set(rows.map(r=>r.asset_id)).size+" asset"+(rows.length===1?"":"s")+", "+known+" known exploited, "+critReach+" can take down another asset with criticality 4–5.";
   const bar=el("div",null,"fields");const label=el("label","Order by ");const sel=el("select");
-  for(const [v,t] of [["score","Risk score (severity, asset criticality, exploitation)"],["blast","Blast radius (critical services reached)"]]){const o=el("option",t);o.value=v;sel.append(o)}
-  sel.value=queueSort;sel.addEventListener("change",()=>{queueSort=sel.value;renderQueue();renderHomeExposure()});label.append(sel);bar.append(label);root.append(bar);
+  for(const [v,t] of [["score","Risk score (severity, asset criticality, exploitation)"],["blast_radius","Blast radius (critical services reached)"]]){const o=el("option",t);o.value=v;sel.append(o)}
+  sel.value=queueSort;sel.addEventListener("change",()=>{queueSort=sel.value;loadQueue().catch(e=>message(e.message,true))});label.append(sel);bar.append(label);root.append(bar);
   root.append(el("p","Each row is one advisory on one asset. Blast radius counts assets that depend on it in the current model. Confirm vendor applicability before acting.","hint"),queueList(rows.slice(0,queueLimit)));
-  if(rows.length>queueLimit)root.append(button("Show all "+rows.length,"",async()=>{queueLimit=rows.length;renderQueue()}));
+  if(rows.length>queueLimit)root.append(button("Show all "+rows.length+" loaded","",async()=>{queueLimit=rows.length;renderQueue()}));
+  if(queueTotal>rows.length)root.append(el("p","Showing the top "+rows.length+" of "+queueTotal+" in this order. The ranking covers all "+queueTotal+".","hint"));
 }
 async function loadQueue(){
   if(!pid||!project)return;
-  if(!project.findings.length){queueCache=[];queueOwner=pid;renderQueue();renderHomeExposure();return}
-  const owner=pid,rows=await api(endpoint("/patch-plan"));
+  if(!project.findings.length){queueCache=[];queueTotal=0;queueOwner=pid;renderQueue();renderHomeExposure();return}
+  const owner=pid,plan=await api(endpoint("/patch-plan?sort="+queueSort+"&limit=1000"));
   if(pid!==owner)return;
-  queueCache=rows;queueOwner=owner;renderQueue();renderHomeExposure();
+  queueCache=plan.items;queueTotal=plan.total;queueOwner=owner;renderQueue();renderHomeExposure();
 }
 async function useLatestSnapshot(){
   let snap=latestSnapshot();
-  if(!snap||staleSnapshots.has(snap.id)){const r=await api(endpoint("/snapshots"),"POST");await refresh();snap=latestSnapshot();if(snap?.id!==r.id)snap={id:r.id,created:new Date().toISOString()}}
+  if(!snap||snapshotStale(snap.id)){const r=await api(endpoint("/snapshots"),"POST");await refresh();snap=latestSnapshot();if(snap?.id!==r.id)snap={id:r.id,created:new Date().toISOString()}}
   $("snapshots").value=snap.id;return snap;
 }
 async function showBlast(assetId){
@@ -168,7 +165,6 @@ function libraryItems(){
   for(const x of (incidentChoices.length?incidentChoices:builtInIncidents))items.push({kind:"incident",id:x.id,title:x.title,topic:[x.topic,x.goal].filter(Boolean).join(". "),sector:x.sector||"Enterprise",difficulty:x.difficulty==="custom"?"":x.difficulty||"",own:!!x.own||x.id==="custom",needsTarget:x.id==="custom"||String(x.id).startsWith("authored-")});
   for(const x of trainingCatalog.recovery)items.push({kind:"recovery",id:x.id,title:x.title,topic:"Role: "+x.role+". Restore services in dependency order.",sector:"Cross-sector",difficulty:"",own:false});
   for(const x of trainingCatalog.missions)items.push({kind:"mission",id:x.id,title:x.title,topic:"Role: "+x.role+". Staged decisions with feedback.",sector:"Cross-sector",difficulty:"",own:false});
-  for(const [id,x] of Object.entries(templates))items.push({kind:"drill",id,title:x.title,topic:x.question,sector:"Cross-sector",difficulty:"",own:false});
   return items;
 }
 function renderLibrary(){
@@ -242,7 +238,7 @@ async function sampleImport(x,owner){
   // Patch dates are relative so overdue-patch findings stay the same whenever an example is loaded.
   const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
   const assets=await api(at("/assets/import"),"POST",{text:sample.assets_csv.replace(/\{\{days_ago:(\d+)\}\}/g,(_,n)=>day(Number(n))),commit:true});
-  const links=await api(at("/relationships/import"),"POST",{text:sample.relationships_csv,commit:true});
+  const links=assets.committed?await api(at("/relationships/import"),"POST",{text:sample.relationships_csv,commit:true,revision:assets.revision}):{committed:false};
   if(!assets.committed||!links.committed)throw Error("The example failed validation; nothing else was changed");
   if(sample.components_csv)await api(at("/components/import"),"POST",{text:sample.components_csv,commit:true});
   await api(at("/advisories"),"PUT",{items:sample.advisories});
@@ -270,7 +266,7 @@ sampleSetup();
 function section(root,title){const s=el("section");s.append(el("h3",title));root.append(s);return s}
 bind("reportBuild",async()=>{
   const owner=pid,snap=latestSnapshot();
-  const [rep,plan,runs,review,resilience]=await Promise.all([api(endpoint("/report")),api(endpoint("/patch-plan")),api(endpoint("/incidents")),api(endpoint("/architecture-review")),snap?api(endpoint("/resilience/"+snap.id)).catch(()=>null):Promise.resolve(null)]);
+  const [rep,plan,runs,review,resilience]=await Promise.all([api(endpoint("/report")),api(endpoint("/patch-plan?limit=10")),api(endpoint("/incidents")),api(endpoint("/architecture-review")),snap?api(endpoint("/resilience/"+snap.id)).catch(()=>null):Promise.resolve(null)]);
   const doneIncidents=await Promise.all(runs.filter(r=>r.state==="completed").slice(-15).map(r=>api(endpoint("/incidents/"+r.id))));
   const doneMissions=await Promise.all((rep.missions||[]).filter(m=>m.state==="completed").slice(-10).map(m=>api(endpoint("/missions/"+m.id))));
   if(pid!==owner)return;
@@ -289,10 +285,10 @@ bind("reportBuild",async()=>{
   if(shared.length){m.append(el("p","Redundancy that does not protect against a shared prerequisite:"));const ul=el("ul");for(const f of shared)ul.append(el("li",assetName(f.asset_id)+": "+f.evidence+"."));m.append(ul)}
   const e=section(root,"Top exposure");
   e.append(el("p","Ordered by risk score (severity, asset criticality, known exploitation), then by critical dependents.","hint"));
-  if(plan.length){const kev=kevAdvisories(project);e.append(simpleTable(plan.slice(0,10).map(r=>({advisory:r.advisory_id,asset:assetName(r.asset_id),score:r.score,kev:isKev(r,kev)?"Yes":"No",blast:reach(r).blast.length,critical:reach(r).crit.length,fix:r.fixed_version||"None recorded"})),["advisory","asset","score","kev","blast","critical","fix"],["Advisory","Asset","Score","Known exploited","Dependents affected","Critical dependents","Fixed version"]));e.append(el("p","Showing "+Math.min(10,plan.length)+" of "+plan.length+" candidates. Candidates require vendor verification.","hint"))}
+  if(plan.total){const kev=kevAdvisories(project);e.append(simpleTable(plan.items.map(r=>({advisory:r.advisory_id,asset:assetName(r.asset_id),score:r.score,kev:isKev(r,kev)?"Yes":"No",blast:reach(r).blast.length,critical:reach(r).crit.length,fix:r.fixed_version||"None recorded"})),["advisory","asset","score","kev","blast","critical","fix"],["Advisory","Asset","Score","Known exploited","Dependents affected","Critical dependents","Fixed version"]));e.append(el("p","Showing "+plan.items.length+" of "+plan.total+" candidates. Candidates require vendor verification.","hint"))}
   else e.append(el("p","No candidate vulnerabilities recorded."));
   const s=section(root,"Single points of failure");
-  if(resilience){s.append(el("p","Latest snapshot ("+fmtTime(snap.created)+"): heuristic resilience score "+resilience.score+"/100, mean modeled availability "+resilience.mean_availability+"% across "+resilience.sampled+" single-asset failures."));const spof=resilience.cases.filter(c=>c.affected>1).slice(0,5);if(!spof.length)s.append(el("p","No single asset failure takes down another asset."));else s.append(simpleTable(spof.map(c=>({asset:assetName(c.failed),availability:c.availability+"%",affected:c.affected,critical:c.critical_affected})),["asset","availability","affected","critical"],["Failed asset","Modeled availability","Assets affected","Critical affected"]))}
+  if(resilience){s.append(el("p","Latest snapshot ("+fmtTime(snap.created)+"): mean modelled availability "+resilience.mean_availability_basis.percent+"% ("+resilience.mean_availability_basis.numerator+" / "+resilience.mean_availability_basis.denominator+" "+resilience.mean_availability_basis.unit+") across "+resilience.sampled+" single-asset failures. Declared controls are reported separately."));const spof=resilience.cases.filter(c=>c.affected>1).slice(0,5);if(!spof.length)s.append(el("p","No single asset failure takes down another asset."));else s.append(simpleTable(spof.map(c=>({asset:assetName(c.failed),availability:c.availability+"%",affected:c.affected,critical:c.critical_affected})),["asset","availability","affected","critical"],["Failed asset","Modeled availability","Assets affected","Critical affected"]))}
   else s.append(el("p","No snapshot saved, so no failure analysis is available."));
   if((rep.simulations||[]).length)s.append(el("p",rep.simulations.length+" outage simulation"+(rep.simulations.length===1?"":"s")+" recorded in this project.","hint"));
   const x=section(root,"Exercises");

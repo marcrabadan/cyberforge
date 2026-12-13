@@ -243,6 +243,8 @@ def assets_csv(text, info=None):
             asset = validate_asset({**row, "attributes": {**validate_attributes(row.get("attributes")), **extra}} if extra else row)
             seen.add(asset["asset_id"])
             assets.append(asset)
+            if info is not None:
+                info.setdefault("lines", {})[asset["asset_id"]] = i
         except ValueError as e:
             errors.append({"row": i, "error": str(e)})
     return assets, errors
@@ -472,6 +474,13 @@ def patched(asset, advisory):
     have, need = build_number(attrs.get("os_build")), build_number(advisory.get("fixed_build"))
     return bool(have and need and len(have) == len(need) and have[:-1] == need[:-1] and have >= need)
 
+RANGE = re.compile(r"[<>=!~^*|,]|\s-\s|^vers:|\.x\b|\bx\b", re.I)
+
+def looks_like_range(version):
+    """True for range syntax (<2.0, >=1,<2, 1.x, ^1.2, vers:...). Matching compares exact text, so a range
+    would be compared literally and give a wrong answer; it is rejected instead (audit A8, ADR-0010)."""
+    return bool(RANGE.search(str(version).strip()))
+
 def findings(assets, advisories):
     out = []
     for a in assets:
@@ -490,7 +499,8 @@ def findings(assets, advisories):
             score = min(100, round(v["severity"] * 5 + a["criticality"] * 8 + (10 if v["known_exploited"] else 0)))
             out.append({"asset_id": a["asset_id"], "advisory_id": v["id"], "status": status, "score": score,
                         "source": v["source"], "fixed_version": v["fixed_version"], "product": product,
-                        "version": version, "evidence": "Exact product/version match; verify vendor applicability" if version else "Version unavailable"})
+                        "version": version, "evidence": "Exact product/version match; verify vendor applicability" if version else "Version unavailable",
+                        "observations": [{"basis": "asset." + field[0], "product": product, "version": version, "status": status}]})
     return sorted(out, key=lambda x: (-x["score"], x["asset_id"], x["advisory_id"]))
 
 def evidence(data, kind):
@@ -504,3 +514,34 @@ def evidence(data, kind):
                       reply_to=str(message.get("Reply-To", ""))[:500],
                       attachments=[str(p.get_filename() or "(unnamed)")[:250] for p in message.iter_attachments()][:100])
     return result
+
+def model_errors(assets, relations):
+    """Whole-model check on a prospective model, used by every legacy writer before it commits
+    (Increment 0, audit D1). Returns entity-level errors; an empty list means the model is valid.
+
+    Each error names the entity it concerns: an asset ID, or a relationship as source, target and type."""
+    by_id, errors = {}, []
+    for a in assets:
+        if a["asset_id"] in by_id:
+            errors.append({"entity": a["asset_id"], "kind": "asset", "error": "Duplicate asset"})
+        by_id[a["asset_id"]] = a
+    seen = set()
+    for r in relations:
+        key = (r["source_id"], r["target_id"], r["relation_type"])
+        entity = {"entity": r["source_id"] + " → " + r["target_id"], "kind": "relationship", "relation_type": r["relation_type"]}
+        if key[0] not in by_id or key[1] not in by_id:
+            missing = [x for x in key[:2] if x not in by_id]
+            errors.append({**entity, "error": "Relationship refers to a missing asset: " + ", ".join(missing)})
+        elif key[0] == key[1] or key[2] not in RELATIONS or key in seen:
+            errors.append({**entity, "error": "Invalid or duplicate relationship"})
+        seen.add(key)
+    if errors:
+        return errors
+    for (source, group), message in sorted(group_errors(relations).items()):
+        errors.append({"entity": source, "kind": "redundancy_group", "group": group, "error": message})
+    for n, message in placement_errors(relations, by_id):
+        r = relations[n]
+        target = by_id[r["target_id"]]
+        errors.append({"entity": r["source_id"] + " → " + r["target_id"], "kind": "relationship", "relation_type": r["relation_type"],
+                       "error": message + " (" + r["target_id"] + " is type " + target["type"] + ")"})
+    return errors

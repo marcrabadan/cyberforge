@@ -418,6 +418,10 @@
       <label>Also fail (optional) <select id="failedAsset2"></select></label>
       <button id="simulate" type="button" class="primary">Simulate outage</button>
     </div>
+    <div class="fields">
+      <label>Recorded simulations <select id="pastSimulations"></select></label>
+      <button id="openSimulation" type="button">Open recorded simulation</button>
+    </div>
     <div id="impactResult" class="result" aria-live="polite"></div>
     <div class="graph-controls">
       <label>Rows <select id="graphGroup"><option value="layer">By layer</option><option value="zone">By zone</option></select></label>
@@ -442,7 +446,7 @@
 
   <article class="panel" aria-labelledby="resilienceTitle">
     <h2 id="resilienceTitle">Single-point-of-failure assessment</h2>
-    <p class="hint">Fails every asset in a snapshot one at a time and combines the results with declared controls. Unknown controls count as unverified, not as failures. Heuristic score, not measured uptime.</p>
+    <p class="hint">Fails every asset in a snapshot one at a time and reports modelled availability (criticality-weighted assets still up) next to declared-control coverage. The two are never combined into one score. Unknown controls count as unverified, not as failures. Modelled, not measured uptime.</p>
     <div class="fields">
       <label>Snapshot <select id="resilienceSnapshot"></select></label>
       <button id="resilienceRun" type="button" class="primary">Assess snapshot</button>
@@ -587,7 +591,7 @@
     <div id="missionStage" class="stage" aria-live="polite"></div>
   </article>
 
-  <article class="panel runner" id="drillRunner" aria-labelledby="drillTitle">
+  <article class="panel runner" id="drillRunner" aria-labelledby="drillTitle" hidden data-retired="quick_drills">
     <h2 id="drillTitle">Quick drills</h2>
     <p class="hint">One-question drills. Pick a snapshot and target to set the drill on your own asset.</p>
     <div class="fields">
@@ -607,7 +611,7 @@
 
   <h2 class="group-title">Assist and author</h2>
 
-  <details class="tool" id="mentorTool">
+  <details class="tool" id="mentorTool" hidden data-retired="ai_mentor">
     <summary>Ask the AI mentor</summary>
     <div class="tool-body">
       <p class="hint">Only the question you type is sent, and only to the approved provider you choose. Never include secrets or customer data. Verify answers against evidence.</p>
@@ -655,7 +659,7 @@
     </div>
   </details>
 
-  <details class="tool" id="triageTool">
+  <details class="tool" id="triageTool" hidden data-retired="evidence_triage">
     <summary>Offline evidence triage</summary>
     <div class="tool-body">
       <p class="hint">Hashes a file or extracts email header and attachment metadata. Nothing is executed or sent anywhere, and the result is not a malware verdict. Limit 250 KB.</p>
@@ -730,7 +734,7 @@
     </div>
   </article>
 
-  <article class="panel" aria-labelledby="controlsTitle">
+  <article class="panel" id="controlsPanel" aria-labelledby="controlsTitle" hidden data-retired="framework_views">
     <h2 id="controlsTitle">Control evidence</h2>
     <p class="hint">Illustrative framework themes with links to the official references. Record where your evidence lives; never paste secrets. This is not a compliance assessment.</p>
     <div class="fields">

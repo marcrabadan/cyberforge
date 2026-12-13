@@ -34,7 +34,7 @@ def start(template,ident,actor,created,snapshot=None,target=None,authored=None):
         if snapshot or target: raise ValueError("Only custom incidents use a snapshot")
         model=spec.pop("model",None) or demo(); target=spec["target"]
     if not model["assets"] or len(model["assets"])>1000 or len(model["relationships"])>5000 or target not in {a["asset_id"] for a in model["assets"]}: raise ValueError("Invalid or oversized incident topology")
-    return {"id":ident,"template":template,"title":spec["title"],"actor":actor,"created":created,"state":"active","revision":0,"spec":spec,"model":deepcopy(model),"target":target,"flags":[],"failed":[target],"compromised":[target],"minutes":0,"cost_units":0,"penalties":dict.fromkeys(DIMENSIONS,0),"exposure":40,"evidence":0,"risk":50,"scores":dict.fromkeys(DIMENSIONS,0),"timeline":[{"minute":0,"event":spec["initial"],"asset":target,"category":"alert"}]}
+    return {"id":ident,"template":template,"title":spec["title"],"actor":actor,"created":created,"state":"active","revision":0,"spec":spec,"model":deepcopy(model),"target":target,"flags":[],"failed":[target],"compromised":[target],"minutes":0,"cost_units":0,"penalties":dict.fromkeys(DIMENSIONS,0),"exposure":40,"evidence":0,"risk":50,"scores":dict.fromkeys(DIMENSIONS,0),"timeline":[{"minute":0,"event":spec["initial"],"asset":target,"category":"alert"}],"snapshot_based":template=="custom" or authored is not None}
 
 def metrics(run):
     model=run["model"]; failed=run["failed"]
@@ -104,7 +104,8 @@ def decide(run,revision,action):
     if action not in ("wait","restore-rejected","gate-rejected"): flags.append(action)
     run["timeline"].append({"minute":run["minutes"],"action":action,"event":msg,"asset":target,"category":"decision"})
     if run["revision"] in (1,3):
-        run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["events"][0 if run["revision"]==1 else 1]})
+        if snapshot_based(run): run["timeline"].extend(derived_events(run,run["revision"]))
+        else: run["timeline"].append({"minute":run["minutes"],"event":run["spec"]["events"][0 if run["revision"]==1 else 1]})
     if "isolate" not in flags and "restore" not in flags:
         run["exposure"]=min(100,run["exposure"]+10);run["risk"]=min(100,run["risk"]+5)
         penalties["containment"]+=5
@@ -123,6 +124,24 @@ def decide(run,revision,action):
     if set(run["spec"]["actions"])<=set(flags) or run["revision"]>=12:
         run["state"]="completed"
     return view(run)
+
+def snapshot_based(run):
+    """Runs on the user's own snapshot (the custom template and authored scenarios). Their topology is real
+    input, so authored text must not be presented as a modelled fact about it (audit A14)."""
+    return run.get("snapshot_based",run["template"]=="custom")
+
+def derived_events(run,revision):
+    """Events derived from the run's state. At revision 1 each dependent that the modelled outage takes down is
+    named; when nothing depends on the failed assets, no dependent event is emitted. At revision 3 the authored
+    text is shown as an exercise prompt, labelled as authored."""
+    minute=run["minutes"]
+    if revision==1:
+        model=run["model"];names={a["asset_id"]:a.get("hostname",a["asset_id"]) for a in model["assets"]}
+        result=core.impact(model["assets"],model["relationships"],run["failed"]) if run["failed"] else {"affected":[],"paths":{}}
+        dependents=[a for a in result["affected"] if a not in run["failed"]]
+        return [{"minute":minute,"event":"Modelled impact: dependent "+names.get(a,a)+" is down ("+" → ".join(names.get(x,x) for x in result["paths"][a])+").","asset":a,"category":"state","derived":True} for a in dependents[:20]]
+    text=run["spec"]["events"][1] if len(run["spec"].get("events",[]))>1 else ""
+    return [{"minute":minute,"event":"Exercise prompt (authored, not a modelled fact): "+text,"category":"prompt","authored":True}] if text else []
 
 def competency(runs,actor):
     completed=[r for r in runs if r["actor"]==actor and r["state"]=="completed" and not r.get("team")]

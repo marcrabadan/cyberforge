@@ -111,7 +111,7 @@ class RedundancyReviewFixesTest(unittest.TestCase):
         # Failing a takes down x1 and y1, so s loses part of two different groups.
         rels=[core.relation("s","x1","depends_on","g1"),core.relation("s","x2","depends_on","g1"),core.relation("s","y1","depends_on","g2"),core.relation("s","y2","depends_on","g2"),core.relation("x1","a","depends_on"),core.relation("y1","a","depends_on")]
         adv=[{"id":"DEMO","component":"os","product":"DemoOS","affected_version":"1","fixed_version":"2","severity":7,"known_exploited":False,"source":"fixture"}]
-        plan=training.patch_plan({"assets":assets,"relationships":rels,"advisories":adv,"components":[]})
+        plan=training.patch_plan({"assets":assets,"relationships":rels,"advisories":adv,"components":[]})["items"]
         self.assertEqual(len(core.impact(assets,rels,["a"])["redundancy"]["reduced"]),2)
         self.assertEqual(plan[0]["reduced_redundancy"],["s"])
         self.assertEqual(plan[0]["affected_if_offline"],["a","x1","y1"])
@@ -129,9 +129,9 @@ class RedundancyApiTest(unittest.TestCase):
             c=TestClient(app,headers={"Authorization":"Bearer "+"x"*32})
             base="/api/projects/"+c.post("/api/projects",json={"name":"Redundancy"}).json()["id"]
             self.assertTrue(c.post(base+"/assets/import",json={"text":ASSETS,"commit":True}).json()["committed"])
-            bad=c.post(base+"/relationships/import",json={"text":"source_id,target_id,relation_type,group\nlb,w1,depends_on,pool\n","commit":True}).json()
+            bad=c.post(base+"/relationships/import",json={"text":"source_id,target_id,relation_type,group\nlb,w1,depends_on,pool\n","commit":True,"revision":c.get(base).json()["revision"]}).json()
             self.assertFalse(bad["committed"])
-            self.assertTrue(c.post(base+"/relationships/import",json={"text":LINKS,"commit":True}).json()["committed"])
+            self.assertTrue(c.post(base+"/relationships/import",json={"text":LINKS,"commit":True,"revision":c.get(base).json()["revision"]}).json()["committed"])
             sid=c.post(base+"/snapshots").json()["id"]
             r=c.post(base+"/simulations",json={"snapshot_id":sid,"failed":["w1"]}).json()
             self.assertEqual(r["affected"],["w1"]);self.assertEqual(r["redundancy"]["reduced"][0]["available"],["w2"])

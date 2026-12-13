@@ -1,8 +1,10 @@
 "use strict";
 const $=id=>document.getElementById(id);
-let token="", pid="", project=null, templates={}, trainingCatalog={missions:[],recovery:[]}, lastImpact=null, staleSnapshots=new Set();
-/* Snapshots saved before the latest model change are stale for actions that need the current model. */
-function markModelChanged(){if(project)for(const s of project.snapshots)staleSnapshots.add(s.id)}
+let token="", pid="", project=null, templates={}, trainingCatalog={missions:[],recovery:[]}, lastImpact=null;
+/* A snapshot is stale when its content digest differs from the current model's. The server computes both, so a
+   reload or a fresh session sees the same answer (audit A12); nothing is kept in browser memory. */
+function snapshotStale(id){const s=project?.snapshots.find(x=>x.id===id);return !s||s.digest!==project.model_digest}
+function markModelChanged(){}
 
 async function api(path,method="GET",body){
   if(typeof renewBrowserToken==="function")await renewBrowserToken();
@@ -111,7 +113,10 @@ async function refresh(){
   table("assetsTable",p.assets,["asset_id","hostname","type","zone","criticality","environment","ip_address","os","os_version","software","software_version","model","firmware_version"]);
   table("findingsTable",p.findings,["asset_id","advisory_id","status","score","source","fixed_version"]);
   const previousSnapshot=$("snapshots").value;
-  options("snapshots",p.snapshots,r=>fmtTime(r.created),r=>r.id);
+  options("snapshots",p.snapshots,r=>fmtTime(r.created)+(r.digest===p.model_digest?" (matches current model)":""),r=>r.id);
+  const previousSimulation=$("pastSimulations").value;
+  options("pastSimulations",[{id:""},...[...(p.simulations||[])].reverse()],r=>r.id?fmtTime(r.created)+": "+r.failed.join(", ")+" fails, "+r.affected.length+" down":"Choose a recorded simulation",r=>r.id);
+  if([...$("pastSimulations").options].some(o=>o.value===previousSimulation))$("pastSimulations").value=previousSimulation;
   if(p.snapshots.length&&!p.snapshots.some(s=>s.id===previousSnapshot))$("snapshots").value=p.snapshots[p.snapshots.length-1].id;
   options("failedAsset",[...p.assets].sort((a,b)=>b.criticality-a.criticality||a.hostname.localeCompare(b.hostname)),r=>r.hostname+" ("+r.asset_id+", C"+r.criticality+")",r=>r.asset_id);
   options("failedAsset2",[{asset_id:"",hostname:"None",criticality:0},...[...p.assets].sort((a,b)=>a.hostname.localeCompare(b.hostname))],r=>r.asset_id?r.hostname+" ("+r.asset_id+")":"None",r=>r.asset_id);
@@ -133,7 +138,8 @@ async function refresh(){
 }
 async function connectSession(){
   await loadProjects();
-  templates=await api("/lab-templates");
+  // Quick drills are retired (ADR-0013); the catalogue may already be gone (410).
+  templates=await api("/lab-templates").catch(()=>({}));
   options("templates",Object.entries(templates),r=>r[1].title,r=>r[0]);
   trainingCatalog=await api("/training/catalog");
   options("missionTemplates",trainingCatalog.missions,r=>r.title,r=>r.id);
@@ -145,7 +151,7 @@ bind("connect",async()=>{if(typeof clearBrowserSession==="function")clearBrowser
 $("signinForm").addEventListener("submit",e=>{e.preventDefault();$("connect").click()});
 $("signOut").addEventListener("click",()=>{if(!$("sessionLogout").hidden){$("sessionLogout").click();return}token="";location.replace(location.origin+"/")});
 function resetProjectView(){
-  lastImpact=null;queueCache=null;staleSnapshots=new Set();$("failedAsset2").value="";
+  lastImpact=null;queueCache=null;$("failedAsset2").value="";
   for(const id of ["question","labResult","missionStage","recoveryStage","patchTable","exposureSummary","impactResult","nodeDetail","assetsResult","relationsResult","componentsResult","intelResult","correlationResult","architectureResults","reportView","graph","inventoryMap"])$(id).replaceChildren();
   if(typeof advancedClear==="function")advancedClear();
   if(typeof inventoryReset==="function")inventoryReset();
@@ -172,7 +178,8 @@ function importResult(root,r,noun){
   if(r.errors.length)root.append(simpleTable(r.errors.slice(0,100),["row","error"],["Row","Problem"]));
   if(r.preview?.length){const d=el("details"),s=el("summary","Preview of first "+r.preview.length+" rows");d.append(s,simpleTable(r.preview,Object.keys(r.preview[0])));root.append(d)}
 }
-async function csvImport(fileId,path,result,commit,noun){let f=await file(fileId);let r=await api(endpoint(path),"POST",{text:await f.text(),commit});importResult($(result),r,noun);if(r.committed){markModelChanged();await refresh()}}
+/* A commit names the model revision on screen, so a stale import is refused (409) instead of overwriting another edit. */
+async function csvImport(fileId,path,result,commit,noun){let f=await file(fileId);let r=await api(endpoint(path),"POST",{text:await f.text(),commit,revision:commit?(project?.revision||""):""});importResult($(result),r,noun);if(r.committed){markModelChanged();await refresh()}}
 bind("previewAssets",()=>csvImport("assetsFile","/assets/import","assetsResult",false,"asset"));bind("commitAssets",()=>csvImport("assetsFile","/assets/import","assetsResult",true,"asset"));
 bind("previewRelations",()=>csvImport("relationsFile","/relationships/import","relationsResult",false,"relationship"));bind("commitRelations",()=>csvImport("relationsFile","/relationships/import","relationsResult",true,"relationship"));
 bind("previewComponents",()=>csvImport("componentsFile","/components/import","componentsResult",false,"component"));
@@ -181,32 +188,43 @@ bind("importAdvisories",async()=>{let f=await file("advisoryFile");let data;try{
 
 /* ---------- Impact ---------- */
 bind("snapshot",async()=>{const r=await api(endpoint("/snapshots"),"POST");await refresh();$("snapshots").value=r.id});
+/* Every name, criticality, zone and link in a result comes from the snapshot it was computed on (r.model),
+   never from the current project (audit A12). */
 function impactView(r){
   const root=$("impactResult");root.replaceChildren();
-  const failed=r.failed.map(assetName).join(" and "),verb=r.failed.length>1?"fail":"fails",others=r.affected.filter(a=>!r.failed.includes(a)),crit=r.critical_affected.filter(a=>!r.failed.includes(a));
+  const model=r.model||{assets:[],relationships:[]},byId=new Map(model.assets.map(a=>[a.asset_id,a]));
+  const nameOf=id=>byId.get(id)?.hostname||id;
+  const failed=r.failed.map(nameOf).join(" and "),verb=r.failed.length>1?"fail":"fails",others=r.affected.filter(a=>!r.failed.includes(a)),crit=r.critical_affected.filter(a=>!r.failed.includes(a));
   const exhausted=r.redundancy?.exhausted||{},reduced=r.redundancy?.reduced||[];
   const kept=new Set(reduced.map(x=>x.asset_id)).size,tail=kept?" "+kept+" more keep"+(kept===1?"s":"")+" running on reduced redundancy.":"";
+  if(r.model_status!=="current")root.append(notice(r.model_status==="snapshot_deleted"?"The snapshot of this result was deleted; names and links cannot be shown.":"Historical result. The model has changed since this snapshot. Names, criticality, zones and links below are the snapshot's, as simulated; save a new snapshot to simulate the current model.","warn"));
   root.append(notice(others.length?"If "+failed+" "+verb+", "+others.length+" dependent asset"+(others.length===1?"":"s")+" go"+(others.length===1?"es":"")+" down"+(crit.length?", including "+crit.length+" with criticality 4–5.":".")+tail:"If "+failed+" "+verb+", no other modeled asset goes down."+tail,others.length?(crit.length?"bad":"warn"):reduced.length?"warn":"ok"));
   if(others.length){
-    const rows=others.map(a=>{const x=project?.assets.find(y=>y.asset_id===a),g=exhausted[a];return {asset:assetName(a),criticality:x?x.criticality:"",zone:x?x.zone:"",path:(r.paths[a]||[]).map(assetName).join(" → ")+(g?" (every member of group "+g.group+" is down: "+g.members.map(assetName).join(", ")+")":"")}}).sort((a,b)=>(b.criticality||0)-(a.criticality||0));
-    root.append(simpleTable(rows,["asset","criticality","zone","path"],["Affected asset","Criticality","Zone","Failure path"]));
+    const rows=others.map(a=>{const x=byId.get(a),g=exhausted[a];return {asset:nameOf(a),criticality:x?x.criticality:"",zone:x?x.zone:"",path:(r.paths[a]||[]).map(nameOf).join(" → ")+(g?" (every member of group "+g.group+" is down: "+g.members.map(nameOf).join(", ")+")":"")}}).sort((a,b)=>(b.criticality||0)-(a.criticality||0));
+    const t=simpleTable(rows,["asset","criticality","zone","path"],["Affected asset","Criticality","Zone","Failure path"]);t.id="impactTable";root.append(t);
   }
   if(reduced.length){
     root.append(el("h3","Running on reduced redundancy"));
-    root.append(simpleTable(reduced.map(x=>({asset:assetName(x.asset_id),group:x.group,down:x.unavailable.map(assetName).join(", "),up:x.available.map(assetName).join(", ")})),["asset","group","down","up"],["Asset","Redundancy group","Members down","Members still available"]));
+    root.append(simpleTable(reduced.map(x=>({asset:nameOf(x.asset_id),group:x.group,down:x.unavailable.map(nameOf).join(", "),up:x.available.map(nameOf).join(", ")})),["asset","group","down","up"],["Asset","Redundancy group","Members down","Members still available"]));
     root.append(el("p","These assets stay up only while the remaining members hold. A further failure in the group takes them down.","hint"));
   }
   const snap=project?.snapshots.find(s=>s.id===r.snapshot_id);
-  root.append(el("p","Simulated on the snapshot saved "+(snap?fmtTime(snap.created):"earlier")+(staleSnapshots.has(r.snapshot_id)?". The inventory has changed since then; save a new snapshot to include the changes.":"."),staleSnapshots.has(r.snapshot_id)?"notice warn":"hint"),el("p",r.assumptions.join(" "),"hint"),rawDetails(r));
+  root.append(el("p","Simulated "+fmtTime(r.created)+" on the snapshot saved "+(snap?fmtTime(snap.created):"earlier")+" (content "+String(r.snapshot_digest||"").slice(7,19)+").","hint"),el("p",r.assumptions.join(" "),"hint"),rawDetails(r));
 }
 bind("simulate",async()=>{
   if(!$("snapshots").value)throw Error("Save a snapshot first");
   const failed=[...new Set([$("failedAsset").value,$("failedAsset2").value].filter(Boolean))];
   const owner=pid,r=await api(endpoint("/simulations"),"POST",{snapshot_id:$("snapshots").value,failed});
   if(pid!==owner)return;
-  lastImpact=r;impactView(r);await refresh();
+  lastImpact=r;impactView(r);await refresh();$("pastSimulations").value=r.id;
 });
-function drawGraph(){if(!project||$("impact").hidden)return;CyberGraph.render($("graph"),project,$("graphZone").value,$("graphSearch").value,a=>{show("nodeDetail",a);$("failedAsset").value=a.asset_id},lastImpact,{group:$("graphGroup").value})}
+bind("openSimulation",async()=>{
+  const id=$("pastSimulations").value;if(!id)throw Error("Choose a recorded simulation");
+  const owner=pid,r=await api(endpoint("/simulations/"+encodeURIComponent(id)));
+  if(pid!==owner)return;
+  lastImpact=r;impactView(r);drawGraph();
+});
+function drawGraph(){if(!project||$("impact").hidden)return;const shown=lastImpact?.model?{assets:lastImpact.model.assets,relationships:lastImpact.model.relationships}:project;CyberGraph.render($("graph"),shown,$("graphZone").value,$("graphSearch").value,a=>{show("nodeDetail",a);$("failedAsset").value=a.asset_id},lastImpact,{group:$("graphGroup").value})}
 $("graphZone").addEventListener("change",drawGraph);
 $("graphGroup").addEventListener("change",drawGraph);
 $("graphSearch").addEventListener("input",drawGraph);
