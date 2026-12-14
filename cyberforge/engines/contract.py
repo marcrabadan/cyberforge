@@ -12,6 +12,10 @@ class Engine:
     capabilities = frozenset()
     def answer(self, check, baseline, candidate, params):
         raise NotImplementedError
+    @property
+    def digest(self):
+        """Identity of the engine build for cache keys (AC-1.32)."""
+        return self.name + "@" + self.version
 
 class LogicalEngine(Engine):
     from . import logical as _logical
@@ -22,6 +26,7 @@ class LogicalEngine(Engine):
 class Registry:
     def __init__(self, engines=()):
         self.engines = {}
+        self.versions = {}   # every (name, version) ever registered in this process, for pinned runs (AC-1.37)
         for e in engines:
             self.register(e)
     def register(self, engine):
@@ -29,10 +34,18 @@ class Registry:
         if clash:
             raise ValueError("Capability already provided: " + ", ".join(sorted(clash)))
         self.engines[engine.name] = engine
+        self.versions[(engine.name, engine.version)] = engine
     def unregister(self, name):
         self.engines.pop(name, None)
     def provider(self, capability):
         return next((e for e in self.engines.values() if capability in e.capabilities), None)
+    def resolve(self, capability, pins):
+        """The engine a pinned run must use for ``capability``: the pinned version of the engine that provided it
+        when the run was planned, even after a newer version was registered. None when that version is gone."""
+        for (name, version), engine in self.versions.items():
+            if pins.get(name) == version and capability in engine.capabilities:
+                return engine
+        return None
     def pinned(self):
         """Versions for the run envelope; a run uses these for its whole life (AC-1.37)."""
         return {e.name: e.version for e in self.engines.values()}

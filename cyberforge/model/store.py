@@ -217,14 +217,18 @@ class ModelStore:
         return None
 
     # ---- the write path ------------------------------------------------------------------
-    def commit(self, ws, ops, *, author, expected_head, branch="main", idempotency_key=None):
+    def commit(self, ws, ops, *, author, expected_head, branch="main", idempotency_key=None, crash=None):
         """Materialize one change set in one transaction.
 
         Returns {"status": "committed", "revision", "manifest_id", ...} or {"status": "empty-change-set"}
         when the result equals the base manifest (no revision, no manifest, AC-1.1). Raises HeadMoved
         when the branch head is not ``expected_head`` (AC-1.2) and entities.ValidationFailed with
         entity-level errors when the prospective model is invalid. A retry with the same idempotency
-        key returns the first outcome."""
+        key returns the first outcome.
+
+        ``crash`` is a test hook for AC-1.34: ``crash(point)`` is called at "after-content" (entity versions
+        written), "mid-transaction" (revision inserted, branch not yet moved) and "before-commit"; raising
+        there rolls the whole transaction back."""
         if not isinstance(ops, list) or not ops:
             raise E.ValidationFailed([{"entity": "*", "kind": "change_set", "error": "A change set needs at least one operation"}])
         idempotency_key = idempotency_key or str(uuid.uuid4())
@@ -259,6 +263,8 @@ class ModelStore:
                 if entries.get(k) != new_entries[k]:
                     c.execute("INSERT INTO model.entity_version(workspace,digest,body) VALUES (%s,%s,%s::jsonb) ON CONFLICT DO NOTHING",
                               (ws, new_entries[k], canon(e)))
+            if crash:
+                crash("after-content")
             grouped = {}
             for k, v in new_entries.items():
                 grouped.setdefault(bucket(k), {})[k] = v
@@ -286,10 +292,14 @@ class ModelStore:
             rdig = revision_digest(base["revision_digest"] if base else None, rid, manifest_id, cs_digest, author, created.isoformat())
             c.execute("INSERT INTO model.revision(workspace,id,parent,manifest_id,change_set,author,created_at,revision_digest) "
                       "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)", (ws, rid, current, manifest_id, csid, author, created, rdig))
+            if crash:
+                crash("mid-transaction")
             if row:
                 c.execute("UPDATE model.branch SET head=%s WHERE workspace=%s AND name=%s", (rid, ws, branch))
             else:
                 c.execute("INSERT INTO model.branch(workspace,name,head) VALUES (%s,%s,%s)", (ws, branch, rid))
+            if crash:
+                crash("before-commit")
         return {"status": "committed", "revision": str(rid), "manifest_id": manifest_id, "parent": current,
                 "change_set": str(csid), "entities": len(new_entries)}
 

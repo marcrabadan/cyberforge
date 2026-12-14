@@ -43,3 +43,29 @@ UNKNOWN inputs it matches the F1 oracle; a partial sweep under a budget is `NOT_
 `allow_incomplete`, aggregates to `INCOMPLETE` with exit code 3 (the API and CLI parts of AC-1.15/1.16 come with slice 6).
 The aggregate is computed by the Phase 4 total verdict function (`cyberforge/twin/verdict.py`, frozen truth table
 T01 – T22).
+
+Review follow-up (PR 16): `service.impact` sweeps every candidate asset, so a provider that the change adds is checked
+too (a provider absent from the baseline had no baseline impact). An engine timeout returns at the deadline without
+waiting for the engine. Both have regression tests that fail on the earlier code.
+
+## Slice 3: validation runs as fenced jobs, engine cache, pinning, cancellation (`cyberforge/validation/jobs.py`)
+
+Runs and jobs use the Phase 4 fenced worker (`cyberforge/twin/worker.py`): sealed plan, attempt fencing under row locks,
+one terminal compare-and-set, workspace row-level security. Slice 3 adds the run envelope and an engine cache whose
+entries are written inside the same fenced publication, and it connects the worker to the model store and the engine
+registry.
+
+| AC | Result | Evidence (`tests/test_inc1_jobs.py`, PostgreSQL 16) |
+|---|---|---|
+| AC-1.9 | **PASS.** A worker killed after answering and before publishing leaves its job claimed; after lease expiry a second worker re-claims it (attempt 2) and each question has exactly one result. Five idle cycles leave every run, job, result, event, cache and conflict row unchanged. | `test_ac_1_9_…` |
+| AC-1.13 | **PASS.** Two revisions with the same manifest: the second run's five checks are cache hits (the engine is not called), each envelope carries its own `revision_id` and the shared `manifest_id`, and the results are equal. | `test_ac_1_13_…` |
+| AC-1.32 | **PASS.** Identical manifests in two tenants give no cross-tenant hit. Within a tenant, a changed vendor-profile version, assumption override, seed or engine version misses, and an unchanged input set hits (`envelope.cache_hits`). | `test_ac_1_32_…` |
+| AC-1.34 | **PASS.** A crash after content is written, mid-transaction (revision inserted, branch not moved) or just before commit leaves no revision and no content. The retry with the same idempotency key creates exactly one revision, and a further retry, standing in for a job that died before settling, returns the same revision ID. The branch CAS is in the revision's transaction. | `test_ac_1_34_…` |
+| AC-1.35 | **PASS.** With a budget of 60 over 100 assets and no violation, `spof.delta` reads `NOT_EVALUATED (partial 60/100)` and the aggregate is `INCOMPLETE`. A violation at the 11th asset is `FAIL` with a witness naming it. | `test_ac_1_35_…` |
+| AC-1.36 | **PASS (validation part).** Cancelling after two answered checks keeps them, marks the other three `NOT_EVALUATED (cancelled)`, seals `CANCELLED` with `INCOMPLETE`, and a later worker publishes nothing. With a gating FAIL already stored, the cancelled run is `FAIL`. The scenario checkpoint clause comes with the temporal kernel (slice 5). | `test_ac_1_36_…` |
+| AC-1.37 | **PASS.** Registering a newer engine version during a run does not change the version the run uses (every result names the pinned version, and the new engine is never called). A run planned afterwards pins the new version. A process that no longer has the pinned version answers `NOT_EVALUATED (pinned engine version unavailable)`. | `test_ac_1_37_…` |
+| AC-1.45 | **PASS (product runs).** 25 races between finishing and cancelling a run each leave exactly one terminal record, and the report equals the seal. The truth table T01 – T22 is covered by the Phase 4 suites on the same aggregator. API, CLI and webhook projections come with slice 6. | `test_ac_1_45_…` |
+| AC-1.46 | **PASS (cache part added).** An attempt whose lease expired and was re-claimed is refused and writes no result and no cache entry. The other fencing cases are covered by the Phase 4 worker suites on the same tables. | `test_ac_1_46_…` |
+
+Engine failures are never cached, so a later run tries again. A NOT_APPLICABLE answer whose scope proof differs from
+the plan is stored as `NOT_EVALUATED`.

@@ -19,7 +19,7 @@ from .verdict import aggregate, effective, validate_plan
 TERMINAL = {"COMPLETED", "CANCELLED", "ERROR"}
 
 
-def create_run(twin, ws, actor, plan, payloads=None):
+def create_run(twin, ws, actor, plan, payloads=None, envelope=None):
     questions = validate_plan(plan)
     rid = uuid.uuid4()
     with twin.tx(ws) as c:
@@ -30,6 +30,8 @@ def create_run(twin, ws, actor, plan, payloads=None):
         for q in questions:
             c.execute("INSERT INTO twin.job(workspace,id,run,question,epoch,payload,state,actor) VALUES (%s,%s,%s,%s,0,%s::jsonb,'QUEUED',%s)",
                       (ws, uuid.uuid4(), rid, q, canon((payloads or {}).get(q, {})), actor))
+        if envelope is not None:
+            c.execute("INSERT INTO twin.run_envelope(workspace,run,envelope) VALUES (%s,%s,%s::jsonb)", (ws, rid, canon(envelope)))
     return str(rid)
 
 
@@ -72,8 +74,11 @@ def claim(twin, ws, worker, lease_s=30, question=None, run=None):
 
 
 def publish(twin, ws, job_id, attempt, *, verdict, witness=None, evaluated=None, total=None, digest=None,
-            scope_proof=None, body=None, fail_before_commit=None):
-    """Fenced publication. Returns 'accepted', 'duplicate', 'conflict' or 'rejected:<reason>'."""
+            scope_proof=None, body=None, fail_before_commit=None, cache=None):
+    """Fenced publication. Returns 'accepted', 'duplicate', 'conflict' or 'rejected:<reason>'.
+
+    ``cache=(key, body)`` stores an engine-cache entry in the same fenced transaction, so a stale attempt
+    can publish no cache entry either (AC-1.46)."""
     with twin.tx(ws) as c:
         j = c.execute("SELECT run, question, epoch, state, attempt, actor FROM twin.job WHERE workspace=%s AND id=%s FOR UPDATE",
                       (ws, job_id)).fetchone()
@@ -109,6 +114,9 @@ def publish(twin, ws, job_id, attempt, *, verdict, witness=None, evaluated=None,
         c.execute("""INSERT INTO twin.result(workspace,run,question,epoch,verdict,digest,witness,evaluated,total,attempt,body,scope_proof)
                      VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)""",
                   (ws, run, question, epoch, verdict, digest, witness, evaluated, total, attempt, canon(body or {}), scope_proof))
+        if cache is not None:
+            c.execute("INSERT INTO twin.engine_cache(workspace,key,body,run,attempt) VALUES (%s,%s,%s::jsonb,%s,%s) ON CONFLICT DO NOTHING",
+                      (ws, cache[0], canon(cache[1]), run, attempt))
         if fail_before_commit:
             fail_before_commit()          # crash-point injection for E11: raises, the transaction rolls back
         c.execute("UPDATE twin.job SET state='DONE' WHERE workspace=%s AND id=%s", (ws, job_id))
