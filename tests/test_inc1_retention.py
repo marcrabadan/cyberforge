@@ -187,6 +187,53 @@ class Retention(unittest.TestCase):
         self.assertEqual(set(self.models.read(w1, r1["revision"])), {"asset:same"})
         self.assertEqual(self.counts(w2), {"revision": 0, "manifest": 0, "manifest_page": 0, "entity_version": 0})
 
+    # ------------------------------------------------------------------ PR 24 review follow-ups
+    def test_an_idempotent_retry_keeps_its_outcome_after_the_revision_is_collected(self):
+        w = self.ws()
+        base = self.models.commit(w, [asset("a")], author="ed", expected_head=None)["revision"]
+        self.models.fork(w, "scratch", base)
+        first = self.models.commit(w, [asset("s")], author="ed", expected_head=base, branch="scratch", idempotency_key="k-1")
+        R.retire_branch(self.admin, w, "scratch")
+        with patch.dict(os.environ, {R.GATE: "1"}):
+            self.assertEqual(R.sweep(self.admin, w)["revisions"], [first["revision"]])
+        again = self.models.commit(w, [asset("s")], author="ed", expected_head=base, branch="scratch", idempotency_key="k-1")
+        self.assertEqual((again["status"], again["revision"], again.get("collected")), ("committed", first["revision"], True))
+
+    def test_a_run_submitted_during_a_sweep_pins_its_revisions(self):
+        from cyberforge.twin import worker as W
+        from cyberforge.validation import jobs
+        w = self.ws()
+        base = self.models.commit(w, [asset("a")], author="ed", expected_head=None)["revision"]
+        self.models.fork(w, "scratch", base)
+        tip = self.models.commit(w, [asset("s")], author="ed", expected_head=base, branch="scratch")["revision"]
+        R.retire_branch(self.admin, w, "scratch")
+        swept, real = {}, W.create_run
+
+        def run_sweep():
+            with patch.dict(os.environ, {R.GATE: "1"}):
+                a = T.owner_admin(OWNER)
+                try:
+                    swept["report"] = R.sweep(a, w)
+                finally:
+                    a.close()
+
+        def create_run(*args, **kw):
+            # The revisions are read; the envelope (their pin) is not published yet. A sweep starts now.
+            t = threading.Thread(target=run_sweep)
+            swept["thread"] = t
+            t.start()
+            t.join(1.0)
+            swept["finished_before_pin"] = not t.is_alive()
+            return real(*args, **kw)
+
+        with patch.object(W, "create_run", side_effect=create_run):
+            run = jobs.submit(self.twin, self.models, w, "ed", tip, baseline=base)
+        swept["thread"].join(10)
+        self.assertFalse(swept["finished_before_pin"], "the sweep ran between reading the revisions and pinning them")
+        self.assertEqual(swept["report"]["revisions"], [])
+        jobs.drain(self.twin, self.models, w, "w")
+        self.assertIn("aggregate", jobs.report(self.twin, w, run))
+
 
 if __name__ == "__main__":
     unittest.main()
