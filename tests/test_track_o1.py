@@ -58,6 +58,7 @@ ROUTES = [  # (method, path template, body, mutating)
     ("POST", "/runs/{run}/reproduce", None, True),
     ("GET", "/revisions/{rev}/export", None, False),
     ("GET", "/diff?base={rev}&candidate={rev}", None, False),
+    ("GET", "/revisions/{rev}/exposure?fixed_version=1", None, False),
 ]
 
 
