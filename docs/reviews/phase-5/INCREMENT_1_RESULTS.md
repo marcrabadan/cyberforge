@@ -127,3 +127,19 @@ workspace is a 404). The CLI exits with the sealed aggregate's code.
 The Workbench UI parts of these criteria wait for D-04 (E08 human trials).
 
 **PR 20 review follow-up.** Four findings were real and are fixed, each with a regression test shown failing first: every `/api/v2` change route now requires a workspace grant (none or revoked answers 404, and a viewer grant caps the caller at viewer), matching `twin.authz` and the worker's C13 checks; read-only callers are refused per action in `Changes`, not by the shared dependency, so every denied change action is audited; a malformed or zone-less `expires_at` is a 422 refusal, not a 500; and `record` now holds the base and change branch writer locks (`ModelStore.hold`) and the change row lock while it checks that the latest decision's binding equals the current one and writes the record, so no head can move between the freshness check and the record.
+
+## Track O-2: keyed redaction with key custody (`cyberforge/redaction_keys.py`)
+
+Phase 4 delivered the token format and redaction rules (`cyberforge/twin/redaction.py`, E10). Its keys were derived
+from one master key, so a deleted workspace's keys could always be derived again. O-2 replaces that derivation with
+custody: each (workspace, epoch) gets a random key, stored only wrapped (AES-256-GCM, with workspace and epoch as
+associated data) under a redaction KEK that only the ingest worker mounts.
+
+| AC | Result | Evidence (`tests/test_track_o2.py`, PostgreSQL 16) |
+|---|---|---|
+| AC-2.7 | **PASS (stored, logged and queued data).** After ingesting the Phase 4 canary configurations into blobs and a job payload, no canary appears in any row of any workspace-scoped table or in the captured logs. Redacted configs keep their line count and redact exactly the canary lines. Batfish snapshot files come with Increment 2. | `test_ac_2_7_…` |
+| AC-2.11 | **PASS.** With every row of the workspace but no KEK, an attacker who has the true secrets cannot match any token. The attempts use SHA-256, prefixed SHA-256 and HMAC keyed with every value in the dump. With the unwrapped key the same attacker matches every token (positive control). | `test_ac_2_11_…` |
+| AC-2.12 | **PASS.** The same secret in one workspace and epoch gives identical tokens, a different secret gives a different token, and another workspace gives a different token. | `test_ac_2_12_…` |
+| AC-2.13 | **PASS (static check and runtime probe).** The API modules neither import the custody module nor name the KEK variable. Custody refuses to start without the KEK file or with a KEK equal to the data KEK. The runtime role cannot update wrapped keys. Each unwrap writes an audit row with workspace, epoch and job. | `test_ac_2_13_…` |
+| AC-2.14 | **PASS.** After rotation new imports use epoch 2, and comparing tokens across epochs answers `UNKNOWN (different redaction epochs)`. | `test_ac_2_14_…` |
+| AC-2.15 | **PASS (database part).** Workspace deletion erases every wrapped key and nonce, and no key can be unwrapped for any of its epochs afterwards. Making a restored pre-deletion backup undecryptable needs KEK versioning in a KMS (AC-O.15), which is deployment work. | `test_ac_2_15_…` |
