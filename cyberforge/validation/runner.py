@@ -10,7 +10,7 @@
 The job queue, fencing and sealing in the database are slice 3; this runner is their in-process core."""
 from ..engines import contract, logical
 from ..twin import verdict as V
-from . import profiles
+from . import profiles, scoping
 
 class ProfileNotRunnable(Exception):
     def __init__(self, missing):
@@ -32,33 +32,44 @@ def scope(check, baseline, candidate):
     if check == "lint.anti_affinity":
         n = sum(1 for e in candidate.values() if e["kind"] == "constraint")
         return (n, None) if n else (0, "no constraints declared")
+    if scoping.is_network_scoped(check):
+        return scoping.network_scope(baseline, candidate)
     return 1, None
 
-def preflight(profile, registry):
+def preflight(profile, registry, scopes=None):
+    """Missing capabilities of the applicable gating checks (CHANGE_VALIDATION §4.3). A check whose scope the planner
+    proved empty (``scopes[check] == (0, proof)``) needs no engine: it is NOT_APPLICABLE whatever is installed."""
+    scopes = scopes or {}
     return [{"check": c["id"], "capability": c["id"], "min_fidelity": c.get("min_fidelity", "F1")}
-            for c in profile if c["gating"] and registry.provider(c["id"]) is None]
+            for c in profile if c["gating"] and registry.provider(c["id"]) is None
+            and not (scopes.get(c["id"], (1, None))[0] == 0 and scopes.get(c["id"], (1, None))[1])]
 
 def validate(baseline, candidate, profile_id="service-change", version=1, *, registry=None, allow_incomplete=False, budget=None, timeout=None):
     registry = registry or contract.DEFAULT
     profile = profiles.get(profile_id, version)
-    missing = preflight(profile, registry)
+    scopes = {c["id"]: scope(c["id"], baseline, candidate) for c in profile}
+    missing = preflight(profile, registry, scopes)
     if missing and not allow_incomplete:
         raise ProfileNotRunnable(missing)
     pinned = registry.pinned()
     plan, results, details = [], {}, {}
     for c in profile:
-        total, proof = scope(c["id"], baseline, candidate)
+        total, proof = scopes[c["id"]]
         q = {"id": c["id"], "total": total}
         if proof:
             q["scope_proof"] = proof
         plan.append({"id": c["id"], "gating": c["gating"], "questions": [q]})
         engine = registry.provider(c["id"])
-        r = contract.invoke(engine, c["id"], baseline, candidate, {"budget": budget}, timeout=timeout)
+        if engine is None and total == 0 and proof:
+            # The planner proved the scope empty: nothing to evaluate, with or without an engine (AC-1.22).
+            r = {"verdict": "NOT_APPLICABLE", "evaluated": 0, "total": 0, "scope_proof": proof}
+        else:
+            r = contract.invoke(engine, c["id"], baseline, candidate, {"budget": budget}, timeout=timeout)
         if r["verdict"] == "NOT_APPLICABLE" and r.get("scope_proof") != proof:
             r = {"verdict": "NOT_EVALUATED", "evaluated": 0, "total": total, "reason": "scope proof does not match the plan"}
         r = {**r, "total": total} if r["verdict"] == "NOT_EVALUATED" else r
         results[c["id"]] = r
-        details[c["id"]] = {"engine": engine.name if engine else None, "reason": r.get("reason"), "witness": r.get("witness"),
+        details[c["id"]] = {"engine": engine.name if engine else None, "reason": r.get("reason") or r.get("scope_proof"), "witness": r.get("witness"),
                             "evaluated": r.get("evaluated"), "total": total, "gating": c["gating"]}
     agg = V.aggregate(plan, "COMPLETED", results, set())
     checks = {k: {"verdict": v, **details[k]} for k, v in agg["checks"].items()}

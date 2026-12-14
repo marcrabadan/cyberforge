@@ -166,3 +166,29 @@ adds the AC-O.1 matrix.
 The legacy `/api` routes keep their project ACL model (Phase 2, `organization.role`) and are not customer-data paths
 under ADR-0013. Deprovisioning in the matrix is simulated at the provisioning check; the SCIM lifecycle itself is
 covered by the Phase 2 SCIM tests.
+
+## Slice 7: conservative scoping of network-scoped checks (`cyberforge/validation/scoping.py`)
+
+A network-scoped check (`reachability.*`) is `NOT_APPLICABLE` only when the planner proves that the change cannot touch
+the network. That holds when every changed entity is an existing, non-network asset whose changed attributes are all
+host-local (installed software, ownership, criticality), or an invariant or constraint. Any of these makes the check
+applicable:
+
+- an added or removed asset;
+- any change to a network-layer asset;
+- a change to a host's type, zone, addresses or VLAN;
+- any relationship change other than a `depends_on` between two non-network assets.
+
+The proof names what the change touched and is the check's listed reason, in the in-process runner and in the sealed
+run report. A planned empty scope is `NOT_APPLICABLE` even while the check's engine is not installed, because there is
+nothing to evaluate.
+
+| AC | Result | Evidence (`tests/test_inc1_scoping.py`) |
+|---|---|---|
+| AC-1.22 | **PASS (F1 model).** A host package change (`software_version`) makes `reachability.declared_flows` `NOT_APPLICABLE`, with the reason naming the entity and attribute, on both the runner and the job path. A firewall config change, or a host's zone, address or VLAN change, makes it applicable. So do a new segment, a removed host, a new link and a dependency on a network asset. A profile whose gating checks are all `NOT_APPLICABLE` aggregates to `INCOMPLETE` (exit 3). The negative control without the planner change fails three tests. | `AC_1_22`, `AC_1_22_Jobs` |
+
+The F2 entity kinds (`Interface`, `Vlan`, `Zone`, device configuration) arrive in Increment 2. Until then, the network
+assets and the network attributes of hosts stand in for them, and AC-1.47 (a broken transit flow is `FAIL`, never
+`NOT_APPLICABLE`) needs the F2 engine.
+
+**PR 23 review follow-up.** One finding was real and is fixed, with a regression test shown failing first. Preflight now runs after scoping, in both the runner and the job path. It asks for engines only for applicable gating checks (CHANGE_VALIDATION §4.3). As a result, a host package change validates under `network-change` without `allow_incomplete`, with `reachability.declared_flows` `NOT_APPLICABLE`, and a firewall change is still refused with `422 profile-not-runnable`.
