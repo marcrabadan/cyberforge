@@ -88,12 +88,14 @@ def answer(check, baseline, candidate, budget=None):
         return {"verdict": "PASS", "evaluated": len(c.ids), "total": len(c.ids)}
     if check == "service.impact":
         # A critical asset that survived a single failure in the baseline must survive it in the candidate.
+        # Every candidate asset is a failure to sweep, including providers the change adds: a provider absent
+        # from the baseline had no baseline impact, so anything it now takes down is new.
         crit = [a for a in c.critical() if b is None or a in b.by_id]
-        failures = sorted(set(c.ids) & set(b.ids)) if b else c.ids
+        failures = sorted(c.ids)
         limit = len(failures) if budget is None else min(budget, len(failures))
         for n, f in enumerate(failures[:limit]):
             now = c.state({f: DOWN})
-            before = b.state({f: DOWN})["paths"] if b else {}
+            before = b.state({f: DOWN})["paths"] if b and f in b.by_id else {}
             for t in crit:
                 if t != f and t in now["paths"] and t not in before:
                     return {"verdict": "FAIL", "evaluated": n + 1, "total": len(failures),

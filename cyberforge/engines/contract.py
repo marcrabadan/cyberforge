@@ -4,7 +4,7 @@ An engine declares a name, a version and the capabilities (check IDs) it answers
 table compiled into the release (no plugin loading, Phase 4 simplification). The orchestrator never calls an
 engine directly: ``invoke`` maps every engine failure to ``NOT_EVALUATED (engine-failure: ...)``, never to
 PASS or UNKNOWN."""
-import concurrent.futures
+import threading
 
 class Engine:
     name = "engine"
@@ -51,12 +51,8 @@ def invoke(engine, check, baseline, candidate, params, timeout=None):
     def call():
         return engine.answer(check, baseline, candidate, params)
     try:
-        if timeout is None:
-            r = call()
-        else:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-                r = pool.submit(call).result(timeout=timeout)
-    except concurrent.futures.TimeoutError:
+        r = call() if timeout is None else _bounded(call, timeout)
+    except TimeoutError:
         return _failed("timeout")
     except MemoryError:
         return _failed("oom")
@@ -67,6 +63,24 @@ def invoke(engine, check, baseline, candidate, params, timeout=None):
     if not isinstance(r, dict) or r.get("verdict") not in ("PASS", "FAIL", "UNKNOWN", "NOT_EVALUATED", "NOT_APPLICABLE"):
         return _failed("malformed")
     return r
+
+def _bounded(fn, timeout):
+    """Run ``fn`` in a daemon thread and return at the deadline whether or not it finished. A timed-out engine
+    is abandoned, never awaited, so the caller's latency is bounded by ``timeout``."""
+    box = {}
+    def run():
+        try:
+            box["value"] = fn()
+        except BaseException as e:   # re-raised in the caller's thread
+            box["error"] = e
+    t = threading.Thread(target=run, name="engine-call", daemon=True)
+    t.start()
+    t.join(timeout)
+    if t.is_alive():
+        raise TimeoutError
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
 
 def _failed(kind):
     return {"verdict": "NOT_EVALUATED", "evaluated": 0, "total": 0, "reason": FAILURES[kind]}

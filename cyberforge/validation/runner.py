@@ -25,8 +25,7 @@ def scope(check, baseline, candidate):
     if check == "spof.delta":
         return (len(m.ids), None) if m.ids else (0, "empty model")
     if check == "service.impact":
-        failures = sorted(set(m.ids) & set(logical.Model(baseline).ids)) if baseline is not None else m.ids
-        return (len(failures), None) if failures else (0, "no asset exists in both baseline and candidate")
+        return (len(m.ids), None) if m.ids else (0, "empty model")
     if check == "invariants":
         n = sum(1 for e in candidate.values() if e["kind"] == "invariant")
         return (n, None) if n else (0, "no invariants declared")

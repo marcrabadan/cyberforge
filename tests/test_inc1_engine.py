@@ -127,6 +127,17 @@ class FakeEngine(contract.Engine):
         if self.mode == "malformed": return {"verdict": "MAYBE"}
         return {"verdict": "PASS", "evaluated": 1, "total": 1}
 
+class NewProvider(unittest.TestCase):
+    def test_service_impact_sweeps_a_provider_the_candidate_adds(self):
+        """Replacing redundant providers with one new mandatory provider is a gating FAIL, not PASS."""
+        base = model(asset("svc", "service", 5), asset("a"), asset("b"), rel("svc", "a", group="pool"), rel("svc", "b", group="pool"))
+        cand = model(asset("svc", "service", 5), asset("a"), asset("b"), asset("solo"), rel("svc", "solo"))
+        r = runner.validate(base, cand)
+        self.assertEqual(r["checks"]["service.impact"]["verdict"], "FAIL")
+        self.assertIn("solo", r["checks"]["service.impact"]["witness"])
+        self.assertEqual(r["checks"]["service.impact"]["total"], 4)
+        self.assertEqual(r["aggregate"], "FAIL")
+
 class Contract(unittest.TestCase):
     def setUp(self):
         from cyberforge.validation import profiles
@@ -155,6 +166,14 @@ class Contract(unittest.TestCase):
             self.assertEqual(r["checks"]["fake.check"]["verdict"], "NOT_EVALUATED", mode)
             self.assertTrue(r["checks"]["fake.check"]["reason"].startswith("engine-failure"), mode)
             self.assertEqual(r["aggregate"], "INCOMPLETE", mode)
+
+    def test_timeout_returns_at_the_deadline_without_waiting_for_the_engine(self):
+        cand = model(asset("a"))
+        reg = contract.Registry([contract.LogicalEngine(), FakeEngine("timeout")])   # the engine sleeps 2 s
+        started = time.monotonic()
+        r = runner.validate(None, cand, "fake-profile", 1, registry=reg, timeout=0.05)
+        self.assertLess(time.monotonic() - started, 1.0)
+        self.assertEqual(r["checks"]["fake.check"]["reason"], "engine-failure: timeout")
 
     def test_preflight_network_profile_names_missing_engine(self):
         cand = model(asset("a"))
