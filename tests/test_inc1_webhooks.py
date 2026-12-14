@@ -220,6 +220,23 @@ class Webhooks(unittest.TestCase):
         self.assertEqual(outbox.settle(self.svc.twin, self.ws, str(job["row"][0]), lease, False, job["attempt"], now=t0 + timedelta(seconds=32)),
                          "pending")
 
+    def test_the_scheduler_delivers_due_events_across_workspaces(self):
+        # Review follow-up: the deployed scheduler drains twin.outbox, not only the legacy project outbox.
+        self.propose([asset("extra")])
+        t0 = datetime.now(timezone.utc)
+        self.assertIn(self.ws, outbox.due_workspaces(self.svc.twin, now=t0, limit=100000))
+        delivered, failed = outbox.deliver_due(self.svc.twin, now=t0, transport=self.receiver.transport())
+        self.assertGreaterEqual(delivered, 1)
+        self.assertEqual(failed, 0)
+        self.assertEqual([e["status"] for e in outbox.events(self.svc.twin, self.ws)], ["sent"])
+        self.assertNotIn(self.ws, outbox.due_workspaces(self.svc.twin, now=t0, limit=100000))
+        self.assertTrue(self.receiver.got and all(g["valid"] for g in self.receiver.got))
+        # The scheduler's cycle runs the outbox pass.
+        from cyberforge import scheduler
+        with patch.object(outbox, "deliver_due", return_value=(0, 2)) as called, patch.object(scheduler.store, "list_projects", return_value=[]):
+            self.assertEqual(scheduler.cycle(t0), 2)
+        called.assert_called_once()
+
     # ------------------------------------------------------------------ signing, transactions, tenancy
     def test_signature_is_checked_by_the_receiver(self):
         self.propose([asset("extra")])

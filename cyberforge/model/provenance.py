@@ -53,8 +53,8 @@ def validate_via(ops):
         raise E.ValidationFailed(errors)
 
 
-def via_by_key(ops):
-    """{entity key: adapter} from a change set's operations; the last operation on an entity wins."""
+def ops_by_key(ops):
+    """{entity key: [operation, ...]} in change-set order."""
     out = {}
     for op in ops or []:
         if op.get("op") == "put":
@@ -62,23 +62,40 @@ def via_by_key(ops):
             k = E.key(str(ent.get("kind")), str(ent.get("id")))
         else:
             k = E.key(str(op.get("kind")), str(op.get("id")))
-        out[k] = op.get("via")
+        out.setdefault(k, []).append(op)
     return out
 
 
-def advance(state, key, before, after, stamp):
-    """Fold one entity change into ``state`` ({key: {group: stamp}}): every group whose values changed is stamped,
-    every other group keeps its stamp; a removed entity loses its provenance."""
+def via_by_group(key, before, ops, apply):
+    """{group: adapter} for one entity: replays the change set's operations on that entity in order, and each group
+    takes the ``via`` of the last operation that changed its values (review follow-up: one change set may hold
+    operations from several adapters on one entity)."""
+    cur = {key: before} if before is not None else {}
+    out = {}
+    for op in ops:
+        nxt = apply(cur, [op])
+        old, new = groups_of(cur.get(key)), groups_of(nxt.get(key))
+        for g in set(old) | set(new):
+            if old.get(g) != new.get(g):
+                out[g] = op.get("via")
+        cur = nxt
+    return out
+
+
+def advance(state, key, before, after, stamp, via=None):
+    """Fold one entity change into ``state`` ({key: {group: stamp}}): every group whose values changed is stamped
+    with ``via[group]`` as its adapter, every other group keeps its stamp; a removed entity loses its provenance."""
     if after is None:
         state.pop(key, None)
         return
+    via = via or {}
     old, new = groups_of(before), groups_of(after)
     cur = dict(state.get(key, {})) if before is not None else {}
     for g, values in new.items():
         if empty(values):
             cur.pop(g, None)
         elif old.get(g) != values:
-            cur[g] = stamp
+            cur[g] = {**stamp, "via": via.get(g)}
     state[key] = dict(sorted(cur.items()))
 
 

@@ -177,6 +177,34 @@ def drain(twin, ws, **kw):
     return out
 
 
+def due_workspaces(twin, *, now=None, limit=100):
+    """Workspaces with an event due now (``twin.outbox_due``, ids only)."""
+    now = now or datetime.now(timezone.utc)
+    with twin.pool.connection() as c:
+        return [r[0] for r in c.execute("SELECT twin.outbox_due(%s, %s)", (now, limit)).fetchall()]
+
+
+def deliver_due(twin, *, now=None, budget=20, **kw):
+    """One scheduler pass: deliver up to ``budget`` due events across workspaces, oldest workspace first. Returns
+    (delivered, failures); a failing workspace does not stop the others."""
+    delivered = failures = 0
+    for ws in due_workspaces(twin, now=now):
+        while delivered < budget:
+            try:
+                r = deliver_once(twin, ws, now=now, **kw)
+            except Exception:
+                import logging
+                logging.exception("Webhook outbox delivery failed")
+                failures += 1
+                break
+            if r is None:
+                break
+            delivered += 1
+        if delivered >= budget:
+            break
+    return delivered, failures
+
+
 def events(twin, ws):
     """Every outbox row of the workspace, oldest first (operator view and tests)."""
     with twin.tx(ws) as c:

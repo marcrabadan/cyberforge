@@ -235,11 +235,11 @@ class ModelStore:
                     after = self._bodies(c, ws, {k: v for k, v in new.items() if k in keys})
                     cs = c.execute("SELECT ops, author FROM model.change_set WHERE workspace=%s AND id=%s",
                                    (ws, uuid.UUID(rev["change_set"]))).fetchone()
-                    via = P.via_by_key(cs[0] if cs else [])
+                    by_key = P.ops_by_key(cs[0] if cs else [])
+                    stamp = {"author": rev["author"], "change_set": rev["change_set"], "revision": rev["id"], "at": rev["created_at"]}
                     for k in sorted(keys):
-                        stamp = {"author": rev["author"], "via": via.get(k), "change_set": rev["change_set"], "revision": rev["id"],
-                                 "at": rev["created_at"]}
-                        P.advance(state, k, before.get(k), after.get(k), stamp)
+                        via = P.via_by_group(k, before.get(k), by_key.get(k, []), apply)
+                        P.advance(state, k, before.get(k), after.get(k), stamp, via)
                 prev_pages = pages
         return state
 

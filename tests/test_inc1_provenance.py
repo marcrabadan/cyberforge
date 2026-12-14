@@ -113,6 +113,20 @@ class Provenance(unittest.TestCase):
         ops = [{"op": "put", "entity": {k: e[k] for k in ("kind", "id", "attrs", "provenance")}} for e in doc["entities"]]
         self.assertEqual(svc.models.commit(w2, ops, author="ann", expected_head=None)["manifest_id"], doc["manifest_id"])
 
+    def test_several_adapters_in_one_change_set_keep_their_own_groups(self):
+        # Review follow-up: the adapter is resolved per group from the operation that changed it, not per entity.
+        svc, r1, r2, r3 = self.seed_two_adapters()
+        r4 = svc.models.commit(self.ws, [update("web", CMDB, zone="dc9"), update("web", SCANNER, software="caddy"),
+                                         update("web", owner="team-z")], author="svc-sync", expected_head=r3)["revision"]
+        p = svc.models.provenance(self.ws, r4)["asset:web"]
+        self.assertEqual({g: (p[g]["author"], p[g]["via"]) for g in ("placement", "software", "ownership")},
+                         {"placement": ("svc-sync", CMDB), "software": ("svc-sync", SCANNER), "ownership": ("svc-sync", None)})
+        self.assertEqual((p["identity"]["via"], p["platform"]["via"]), (CMDB, SCANNER))   # untouched groups keep theirs
+        # A later operation in the same change set that rewrites a group takes it over.
+        r5 = svc.models.commit(self.ws, [update("web", CMDB, zone="dc1"), update("web", SCANNER, zone="dc2")],
+                               author="svc-sync", expected_head=r4)["revision"]
+        self.assertEqual(svc.models.provenance(self.ws, r5)["asset:web"]["placement"]["via"], SCANNER)
+
     def test_provenance_cannot_be_forged_by_an_operation(self):
         svc, r1, r2, r3 = self.seed_two_adapters()
         forged = {"op": "update", "kind": "asset", "id": "web", "via": CMDB, "attrs": {"owner": "team-x"},

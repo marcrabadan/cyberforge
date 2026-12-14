@@ -289,3 +289,15 @@ queued for a tenant that has an endpoint in `CYBERFORGE_WEBHOOKS_JSON`. Delivery
 | AC-1.26 | **PASS (backend).** A real HTTPS receiver with a self-signed certificate checks every signature. The validate, approve and record lifecycle delivers 5 signed events in sequence order. The ids in `validation.completed` match the run envelope. A critical invariant FAIL delivers `invariant.violated` with its witness. Retry: answers of 500 then 503 are retried after 1 and then 2 minutes, with nothing sent before each is due, and the third attempt succeeds. All 3 attempts use one event id and one body. After 6 failures the event is marked `failed` and never sent again. Lease: a second deliverer gets nothing while the first deliverer's lease is live, and takes over once it expires. A stalled deliverer cannot settle over the current lease. Signatures fail on a tampered body, the wrong secret, a timestamp outside the window, or missing headers. A rolled-back transaction or a refused approval writes no event. A tenant without an endpoint gets no events, and RLS hides another workspace's events. Negative controls: removing the lease fence, the expiry takeover or the seal events each makes tests fail. | `tests/test_inc1_webhooks.py` |
 
 The O-1 cross-tenant matrix includes the export and diff routes.
+
+**Review follow-ups (slice 10).**
+- **Webhooks are now delivered in production.** `cyberforge.scheduler.cycle`, the Helm scheduler job, now also runs
+  `outbox.deliver_due`. It takes the workspaces with due events from `twin.outbox_due`, a `SECURITY DEFINER` function
+  that returns workspace ids only. The function checks each workspace under that workspace's own row-level security
+  setting. Delivery then happens inside each workspace's RLS-scoped transaction. Evidence:
+  `test_the_scheduler_delivers_due_events_across_workspaces`.
+- **The adapter label is now resolved per attribute group.** Before, one label was applied to the whole entity. Now
+  the change set's operations on an entity are replayed in order, and each group takes the `via` of the last operation
+  that changed it. A CMDB operation and a scanner operation in one change set therefore keep their own groups.
+  Evidence: `test_several_adapters_in_one_change_set_keep_their_own_groups`.
+- Both tests fail when their fix is removed.
