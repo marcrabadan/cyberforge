@@ -47,10 +47,16 @@ def _read_key_file(var):
     if not path:
         return None
     with open(path, "rb") as f:
-        raw = f.read().strip()
-    key = bytes.fromhex(raw.decode()) if len(raw) == 64 else raw
-    if len(key) != 32:
-        raise KeyUnavailable(var + " must hold a 256-bit key (32 bytes or 64 hex digits)")
+        raw = f.read()
+    if len(raw) == 32:
+        return raw   # raw key bytes, kept exactly: whitespace bytes are valid key material
+    text = raw.strip()
+    try:
+        key = bytes.fromhex(text.decode("ascii")) if len(text) == 64 else None
+    except ValueError:
+        key = None
+    if key is None:
+        raise KeyUnavailable(var + " must hold a 256-bit key (32 raw bytes or 64 hex digits)")
     return key
 
 
@@ -75,10 +81,21 @@ class Custody:
 
     def rotate(self, ws):
         """Create the next epoch's key (epoch 1 for a new workspace). Returns the epoch."""
+        return self._create(ws, rotate=True)
+
+    def _initial_epoch(self, ws):
+        """The workspace's current epoch, creating epoch 1 only if, under the lock, there is still none: two first
+        uses at once share epoch 1 instead of one of them advancing the epoch."""
+        return self._create(ws, rotate=False)
+
+    def _create(self, ws, rotate):
         key, nonce = os.urandom(32), os.urandom(12)
         with self.twin.tx(ws) as c:
             c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("redaction:" + ws,))
-            epoch = (c.execute("SELECT max(epoch) FROM twin.redaction_key WHERE workspace=%s", (ws,)).fetchone()[0] or 0) + 1
+            current = c.execute("SELECT max(epoch) FROM twin.redaction_key WHERE workspace=%s", (ws,)).fetchone()[0]
+            if current is not None and not rotate:
+                return current
+            epoch = (current or 0) + 1
             c.execute("INSERT INTO twin.redaction_key(workspace, epoch, wrapped, nonce) VALUES (%s,%s,%s,%s)",
                       (ws, epoch, self._aead.encrypt(nonce, key, self._aad(ws, epoch)), nonce))
         return epoch
@@ -95,7 +112,7 @@ class Custody:
 
     def redact(self, ws, text, job):
         """Redact one configuration with the workspace's current epoch key. Returns (text, count, epoch)."""
-        epoch = self.current_epoch(ws) or self.rotate(ws)
+        epoch = self.current_epoch(ws) or self._initial_epoch(ws)
         out, n = redaction.redact(text, self._unwrap(ws, epoch, job), epoch)
         return out, n, epoch
 

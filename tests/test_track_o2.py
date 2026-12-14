@@ -185,6 +185,30 @@ class O2(unittest.TestCase):
         self.assertEqual(wrapped, 0)
         self.assertIn("<<redacted:v1:enable-secret:k1:", text)
 
+    # ------------------------------------------------------------------ PR 21 review follow-ups
+    def test_raw_binary_kek_keeps_whitespace_bytes(self):
+        for raw in (b"\x20" + b"\x01" * 31, b"\x02" * 31 + b"\n"):
+            path = Path(self.dir.name) / ("raw-" + uuid.uuid4().hex[:6])
+            path.write_bytes(raw)
+            with patch.dict(os.environ, {"CYBERFORGE_REDACTION_KEK_FILE": str(path)}):
+                self.assertEqual(K._read_key_file("CYBERFORGE_REDACTION_KEK_FILE"), raw)
+        path = Path(self.dir.name) / "hex-newline"
+        path.write_text("ab" * 32 + "\n")
+        with patch.dict(os.environ, {"CYBERFORGE_REDACTION_KEK_FILE": str(path)}):
+            self.assertEqual(K._read_key_file("CYBERFORGE_REDACTION_KEK_FILE"), bytes.fromhex("ab" * 32))
+        path.write_text("zz" * 32)
+        with patch.dict(os.environ, {"CYBERFORGE_REDACTION_KEK_FILE": str(path)}):
+            with self.assertRaises(K.KeyUnavailable):
+                K._read_key_file("CYBERFORGE_REDACTION_KEK_FILE")
+
+    def test_first_epoch_is_created_once_under_concurrent_first_use(self):
+        w, c = self.ws(), K.Custody(self.twin)
+        # Both callers saw no epoch before either created one (the race), then initialize.
+        with patch.object(c, "current_epoch", return_value=None):
+            _, _, e1 = c.redact(w, "enable secret 0 CANARY-A\n", "j1")
+            _, _, e2 = c.redact(w, "enable secret 0 CANARY-A\n", "j2")
+        self.assertEqual((e1, e2), (1, 1))
+
 
 if __name__ == "__main__":
     unittest.main()
