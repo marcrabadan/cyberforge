@@ -244,6 +244,63 @@ class ChangesApi(unittest.TestCase):
         with svc.models.tx(self.ws) as c:
             self.assertEqual(c.execute("SELECT count(*) FROM model.change_set WHERE workspace=%s", (self.ws,)).fetchone()[0], 1)
 
+    # ------------------------------------------------------------------ PR 20 review follow-ups
+    def test_workspace_grants_are_enforced_on_every_change_route(self):
+        ch = self.validated([asset("extra")])
+        authz.revoke(self.admin, "ed", self.ws)
+        self.assertEqual(self.call("GET", "/changes/" + ch["id"], "ed").status_code, 404)
+        self.assertEqual(self.call("POST", "/changes", "ed", {"ops": [asset("y")]}).status_code, 404)
+        self.assertEqual(self.call("POST", "/changes/" + ch["id"] + "/approve", "ed").status_code, 404)
+        authz.grant(self.admin, "ed", self.ws, "viewer")
+        self.assertEqual(self.call("GET", "/changes/" + ch["id"], "ed").status_code, 200)
+        r = self.call("POST", "/changes/" + ch["id"] + "/approve", "ed")
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.audit(request_id=r.headers["X-Request-ID"])[0]["action"], "change.approve:denied")
+        self.assertEqual(self.call("POST", "/changes", "ed", {"ops": [asset("y")]}).status_code, 403)
+
+    def test_viewer_denials_are_audited(self):
+        ch = self.validated([asset("extra")])
+        for path, action in (("/approve", "change.approve"), ("/record", "change.record"), ("/validate", "change.validate")):
+            r = self.call("POST", "/changes/" + ch["id"] + path, "vic", {})
+            self.assertEqual(r.status_code, 403, path)
+            self.assertEqual(self.audit(request_id=r.headers["X-Request-ID"])[0]["action"], action + ":denied")
+        r = self.call("POST", "/changes", "vic", {"ops": [asset("y")]})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.audit(request_id=r.headers["X-Request-ID"])[0]["action"], "change.propose:denied")
+
+    def test_malformed_expiry_is_a_validation_error(self):
+        ch = self.propose([asset("fw", "firewall")], profile={"id": "network-change", "version": 1})
+        self.call("POST", "/changes/" + ch["id"] + "/validate", body={"sync": True, "allow_incomplete": True})
+        for bad in ("not-a-date", "2099-01-01T00:00:00"):
+            r = self.call("POST", "/changes/" + ch["id"] + "/accept-risk", "ann", {"checks": ["a"], "reason": "r", "expires_at": bad})
+            self.assertEqual(r.status_code, 422, (bad, r.text))
+
+    def test_record_is_serialized_with_branch_updates(self):
+        import threading
+        ch = self.validated([asset("extra")])
+        self.call("POST", "/changes/" + ch["id"] + "/approve")
+        svc = self.v2.service()
+        original, mover = svc.binding, {}
+
+        def binding(ws, row):
+            b = original(ws, row)
+            if "thread" not in mover:
+                t = threading.Thread(target=lambda: svc.models.commit(self.ws, [asset("other")], author="ann", expected_head=self.base))
+                mover["thread"] = t
+                t.start()
+                t.join(1.0)
+                mover["moved_before_write"] = not t.is_alive()
+            return b
+
+        with patch.object(svc, "binding", side_effect=binding):
+            r = self.call("POST", "/changes/" + ch["id"] + "/record")
+        mover["thread"].join(10)
+        if r.status_code == 200:
+            self.assertFalse(mover["moved_before_write"], "the base moved after the freshness check and the change was still recorded")
+        else:
+            self.assertEqual(r.status_code, 409)
+        self.assertEqual(svc.models.head(self.ws) != self.base, True)
+
 
 if __name__ == "__main__":
     unittest.main()

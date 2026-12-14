@@ -2,7 +2,9 @@
 as /api. Needs PostgreSQL (``CYBERFORGE_DATABASE_URL``); without it every route answers 503.
 
 Workspaces are tenant-scoped: a workspace of another tenant is indistinguishable from a missing one (404). The
-caller's role maps to change permissions (``changes.ROLE_PERMISSIONS``). Every response carries the server's
+caller needs a grant on the workspace (none answers 404); the caller's role, capped at viewer by a viewer grant, maps
+to change permissions (``changes.ROLE_PERMISSIONS``). Read-only callers are refused there, not by the shared
+dependency, so every denied change action is audited. Every response carries the server's
 ``X-Request-ID`` (set by ``httpguard``); the same ID is in the audit rows the request wrote.
 """
 import threading
@@ -16,6 +18,7 @@ from . import access, changes
 from .core import valid_id
 from .model import entities as E
 from .model import store as model_store
+from .twin import authz
 from .twin import store as twin_store
 from .validation import jobs
 from .validation.runner import ProfileNotRunnable
@@ -78,8 +81,14 @@ def context(request: Request, ws: str):
         row = c.execute("SELECT tenant FROM twin.workspace WHERE id=%s AND NOT deleted", (ws,)).fetchone()
     if row is None or (row[0] != p.tenant and not p.global_admin):
         raise HTTPException(404, "Workspace not found")
+    # C13: the caller needs a grant on this workspace; without one (never granted, revoked, workspace deleted) the
+    # workspace is indistinguishable from a missing one. A viewer grant caps the caller's role at viewer.
+    grant = authz.role_of(svc.twin, p.user, ws)
+    if grant is None:
+        raise HTTPException(404, "Workspace not found")
+    role = "viewer" if grant == "viewer" else p.role
     rid = getattr(request.state, "request_id", None) or uuid.uuid4().hex
-    return svc, {"actor": p.user, "tenant": row[0], "role": p.role, "request_id": rid}
+    return svc, {"actor": p.user, "tenant": row[0], "role": role, "request_id": rid}
 
 
 def respond(request, body, status=200):

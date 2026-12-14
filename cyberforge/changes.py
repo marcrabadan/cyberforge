@@ -167,7 +167,12 @@ class Changes:
             raise Refused("risk acceptance is forbidden for this FAIL")
         if not isinstance(reason, str) or not reason.strip():
             raise Refused("a reason is required")
-        expires = datetime.fromisoformat(expires_at)
+        try:
+            expires = datetime.fromisoformat(expires_at) if isinstance(expires_at, str) else None
+        except ValueError:
+            expires = None
+        if expires is None:
+            raise Refused("expires_at must be an ISO 8601 time with a time zone")
         if expires.tzinfo is None or expires <= datetime.now(timezone.utc):
             raise Refused("expires_at must be a future time with a time zone")
         self._decide(ws, ctx, ch, "risk_acceptance", b, reason=reason, checks=checks, expires=expires)
@@ -182,9 +187,14 @@ class Changes:
                                                                                       **{"invariant:" + e["id"]: e for e in crit}})
         return r["verdict"] == "FAIL"
 
-    def _decide(self, ws, ctx, ch, kind, b, reason=None, checks=None, expires=None):
+    def _decide(self, ws, ctx, ch, kind, b, reason=None, checks=None, expires=None, check=None):
+        """Write one decision. ``check(c)``, when given, runs first in the same transaction with the change row
+        locked, so concurrent lifecycle mutations of one change are serialized and the check sees the latest one."""
         binding = {k: v for k, v in b.items() if k not in ("base_head", "candidate_head")}
         with self.twin.tx(ws) as c:
+            c.execute("SELECT 1 FROM twin.change WHERE workspace=%s AND id=%s FOR UPDATE", (ws, uuid.UUID(ch["id"])))
+            if check is not None:
+                check(c, binding)
             c.execute("INSERT INTO twin.decision(workspace,id,change,kind,binding,actor,role,reason,accepted_checks,expires_at) "
                       "VALUES (%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s::jsonb,%s)",
                       (ws, uuid.uuid4(), uuid.UUID(ch["id"]), kind, canon(binding), ctx["actor"], ctx["role"], reason,
@@ -197,11 +207,34 @@ class Changes:
     def record(self, ws, ctx, cid):
         self._require(ws, ctx, "change:record", "change.record", change=cid)
         ch = self._row(ws, cid)
-        state = self.get(ws, cid)
-        if state["state"] not in ("approved", "risk_accepted"):
-            self.audit(ws, ctx, "change.record", outcome="refused", change=cid, run=ch["run"], detail={"state": state["state"]})
-            raise Refused("only an approved or risk-accepted change that is not stale can be recorded", 409)
-        self._decide(ws, ctx, ch, "recorded", self.binding(ws, ch))
+        refusal = {}
+
+        def fresh(c, binding):
+            # Under the change row lock: the latest decision must be a live approval or risk acceptance whose binding
+            # is exactly the binding as it stands now.
+            last = c.execute("SELECT kind, binding, expires_at FROM twin.decision WHERE workspace=%s AND change=%s "
+                             "ORDER BY created_at DESC LIMIT 1", (ws, uuid.UUID(ch["id"]))).fetchone()
+            if last is None or last[0] not in ("approval", "risk_acceptance"):
+                refusal["state"] = last[0] if last else ch["state"]
+            elif last[1] != binding:
+                refusal["state"] = "stale"
+            elif last[0] == "risk_acceptance" and last[2] is not None and last[2] <= datetime.now(timezone.utc):
+                refusal["state"] = "expired"
+            if refusal:
+                raise Refused("only an approved or risk-accepted change that is not stale can be recorded", 409)
+
+        try:
+            # Hold the base and change branch writer locks while checking freshness and writing the decision: neither
+            # head can move between the check and the record (AC-1.28).
+            with self.models.hold(ws, [ch["base_branch"], ch["branch"]]) as heads:
+                b = self.binding(ws, ch)
+                if b is None or heads[ch["base_branch"]] != ch["base_revision"] or heads[ch["branch"]] != ch["candidate_revision"]:
+                    refusal["state"] = "stale" if b is not None else ch["state"]
+                    raise Refused("only an approved or risk-accepted change that is not stale can be recorded", 409)
+                self._decide(ws, ctx, ch, "recorded", b, check=fresh)
+        except Refused:
+            self.audit(ws, ctx, "change.record", outcome="refused", change=cid, run=ch["run"], detail=refusal)
+            raise
         return self.get(ws, cid)
 
     # ---- reads -------------------------------------------------------------------------------

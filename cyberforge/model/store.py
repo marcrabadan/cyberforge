@@ -216,6 +216,20 @@ class ModelStore:
                 previous = rev["revision_digest"]
         return None
 
+    @contextlib.contextmanager
+    def hold(self, ws, branches):
+        """Hold the writer lock of each branch (the lock ``commit`` and ``fork`` take) for the duration of the block, so
+        no head among ``branches`` can move while a caller checks and records a decision against them. Locks are
+        taken in sorted order, so two holders cannot deadlock. Yields {branch: head} read under the locks."""
+        with self.tx(ws) as c:
+            for b in sorted(set(branches)):
+                c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("model.branch:" + ws + ":" + b,))
+            heads = {}
+            for b in sorted(set(branches)):
+                r = c.execute("SELECT head FROM model.branch WHERE workspace=%s AND name=%s", (ws, b)).fetchone()
+                heads[b] = str(r[0]) if r else None
+            yield heads
+
     # ---- the write path ------------------------------------------------------------------
     def fork(self, ws, branch, revision):
         """Create ``branch`` pointing at an existing revision (a change branch starts from its base)."""
