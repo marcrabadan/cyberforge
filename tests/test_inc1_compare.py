@@ -48,6 +48,22 @@ class AC_1_41(unittest.TestCase):
         self.assertFalse(out["comparable"])
         self.assertTrue(any(r.startswith("run A is INCOMPLETE") for r in out["reasons"]))
 
+    def test_without_a_horizon_open_downtime_is_undefined_not_negative(self):
+        # Review follow-up: an interval DOWN until the end of a run without a horizon has no finite downtime.
+        events = [{"t": 100, "kind": "fail", "target": "db"}]
+        a = model(asset("svc", "service", 5), asset("db"))
+        b = model(asset("svc", "service", 5), asset("db"), rel("svc", "db"))
+        sa, sb = scenario(horizon=None, failover={}, events=events), scenario(horizon=None, failover={}, events=events)
+        ra, rb = Kernel(sa, a).run(), Kernel(sb, b).run()
+        out = compare(sa, a, ra, sb, b, rb)
+        by = {d["asset"]: d for d in out["differences"]}
+        self.assertEqual(by["svc"]["intervals_b"][-1][1:], (None, "DOWN"))
+        self.assertIsNone(by["svc"]["downtime_delta"])
+        # With a horizon the same comparison is finite and positive.
+        sa, sb = scenario(horizon=1000, failover={}, events=events), scenario(horizon=1000, failover={}, events=events)
+        out = compare(sa, a, Kernel(sa, a).run(), sb, b, Kernel(sb, b).run())
+        self.assertEqual({d["asset"]: d["downtime_delta"] for d in out["differences"]}["svc"], 900)
+
 
 if __name__ == "__main__":
     unittest.main()

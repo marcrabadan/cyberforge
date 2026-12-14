@@ -182,8 +182,9 @@ def report(twin, ws, run):
             from ..twin.store import NotFound
             raise NotFound("run")
         env = _envelope(c, ws, run)
-        results = {q: ({**(b or {}), **({"scope_proof": sp} if sp else {})}, v, e, t) for q, b, v, e, t, sp in c.execute(
-            "SELECT r.question, r.body, r.verdict, r.evaluated, r.total, r.scope_proof FROM twin.result r JOIN twin.run x ON x.workspace=r.workspace "
+        results = {q: ({**(b or {}), **({"scope_proof": sp} if sp else {}), **({"witness": w} if w else {})}, v, e, t)
+                   for q, b, v, e, t, sp, w in c.execute(
+            "SELECT r.question, r.body, r.verdict, r.evaluated, r.total, r.scope_proof, r.witness FROM twin.result r JOIN twin.run x ON x.workspace=r.workspace "
             "AND x.id=r.run AND x.epoch=r.epoch WHERE r.workspace=%s AND r.run=%s", (ws, run))}
         conflicts = {x[0] for x in c.execute("SELECT question FROM twin.conflict WHERE workspace=%s AND run=%s", (ws, run))}
     state, sealed = row
@@ -203,6 +204,8 @@ def report(twin, ws, run):
                 d["reason"] = body.get("reason") or ("partial " + str(ev) + "/" + str(tot) if ev < tot else "result rejected")
         elif verdict == "NOT_APPLICABLE" and check in results and results[check][0].get("scope_proof"):
             d["reason"] = results[check][0]["scope_proof"]   # AC-1.22: why the check does not apply
+        if check in results and results[check][0].get("witness") and verdict != "NOT_EVALUATED":
+            d["witness"] = results[check][0]["witness"]   # the persisted evidence, part of the verdict body (slice 9)
         checks[check] = d
     envelope["not_evaluated"] = [{"check": k, "reason": d["reason"]} for k, d in checks.items() if d["verdict"] == "NOT_EVALUATED"]
     return {"state": sealed["state"], "aggregate": sealed["aggregate"], "exit_code": sealed["exit_code"], "checks": checks,
