@@ -7,10 +7,12 @@ RANK = {"viewer": 1, "editor": 2}
 
 
 def role_of(twin, principal, workspace):
-    with twin.pool.connection() as c:
+    if not isinstance(workspace, str) or not workspace:
+        return None
+    # Bound to the workspace like every runtime query: the directory tables are row-level scoped (Track O-1).
+    with twin.tx(workspace) as c:
         r = c.execute("SELECT g.role FROM twin.grants g JOIN twin.workspace w ON w.id=g.workspace "
                       "WHERE g.principal=%s AND g.workspace=%s AND NOT w.deleted", (principal, workspace)).fetchone()
-        c.rollback()
     return r[0] if r else None
 
 
