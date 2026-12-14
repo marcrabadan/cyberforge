@@ -1,0 +1,150 @@
+"""API v2: changes on the versioned model (Increment 1 slice 6). Mounted at /api/v2 behind the same authentication
+as /api. Needs PostgreSQL (``CYBERFORGE_DATABASE_URL``); without it every route answers 503.
+
+Workspaces are tenant-scoped: a workspace of another tenant is indistinguishable from a missing one (404). The
+caller's role maps to change permissions (``changes.ROLE_PERMISSIONS``). Every response carries the server's
+``X-Request-ID`` (set by ``httpguard``); the same ID is in the audit rows the request wrote.
+"""
+import threading
+import uuid
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from . import access, changes
+from .core import valid_id
+from .model import entities as E
+from .model import store as model_store
+from .twin import store as twin_store
+from .validation import jobs
+from .validation.runner import ProfileNotRunnable
+
+router = APIRouter(prefix="/api/v2")
+_lock = threading.Lock()
+_service = {}
+
+
+def service():
+    with _lock:
+        if "changes" not in _service:
+            owner, model_app, _ = model_store.default_dsns()
+            _, twin_app, _ = twin_store.default_dsns()
+            if not owner:
+                raise HTTPException(503, "The versioned model needs PostgreSQL (CYBERFORGE_DATABASE_URL)")
+            _service["changes"] = changes.Changes(model_store.ModelStore(model_app), twin_store.Twin(twin_app))
+        return _service["changes"]
+
+
+def reset():
+    """Close the pools (tests and shutdown)."""
+    with _lock:
+        svc = _service.pop("changes", None)
+    if svc:
+        svc.models.close(); svc.twin.close()
+
+
+class Profile(BaseModel):
+    id: str = "service-change"
+    version: int = 1
+
+
+class Propose(BaseModel):
+    ops: list = Field(min_length=1)
+    base_branch: str = "main"
+    profile: Profile = Profile()
+
+
+class Validate(BaseModel):
+    allow_incomplete: bool = False
+    budget: int | None = Field(default=None, ge=0)
+    sync: bool = False
+
+
+class AcceptRisk(BaseModel):
+    checks: list[str] = Field(min_length=1)
+    reason: str = Field(min_length=1, max_length=2000)
+    expires_at: str
+
+
+def context(request: Request, ws: str):
+    p = access.current.get()
+    if p is None:
+        raise HTTPException(401, "Unauthorized")
+    if not valid_id(ws):
+        raise HTTPException(404, "Workspace not found")
+    svc = service()
+    with svc.twin.tx(ws) as c:
+        row = c.execute("SELECT tenant FROM twin.workspace WHERE id=%s AND NOT deleted", (ws,)).fetchone()
+    if row is None or (row[0] != p.tenant and not p.global_admin):
+        raise HTTPException(404, "Workspace not found")
+    rid = getattr(request.state, "request_id", None) or uuid.uuid4().hex
+    return svc, {"actor": p.user, "tenant": row[0], "role": p.role, "request_id": rid}
+
+
+def respond(request, body, status=200):
+    return JSONResponse(body, status_code=status)
+
+
+def guarded(fn):
+    try:
+        return fn()
+    except changes.Denied as e:
+        raise HTTPException(403, "Missing permission " + str(e))
+    except changes.Refused as e:
+        raise HTTPException(e.status, str(e))
+    except ProfileNotRunnable as e:
+        raise HTTPException(422, {"error": "profile-not-runnable", "missing": e.missing})
+    except E.ValidationFailed as e:
+        raise HTTPException(422, {"error": "invalid-change-set", "errors": e.errors[:50]})
+    except model_store.HeadMoved:
+        raise HTTPException(409, "The branch head moved")
+    except (KeyError, model_store.NotFound, twin_store.NotFound):
+        raise HTTPException(404, "Not found")
+
+
+@router.post("/workspaces/{ws}/changes")
+def propose(ws: str, body: Propose, request: Request):
+    svc, ctx = context(request, ws)
+    out = guarded(lambda: svc.propose(ws, ctx, body.ops, base_branch=body.base_branch, profile=(body.profile.id, body.profile.version)))
+    return respond(request, out, 201)
+
+
+@router.get("/workspaces/{ws}/changes/{cid}")
+def get_change(ws: str, cid: str, request: Request):
+    svc, ctx = context(request, ws)
+    return respond(request, guarded(lambda: svc.get(ws, cid)))
+
+
+@router.post("/workspaces/{ws}/changes/{cid}/validate")
+def validate(ws: str, cid: str, body: Validate, request: Request):
+    svc, ctx = context(request, ws)
+    return respond(request, guarded(lambda: svc.validate(ws, ctx, cid, allow_incomplete=body.allow_incomplete, budget=body.budget, drain=body.sync)))
+
+
+@router.post("/workspaces/{ws}/changes/{cid}/approve")
+def approve(ws: str, cid: str, request: Request):
+    svc, ctx = context(request, ws)
+    return respond(request, guarded(lambda: svc.approve(ws, ctx, cid)))
+
+
+@router.post("/workspaces/{ws}/changes/{cid}/accept-risk")
+def accept_risk(ws: str, cid: str, body: AcceptRisk, request: Request):
+    svc, ctx = context(request, ws)
+    return respond(request, guarded(lambda: svc.accept_risk(ws, ctx, cid, checks=body.checks, reason=body.reason, expires_at=body.expires_at)))
+
+
+@router.post("/workspaces/{ws}/changes/{cid}/record")
+def record(ws: str, cid: str, request: Request):
+    svc, ctx = context(request, ws)
+    return respond(request, guarded(lambda: svc.record(ws, ctx, cid)))
+
+
+@router.get("/workspaces/{ws}/runs/{run}")
+def run_report(ws: str, run: str, request: Request):
+    svc, ctx = context(request, ws)
+    try:
+        run = str(uuid.UUID(run))
+    except ValueError:
+        raise HTTPException(404, "Not found")
+    return respond(request, guarded(lambda: jobs.report(svc.twin, ws, run)))

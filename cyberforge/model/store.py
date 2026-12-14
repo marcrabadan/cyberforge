@@ -217,6 +217,16 @@ class ModelStore:
         return None
 
     # ---- the write path ------------------------------------------------------------------
+    def fork(self, ws, branch, revision):
+        """Create ``branch`` pointing at an existing revision (a change branch starts from its base)."""
+        with self.tx(ws, materializing=uuid.uuid4()) as c:
+            self._revision(c, ws, revision)
+            c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("model.branch:" + ws + ":" + branch,))
+            if c.execute("SELECT 1 FROM model.branch WHERE workspace=%s AND name=%s", (ws, branch)).fetchone():
+                raise HeadMoved(self.head(ws, branch))
+            c.execute("INSERT INTO model.branch(workspace,name,head) VALUES (%s,%s,%s)", (ws, branch, uuid.UUID(str(revision))))
+        return str(revision)
+
     def commit(self, ws, ops, *, author, expected_head, branch="main", idempotency_key=None, crash=None):
         """Materialize one change set in one transaction.
 
@@ -231,6 +241,7 @@ class ModelStore:
         there rolls the whole transaction back."""
         if not isinstance(ops, list) or not ops:
             raise E.ValidationFailed([{"entity": "*", "kind": "change_set", "error": "A change set needs at least one operation"}])
+        E.admit(ops)
         idempotency_key = idempotency_key or str(uuid.uuid4())
         csid = uuid.uuid4()
         with self.tx(ws, materializing=csid) as c:

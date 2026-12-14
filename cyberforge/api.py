@@ -1090,3 +1090,5 @@ def integration_export(pid:str):
     return {"schema":"cyberforge/report/v1","project":pid,"regression":[{"id":x["id"],"latest":x["history"][-1] if x["history"] else None} for x in p.get("regression_plans",[])],"architecture":designer.validate(p),"limitations":"Pull-based JSON integration; no external delivery or credentials."}
 
 app.include_router(api)
+from . import api_v2  # noqa: E402  (needs auth, defined above)
+app.include_router(api_v2.router, dependencies=[Depends(auth)])
