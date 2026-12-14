@@ -55,5 +55,8 @@ def delete_workspace(twin, admin, principal, workspace):
     # record is an operator action through the migration identity.
     for t in APPEND_ONLY:
         admin.execute(f"DELETE FROM twin.{t} WHERE workspace=%s", (workspace,))
+    if admin.execute("SELECT to_regclass('twin.redaction_key')").fetchone()[0]:
+        from ..redaction_keys import destroy
+        destroy(admin, workspace)          # crypto-shredding (AC-2.15)
     admin.execute("DELETE FROM twin.grants WHERE workspace=%s", (workspace,))
     admin.execute("UPDATE twin.workspace SET deleted=true WHERE id=%s", (workspace,))
