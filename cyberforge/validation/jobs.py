@@ -24,7 +24,7 @@ FENCE_REJECTIONS = {"rejected:unplanned", "rejected:revoked", "rejected:terminal
 
 
 def submit(twin, models, ws, actor, revision, *, baseline=None, profile_id="service-change", version=1, registry=None,
-           budget=None, seed=0, overrides=None, vendor_profiles=None, allow_incomplete=False):
+           budget=None, seed=0, overrides=None, vendor_profiles=None, allow_incomplete=False, reproduction_of=None, engines=None):
     registry = registry or contract.DEFAULT
     profile = profiles.get(profile_id, version)
     # Hold the collector lock shared from reading the revisions until the run envelope (their pin) is published, so a
@@ -50,6 +50,10 @@ def submit(twin, models, ws, actor, revision, *, baseline=None, profile_id="serv
                     "baseline_revision_id": base["id"] if base else None, "baseline_manifest_id": base["manifest_id"] if base else None,
                     "profile": {"id": profile_id, "version": version}, "engines": registry.pinned(), "budget": budget, "seed": seed,
                     "overrides": overrides or {}, "vendor_profiles": vendor_profiles or {}, "missing": missing}
+        if engines is not None:
+            envelope["engines"] = engines   # a reproduction pins the original run's engine versions
+        if reproduction_of:
+            envelope["reproduction_of"] = str(reproduction_of)
         return W.create_run(twin, ws, actor, plan, {c["id"]: {"check": c["id"]} for c in profile}, envelope=envelope)
 
 
@@ -88,7 +92,9 @@ def work_once(twin, models, ws, worker_id, *, registry=None, lease_s=30, run=Non
     engine = registry.resolve(check, env["engines"])
     key = cache_key(tenant, env, check, engine)
     with twin.tx(ws) as c:
-        hit = c.execute("SELECT body FROM twin.engine_cache WHERE workspace=%s AND key=%s", (ws, key)).fetchone()
+        # A reproduction recomputes every answer: a cache hit would only repeat the first run (AC-1.10).
+        hit = None if env.get("reproduction_of") else \
+            c.execute("SELECT body FROM twin.engine_cache WHERE workspace=%s AND key=%s", (ws, key)).fetchone()
     if hit:
         r, cached = hit[0], True
     else:
@@ -176,8 +182,9 @@ def report(twin, ws, run):
             from ..twin.store import NotFound
             raise NotFound("run")
         env = _envelope(c, ws, run)
-        results = {q: ({**(b or {}), **({"scope_proof": sp} if sp else {})}, v, e, t) for q, b, v, e, t, sp in c.execute(
-            "SELECT r.question, r.body, r.verdict, r.evaluated, r.total, r.scope_proof FROM twin.result r JOIN twin.run x ON x.workspace=r.workspace "
+        results = {q: ({**(b or {}), **({"scope_proof": sp} if sp else {}), **({"witness": w} if w else {})}, v, e, t)
+                   for q, b, v, e, t, sp, w in c.execute(
+            "SELECT r.question, r.body, r.verdict, r.evaluated, r.total, r.scope_proof, r.witness FROM twin.result r JOIN twin.run x ON x.workspace=r.workspace "
             "AND x.id=r.run AND x.epoch=r.epoch WHERE r.workspace=%s AND r.run=%s", (ws, run))}
         conflicts = {x[0] for x in c.execute("SELECT question FROM twin.conflict WHERE workspace=%s AND run=%s", (ws, run))}
     state, sealed = row
@@ -197,6 +204,8 @@ def report(twin, ws, run):
                 d["reason"] = body.get("reason") or ("partial " + str(ev) + "/" + str(tot) if ev < tot else "result rejected")
         elif verdict == "NOT_APPLICABLE" and check in results and results[check][0].get("scope_proof"):
             d["reason"] = results[check][0]["scope_proof"]   # AC-1.22: why the check does not apply
+        if check in results and results[check][0].get("witness") and verdict != "NOT_EVALUATED":
+            d["witness"] = results[check][0]["witness"]   # the persisted evidence, part of the verdict body (slice 9)
         checks[check] = d
     envelope["not_evaluated"] = [{"check": k, "reason": d["reason"]} for k, d in checks.items() if d["verdict"] == "NOT_EVALUATED"]
     return {"state": sealed["state"], "aggregate": sealed["aggregate"], "exit_code": sealed["exit_code"], "checks": checks,

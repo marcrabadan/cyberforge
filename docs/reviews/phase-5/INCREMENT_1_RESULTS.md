@@ -221,3 +221,35 @@ materialization that deduplicates onto collectable content cannot lose it. `reti
 
 - **Idempotent retries after a sweep.** A committed change set now records its resulting revision (`model.change_set.revision`). An idempotent retry therefore returns the original revision, marked `collected`, after a sweep has removed it. Before the fix it fell back to the base revision.
 - **Runs submitted during a sweep.** `jobs.submit` now holds the collector lock shared (`ModelStore.pinning`) from reading the revisions until the run envelope that pins them is published. A sweep that starts in between waits and then keeps the revisions.
+
+## Slice 9: change report, reproduction and run comparison (`cyberforge/report.py`, `cyberforge/temporal/compare.py`)
+
+**Report page 1.** `GET /api/v2/workspaces/{ws}/changes/{id}/report` shows the aggregate verdict and the approval or
+risk state as separate fields. It also lists fidelity per check, the engines' declared assumptions, unknowns and
+not-evaluated items, each with its reason. The rest of the report gives the per-check verdicts with witnesses, the
+baseline and candidate `revision_id` and `manifest_id`, the profile, the pinned engines, risk acceptances and the
+reproduction command.
+
+**Reproduction.** The *verdict body* is the part of the report that the run's pinned inputs determine. Its digest is
+in the report. `POST …/runs/{run}/reproduce` (and `python -m cyberforge.cli reproduce`) validates the same inputs
+again with the run's engine versions, bypassing the engine cache. It compares the bodies, and the CLI exits 0 when
+they are identical and 6 when they differ.
+
+**Run comparison.** `temporal.compare` compares two runs of one scenario on two revisions only when their
+denominators match: the same events, horizon, seed, bounds and failover timers, and both runs complete. Otherwise
+it answers `not comparable` with the reasons. For a comparable pair it reports, per asset, the intervals that
+differ, the downtime delta and the causing entity changes, meaning the changed entities among the asset and its
+transitive prerequisites in either model.
+
+| AC | Result | Evidence |
+|---|---|---|
+| AC-1.10 | **PASS (API and CLI; the Workbench page waits for D-04).** A PASS change that was approved shows `PASS` next to `approved`, with F1 fidelity, the logical engine's assumptions, the revision and manifest ids, and a reproduction command that names the run. An INCOMPLETE change that was risk-accepted lists `reachability.declared_flows: engine not available` under not-evaluated, gives no fidelity for that check, and shows the acceptance. Reproducing a FAIL gives the identical body digest from a new run with no cache hits. When an engine answers differently the reproduction reports `identical: false` and the CLI exits 6. Without the cache bypass, the reproduction is served from the cache, and the negative control fails. Viewers can read the report but cannot reproduce. | `tests/test_inc1_report.py` |
+| AC-1.41 | **PASS (backend; the UI view waits for D-04).** On the revision without the standby firewall, the boot-loop scenario keeps `svc` DOWN from 100 to 700 instead of 100 to 130. The comparison reports this with a downtime delta of 570 s and names the removed standby and its relationship as causes. An unrelated new asset is not listed as a cause. The same revision compares as `same`. A different horizon, or a run that stopped at its event bound, gives `not comparable` with the reason and no delta. | `tests/test_inc1_compare.py` |
+
+The O-1 cross-tenant matrix includes the two new routes.
+
+**Review follow-ups (slice 9).** The run report now includes the witness stored with each check result, so a
+reproduction whose verdict is unchanged but whose witness differs reports `identical: false` and exits 6
+(`test_a_reproduction_with_a_different_witness_differs`). A run without a horizon that leaves an asset DOWN at the end
+now reports its downtime delta as undefined (`null`). Before this fix the open interval was counted as negative time
+(`test_without_a_horizon_open_downtime_is_undefined_not_negative`). Both tests fail when the fix is removed.

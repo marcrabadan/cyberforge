@@ -10,6 +10,8 @@ class Engine:
     name = "engine"
     version = "0"
     capabilities = frozenset()
+    fidelity = "F0"
+    assumptions = ()   # what the engine takes as given; listed on report page 1 (AC-1.10)
     def answer(self, check, baseline, candidate, params):
         raise NotImplementedError
     @property
@@ -20,6 +22,10 @@ class Engine:
 class LogicalEngine(Engine):
     from . import logical as _logical
     name, version, capabilities = _logical.NAME, _logical.VERSION, frozenset(_logical.CAPABILITIES)
+    fidelity = "F1"
+    assumptions = ("Dependencies are the declared relationships; undeclared dependencies are not inferred.",
+                   "Failures are single and total (an asset is UP or DOWN); partial degradation is not modelled.",
+                   "Redundancy groups fail over instantly unless a scenario declares a failover timer.")
     def answer(self, check, baseline, candidate, params):
         return self._logical.answer(check, baseline, candidate, params.get("budget"))
 

@@ -54,6 +54,8 @@ ROUTES = [  # (method, path template, body, mutating)
     ("POST", "/changes/{cid}/accept-risk", {"checks": ["a"], "reason": "r", "expires_at": "2099-01-01T00:00:00+00:00"}, True),
     ("POST", "/changes/{cid}/record", None, True),
     ("GET", "/runs/{run}", None, False),
+    ("GET", "/changes/{cid}/report", None, False),
+    ("POST", "/runs/{run}/reproduce", None, True),
 ]
 
 

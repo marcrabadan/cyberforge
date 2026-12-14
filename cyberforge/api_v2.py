@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import access, changes
+from . import access, changes, report
 from .core import valid_id
 from .model import entities as E
 from .model import store as model_store
@@ -110,6 +110,8 @@ def guarded(fn):
         raise HTTPException(422, {"error": "invalid-change-set", "errors": e.errors[:50]})
     except model_store.HeadMoved:
         raise HTTPException(409, "The branch head moved")
+    except report.NotSealed as e:
+        raise HTTPException(409, str(e))
     except (KeyError, model_store.NotFound, twin_store.NotFound):
         raise HTTPException(404, "Not found")
 
@@ -149,6 +151,28 @@ def accept_risk(ws: str, cid: str, body: AcceptRisk, request: Request):
 def record(ws: str, cid: str, request: Request):
     svc, ctx = context(request, ws)
     return respond(request, guarded(lambda: svc.record(ws, ctx, cid)))
+
+
+@router.get("/workspaces/{ws}/changes/{cid}/report")
+def change_report(ws: str, cid: str, request: Request):
+    svc, ctx = context(request, ws)
+    return respond(request, guarded(lambda: report.build(svc, ws, cid)))
+
+
+@router.post("/workspaces/{ws}/runs/{run}/reproduce")
+def reproduce(ws: str, run: str, request: Request):
+    svc, ctx = context(request, ws)
+    try:
+        run = str(uuid.UUID(run))
+    except ValueError:
+        raise HTTPException(404, "Not found")
+
+    def go():
+        svc._require(ws, ctx, "change:validate", "run.reproduce")
+        out = report.reproduce(svc.twin, svc.models, ws, ctx["actor"], run, registry=svc.registry)
+        svc.audit(ws, ctx, "run.reproduce", run=out["reproduction"], detail={"of": run, "identical": out["identical"]})
+        return out
+    return respond(request, guarded(go))
 
 
 @router.get("/workspaces/{ws}/runs/{run}")

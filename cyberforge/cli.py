@@ -1,6 +1,7 @@
 """Command line for change validation (Increment 1 slice 6; AC-1.15, AC-1.16).
 
     python -m cyberforge.cli validate --url URL --workspace WS --change ID [--allow-incomplete]
+    python -m cyberforge.cli reproduce --url URL --workspace WS --run RUN
 
 The token comes from ``CYBERFORGE_CLI_TOKEN``. The command validates the change synchronously and prints the
 sealed report. Its exit code is the sealed aggregate's: PASS 0, FAIL 1, UNKNOWN 2, INCOMPLETE 3, ERROR 10. A
@@ -14,7 +15,7 @@ import sys
 import urllib.error
 import urllib.request
 
-NOT_RUNNABLE, REFUSED = 4, 5
+NOT_RUNNABLE, REFUSED, DIFFERENT = 4, 5, 6
 
 
 def http(method, url, token, body=None):
@@ -40,6 +41,15 @@ def validate(base, workspace, change, token, allow_incomplete=False, send=http, 
     return int(body["verdict"]["exit_code"])
 
 
+def reproduce(base, workspace, run, token, send=http, out=sys.stdout):
+    """Re-run a sealed run's pinned inputs and compare verdict bodies; exit 0 when identical, 6 when not."""
+    status, body = send("POST", base.rstrip("/") + "/api/v2/workspaces/" + workspace + "/runs/" + run + "/reproduce", token, {})
+    out.write(json.dumps(body if status == 200 else {"status": status, "body": body}, indent=2) + "\n")
+    if status != 200:
+        return REFUSED
+    return 0 if body["identical"] else DIFFERENT
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="cyberforge")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -48,8 +58,14 @@ def main(argv=None):
     v.add_argument("--workspace", required=True)
     v.add_argument("--change", required=True)
     v.add_argument("--allow-incomplete", action="store_true")
+    r = sub.add_parser("reproduce", help="re-run a sealed run and check that its verdict body is identical")
+    r.add_argument("--url", required=True)
+    r.add_argument("--workspace", required=True)
+    r.add_argument("--run", required=True)
     a = p.parse_args(argv)
     token = os.environ.get("CYBERFORGE_CLI_TOKEN", "")
+    if a.cmd == "reproduce":
+        return reproduce(a.url, a.workspace, a.run, token)
     return validate(a.url, a.workspace, a.change, token, a.allow_incomplete)
 
 
