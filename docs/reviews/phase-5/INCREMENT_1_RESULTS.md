@@ -192,3 +192,32 @@ assets and the network attributes of hosts stand in for them, and AC-1.47 (a bro
 `NOT_APPLICABLE`) needs the F2 engine.
 
 **PR 23 review follow-up.** One finding was real and is fixed, with a regression test shown failing first. Preflight now runs after scoping, in both the runner and the job path. It asks for engines only for applicable gating checks (CHANGE_VALIDATION §4.3). As a result, a host package change validates under `network-change` without `allow_incomplete`, with `reachability.declared_flows` `NOT_APPLICABLE`, and a firewall change is still refused with `422 profile-not-runnable`.
+
+## Slice 8: retention and pinned storage on the model store (`cyberforge/model/retention.py`)
+
+These revisions are pinned:
+
+- a branch head;
+- the base of a change set;
+- a candidate or baseline that a validation run names;
+- the base or candidate of a recorded change;
+- every ancestor of a pinned revision.
+
+A manifest is pinned when a pinned revision or a run envelope names it, a page when a pinned manifest lists it, and an
+entity version when a pinned page maps to it. Anything not pinned is collectable.
+
+`plan` only reports. `sweep` deletes only when the gate `CYBERFORGE_MODEL_GC_SWEEP=1` is open (a test or operator
+build). It runs through the migration identity in one transaction that holds the workspace's collector lock
+exclusively, and computes its plan under that lock. Every binder (`commit`, `fork`) now holds that lock shared, so a
+materialization that deduplicates onto collectable content cannot lose it. `retire_branch` removes a branch pointer
+(never `main`), and `delete_workspace` erases one workspace's model rows.
+
+| AC | Result | Evidence (`tests/test_inc1_retention.py`, PostgreSQL 16) |
+|---|---|---|
+| AC-1.25 | **PASS.** The plan collects only a retired branch's tip, its manifest and its one unique entity version. The base and a retired branch whose revision a run names stay readable with their content. A recorded change pins its candidate, and `main` cannot be retired. No page or manifest entry dangles after the sweep. | `test_ac_1_25_…` |
+| AC-1.53 | **PASS.** With the gate closed, the sweep is refused and nothing is deleted, while the plan still reports. A sweep that starts while a commit is deduplicating onto collectable content waits for that commit and keeps the content. Fifteen rounds of concurrent commits, forks, retirements and sweeps leave no dangling reference, and every head stays readable. The negative control, without the binders' shared lock, fails both tests, with a dangling entity version. Identical content in two workspaces is two rows. One workspace can neither read nor fork from another's revision, and deleting one workspace leaves the other's identical object readable. | `test_ac_1_53_…` |
+
+**PR 24 review follow-up.** Two findings were real and are fixed. Each has a regression test that was shown failing first.
+
+- **Idempotent retries after a sweep.** A committed change set now records its resulting revision (`model.change_set.revision`). An idempotent retry therefore returns the original revision, marked `collected`, after a sweep has removed it. Before the fix it fell back to the base revision.
+- **Runs submitted during a sweep.** `jobs.submit` now holds the collector lock shared (`ModelStore.pinning`) from reading the revisions until the run envelope that pins them is published. A sweep that starts in between waits and then keeps the revisions.

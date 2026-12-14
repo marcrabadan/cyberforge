@@ -26,6 +26,7 @@ from .canon import canon, digest
 from . import entities as E
 
 APP_ROLE = "cf_model_app"
+GC_LOCK = "model.gc:"
 BUCKETS = 256
 CONTENT = ["entity_version", "manifest_page", "manifest", "revision", "branch", "change_set"]
 SCHEMA = """
@@ -98,6 +99,9 @@ def migrate(owner_dsn, app_password):
             c.execute(f"DROP TRIGGER IF EXISTS only_materialization ON model.{t}")
             c.execute(f"CREATE TRIGGER only_materialization BEFORE INSERT OR UPDATE ON model.{t} "
                       f"FOR EACH ROW EXECUTE FUNCTION model.only_materialization()")
+        # The outcome of a committed change set is recorded on the change set itself, so an idempotent retry keeps
+        # returning it even after retention collected the revision (slice 8).
+        c.execute("ALTER TABLE model.change_set ADD COLUMN IF NOT EXISTS revision uuid")
         # The only mutable row is a branch pointer. Revisions, content and change sets are insert-only.
         c.execute(f"GRANT UPDATE (head) ON model.branch TO {APP_ROLE}")
 
@@ -221,6 +225,14 @@ class ModelStore:
         return None
 
     @contextlib.contextmanager
+    def pinning(self, ws):
+        """Hold the workspace's collector lock shared for the block: a caller that reads revisions and then records a
+        pin elsewhere (a run envelope) cannot have the revisions collected in between (slice 8)."""
+        with self.tx(ws) as c:
+            c.execute("SELECT pg_advisory_xact_lock_shared(hashtextextended(%s, 0))", (GC_LOCK + ws,))
+            yield
+
+    @contextlib.contextmanager
     def hold(self, ws, branches):
         """Hold the writer lock of each branch (the lock ``commit`` and ``fork`` take) for the duration of the block, so
         no head among ``branches`` can move while a caller checks and records a decision against them. Locks are
@@ -238,6 +250,7 @@ class ModelStore:
     def fork(self, ws, branch, revision):
         """Create ``branch`` pointing at an existing revision (a change branch starts from its base)."""
         with self.tx(ws, materializing=uuid.uuid4()) as c:
+            c.execute("SELECT pg_advisory_xact_lock_shared(hashtextextended(%s, 0))", (GC_LOCK + ws,))
             self._revision(c, ws, revision)
             c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("model.branch:" + ws + ":" + branch,))
             if c.execute("SELECT 1 FROM model.branch WHERE workspace=%s AND name=%s", (ws, branch)).fetchone():
@@ -263,14 +276,21 @@ class ModelStore:
         idempotency_key = idempotency_key or str(uuid.uuid4())
         csid = uuid.uuid4()
         with self.tx(ws, materializing=csid) as c:
+            # Binders hold the workspace's collector lock shared, so a sweep never deletes content that a
+            # materialization is deduplicating onto (AC-1.53; model.retention takes it exclusively).
+            c.execute("SELECT pg_advisory_xact_lock_shared(hashtextextended(%s, 0))", (GC_LOCK + ws,))
             # One writer per branch at a time, including the first commit, when no branch row exists to lock yet.
             c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("model.branch:" + ws + ":" + branch,))
             # Checked under the lock, so two overlapping retries with one key cannot both materialize.
-            done = c.execute("SELECT cs.state, coalesce(r.id, cs.base_revision) FROM model.change_set cs LEFT JOIN model.revision r "
+            done = c.execute("SELECT cs.state, coalesce(cs.revision, r.id, cs.base_revision), cs.state = 'committed' AND r.id IS NULL "
+                             "FROM model.change_set cs LEFT JOIN model.revision r "
                              "ON r.workspace=cs.workspace AND r.change_set=cs.id WHERE cs.workspace=%s AND cs.idempotency_key=%s",
                              (ws, idempotency_key)).fetchone()
             if done:
-                return {"status": "committed" if done[0] == "committed" else "empty-change-set", "revision": str(done[1]) if done[1] else None, "replayed": True}
+                out = {"status": "committed" if done[0] == "committed" else "empty-change-set", "revision": str(done[1]) if done[1] else None, "replayed": True}
+                if done[2]:
+                    out["collected"] = True   # the original revision, since removed by retention
+                return out
             row = c.execute("SELECT head FROM model.branch WHERE workspace=%s AND name=%s FOR UPDATE", (ws, branch)).fetchone()
             current = str(row[0]) if row else None
             if current != expected_head:
@@ -311,12 +331,12 @@ class ModelStore:
             manifest_id = digest(new_pages)
             c.execute("INSERT INTO model.manifest(workspace,id,pages,entity_count) VALUES (%s,%s,%s::jsonb,%s) ON CONFLICT DO NOTHING",
                       (ws, manifest_id, canon(new_pages), len(new_entries)))
-            c.execute("INSERT INTO model.change_set(workspace,id,idempotency_key,branch,base_revision,ops,author,state,created_at) "
-                      "VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s,'committed',%s)", (ws, csid, idempotency_key, branch, current, canon(ops), author, now))
+            rid = uuid.uuid4()
+            c.execute("INSERT INTO model.change_set(workspace,id,idempotency_key,branch,base_revision,ops,author,state,created_at,revision) "
+                      "VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s,'committed',%s,%s)", (ws, csid, idempotency_key, branch, current, canon(ops), author, now, rid))
             # Read the change set back as stored, so the chain digest matches what verify_chain recomputes.
             stored = c.execute("SELECT ops FROM model.change_set WHERE workspace=%s AND id=%s", (ws, csid)).fetchone()[0]
             cs_digest = digest({"ops": stored, "author": author, "branch": branch, "base": current})
-            rid = uuid.uuid4()
             created = c.execute("SELECT clock_timestamp()").fetchone()[0]
             rdig = revision_digest(base["revision_digest"] if base else None, rid, manifest_id, cs_digest, author, created.isoformat())
             c.execute("INSERT INTO model.revision(workspace,id,parent,manifest_id,change_set,author,created_at,revision_digest) "

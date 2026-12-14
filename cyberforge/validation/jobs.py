@@ -27,27 +27,30 @@ def submit(twin, models, ws, actor, revision, *, baseline=None, profile_id="serv
            budget=None, seed=0, overrides=None, vendor_profiles=None, allow_incomplete=False):
     registry = registry or contract.DEFAULT
     profile = profiles.get(profile_id, version)
-    rev = models.revision(ws, revision)
-    base = models.revision(ws, baseline) if baseline else None
-    candidate = models.read(ws, rev["id"])
-    base_entities = models.read(ws, base["id"]) if base else None
-    # Scope first: a gating check whose scope is proven empty needs no engine (CHANGE_VALIDATION §4.3).
-    scopes = {c["id"]: scope(c["id"], base_entities, candidate) for c in profile}
-    missing = preflight(profile, registry, scopes)
-    if missing and not allow_incomplete:
-        raise ProfileNotRunnable(missing)
-    plan = []
-    for c in profile:
-        total, proof = scopes[c["id"]]
-        q = {"id": c["id"], "total": total}
-        if proof:
-            q["scope_proof"] = proof
-        plan.append({"id": c["id"], "gating": c["gating"], "questions": [q]})
-    envelope = {"revision_id": rev["id"], "manifest_id": rev["manifest_id"],
-                "baseline_revision_id": base["id"] if base else None, "baseline_manifest_id": base["manifest_id"] if base else None,
-                "profile": {"id": profile_id, "version": version}, "engines": registry.pinned(), "budget": budget, "seed": seed,
-                "overrides": overrides or {}, "vendor_profiles": vendor_profiles or {}, "missing": missing}
-    return W.create_run(twin, ws, actor, plan, {c["id"]: {"check": c["id"]} for c in profile}, envelope=envelope)
+    # Hold the collector lock shared from reading the revisions until the run envelope (their pin) is published, so a
+    # retention sweep cannot collect them in between (slice 8).
+    with models.pinning(ws):
+        rev = models.revision(ws, revision)
+        base = models.revision(ws, baseline) if baseline else None
+        candidate = models.read(ws, rev["id"])
+        base_entities = models.read(ws, base["id"]) if base else None
+        # Scope first: a gating check whose scope is proven empty needs no engine (CHANGE_VALIDATION §4.3).
+        scopes = {c["id"]: scope(c["id"], base_entities, candidate) for c in profile}
+        missing = preflight(profile, registry, scopes)
+        if missing and not allow_incomplete:
+            raise ProfileNotRunnable(missing)
+        plan = []
+        for c in profile:
+            total, proof = scopes[c["id"]]
+            q = {"id": c["id"], "total": total}
+            if proof:
+                q["scope_proof"] = proof
+            plan.append({"id": c["id"], "gating": c["gating"], "questions": [q]})
+        envelope = {"revision_id": rev["id"], "manifest_id": rev["manifest_id"],
+                    "baseline_revision_id": base["id"] if base else None, "baseline_manifest_id": base["manifest_id"] if base else None,
+                    "profile": {"id": profile_id, "version": version}, "engines": registry.pinned(), "budget": budget, "seed": seed,
+                    "overrides": overrides or {}, "vendor_profiles": vendor_profiles or {}, "missing": missing}
+        return W.create_run(twin, ws, actor, plan, {c["id"]: {"check": c["id"]} for c in profile}, envelope=envelope)
 
 
 def _envelope(c, ws, run):
