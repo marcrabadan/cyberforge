@@ -92,3 +92,16 @@ Review follow-up (PR 18): IaC entity IDs are qualified by the source instance, s
 two Compose sources stay distinct and one source's re-import never proposes removing the other's requirement. An
 observation older than the latest one folded into an asset is queued for review (`stale-observation`) and changes
 nothing; replaying an already recorded observation is a no-op.
+## Slice 5: temporal kernel over model revisions (`cyberforge/temporal/kernel.py`)
+
+The Phase 4 kernel (`cyberforge/twin/kernel.py`) stays the evidence for effective-state binding and causal replay on
+network estates (AC-1.48, AC-1.49, suites `test_p4_twin` and `test_p31_network_and_simulation`). This slice adds the
+kernel the change core uses: it runs on a model revision's entities with the F1 logical engine.
+
+| AC | Result | Evidence (`tests/test_inc1_temporal.py`) |
+|---|---|---|
+| AC-1.18 | **PASS.** The same scenario and seed give a byte-identical canonical log, whatever the input order. With seeds 7, 8 and 9 the unseeded events are identical and only the seeded failures differ. | `Determinism` |
+| AC-1.19 | **PASS.** A checkpoint at t = 0, 100, 129, 130 and 500, restored in a fresh kernel, continues to the same log as an uninterrupted run. A branch from a checkpoint records its parent (scenario identity, checkpoint digest, sequence number). Exceeding `max_events` ends `INCOMPLETE` with coverage. | `Checkpoints` |
+| AC-1.20 | **PASS.** HA pair, firmware upgrade on member A with an injected `boot_loop`: the service is DOWN for [100, 130), which is the declared 30 s failover timer, then DEGRADED until the rollback completes at 700, then UP. Every interval after t = 0 has a causal chain back to the injection. Without the injection, the degraded interval ends with the upgrade; a standby failure causes no failover. | `UC06` |
+| AC-1.36 | **PASS (scenario part).** A cancelled scenario ends `CANCELLED` / `INCOMPLETE` and returns a final checkpoint, which resumes to completion. | `test_ac_1_36_…` |
+| AC-1.40 | **PASS.** Replaying a completed scenario with its pinned inputs gives a byte-identical log. When the pinned engine version is not installed, replay is refused with that reason. Restore is refused for another manifest, scenario or engine version. | `Replay`, `test_restore_refuses_…` |
