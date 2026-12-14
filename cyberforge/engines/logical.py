@@ -82,8 +82,10 @@ def answer(check, baseline, candidate, budget=None):
         limit = len(ids) if budget is None else max(0, min(budget, len(ids)))
         targets, old_targets = set(c.critical()), set(b.critical()) if b else set()
         for n, a in enumerate(ids[:limit]):
-            hit = {t for t in targets if t != a and t in c.state({a: DOWN})["paths"]}
-            before = {t for t in old_targets if t != a and t in b.state({a: DOWN})["paths"]} if b and a in b.by_id else set()
+            down = c.state({a: DOWN})["paths"]
+            was = b.state({a: DOWN})["paths"] if b and a in b.by_id else {}
+            hit = {t for t in targets if t != a and t in down}
+            before = {t for t in old_targets if t != a and t in was}
             if hit - before:
                 return {"verdict": "FAIL", "evaluated": n + 1, "total": len(ids),
                         "witness": "new single point of failure: " + a + " takes down " + ", ".join(sorted(hit)),

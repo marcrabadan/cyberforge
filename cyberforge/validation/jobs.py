@@ -19,6 +19,9 @@ from ..twin.canon import digest
 from . import profiles
 from .runner import ProfileNotRunnable, preflight, scope
 
+# Refusals that mean "this attempt may not write"; any other rejection is about the answer itself.
+FENCE_REJECTIONS = {"rejected:unplanned", "rejected:revoked", "rejected:terminal", "rejected:stale-epoch", "rejected:stale-attempt"}
+
 
 def submit(twin, models, ws, actor, revision, *, baseline=None, profile_id="service-change", version=1, registry=None,
            budget=None, seed=0, overrides=None, vendor_profiles=None, allow_incomplete=False):
@@ -60,11 +63,13 @@ def work_once(twin, models, ws, worker_id, *, registry=None, lease_s=30, run=Non
     """Claim and answer one job. Returns None when there is nothing to do (and nothing was written),
     otherwise {"job", "attempt", "question", "outcome", "cache_hit"}.
 
-    ``crash(point)`` is a test hook: "claimed" (after the claim commits) and "answered" (engine done, nothing
-    published) let a test kill the worker mid-job."""
+    ``crash(point)`` is a test hook: "claimed" (after the claim commits), "answered" (engine done, nothing
+    published) and "published" (result committed, run not yet sealed) let a test kill the worker mid-job.
+    When nothing is claimable, a run whose jobs are all done but which is still RUNNING is sealed."""
     registry = registry or contract.DEFAULT
     job = W.claim(twin, ws, worker_id, lease_s=lease_s, run=run)
     if job is None:
+        _recover(twin, ws, run)
         return None
     if crash:
         crash("claimed")
@@ -93,6 +98,9 @@ def work_once(twin, models, ws, worker_id, *, registry=None, lease_s=30, run=Non
                                                                       "overrides": env["overrides"]}, timeout=timeout)
         if r["verdict"] == "NOT_APPLICABLE" and r.get("scope_proof") != proof:
             r = {"verdict": "NOT_EVALUATED", "evaluated": 0, "total": total, "reason": "scope proof does not match the plan"}
+        if total == 0 and proof and r["verdict"] == "PASS" and not r.get("evaluated"):
+            # An empty planned scope with its proof: nothing to evaluate, so the check does not apply.
+            r = {"verdict": "NOT_APPLICABLE", "evaluated": 0, "total": 0, "scope_proof": proof}
         if r["verdict"] == "NOT_EVALUATED":
             r = {**r, "total": total, "evaluated": min(r.get("evaluated", 0) or 0, total)}
         r = {k: r[k] for k in ("verdict", "evaluated", "total", "witness", "scope_proof", "reason") if r.get(k) is not None}
@@ -100,11 +108,19 @@ def work_once(twin, models, ws, worker_id, *, registry=None, lease_s=30, run=Non
         crash("answered")
     # Engine failures are not cached: a later run must try again.
     cacheable = not cached and engine is not None and not str(r.get("reason", "")).startswith("engine-failure")
+    eng = {"name": engine.name, "version": engine.version} if engine else None
     outcome = W.publish(twin, ws, job["job"], job["attempt"], verdict=r["verdict"], witness=r.get("witness"),
                         evaluated=r.get("evaluated"), total=r.get("total"), scope_proof=r.get("scope_proof"), digest=digest(r),
-                        body={"engine": {"name": engine.name, "version": engine.version} if engine else None,
-                              "cache_hit": cached, "reason": r.get("reason")},
+                        body={"engine": eng, "cache_hit": cached, "reason": r.get("reason")},
                         cache=(key, r) if cacheable else None)
+    if outcome.startswith("rejected:") and outcome not in FENCE_REJECTIONS:
+        # The answer itself was refused (coverage, witness, scope proof). Retrying would repeat it, so settle the
+        # question as NOT_EVALUATED with the reason; it can never become PASS.
+        r = {"verdict": "NOT_EVALUATED", "evaluated": 0, "total": total, "reason": "result rejected: " + outcome.split(":", 1)[1]}
+        outcome = W.publish(twin, ws, job["job"], job["attempt"], verdict="NOT_EVALUATED", evaluated=0, total=total,
+                            digest=digest(r), body={"engine": eng, "cache_hit": False, "reason": r["reason"]})
+    if crash:
+        crash("published")
     if outcome in ("accepted", "duplicate"):
         _finish_if_done(twin, ws, job["run"])
     return {"job": job["job"], "attempt": job["attempt"], "question": check, "outcome": outcome, "cache_hit": cached}
@@ -118,6 +134,18 @@ def _finish_if_done(twin, ws, run):
         running = c.execute("SELECT state FROM twin.run WHERE workspace=%s AND id=%s", (ws, run)).fetchone()[0] == "RUNNING"
     if running and open_jobs == 0:
         W.terminal(twin, ws, run, "COMPLETED")
+
+
+def _recover(twin, ws, run=None):
+    """Seal runs whose every current job is done but that are still RUNNING, e.g. because the worker died between
+    publishing the last result and sealing. Reads only, unless such a run exists."""
+    with twin.tx(ws) as c:
+        stranded = [str(x[0]) for x in c.execute(
+            "SELECT r.id FROM twin.run r WHERE r.workspace=%s AND r.state='RUNNING' AND (%s::uuid IS NULL OR r.id=%s) "
+            "AND NOT EXISTS (SELECT 1 FROM twin.job j WHERE j.workspace=r.workspace AND j.run=r.id AND j.epoch=r.epoch AND j.state<>'DONE')",
+            (ws, run, run))]
+    for r in stranded:
+        W.terminal(twin, ws, r, "COMPLETED")
 
 
 def drain(twin, models, ws, worker_id, **kw):

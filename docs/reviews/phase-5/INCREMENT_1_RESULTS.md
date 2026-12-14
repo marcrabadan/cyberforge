@@ -69,3 +69,9 @@ registry.
 
 Engine failures are never cached, so a later run tries again. A NOT_APPLICABLE answer whose scope proof differs from
 the plan is stored as `NOT_EVALUATED`.
+
+Review follow-up (PR 17): a run whose last result committed but whose worker died before sealing is sealed by the
+next idle cycle (which otherwise still writes nothing). An empty planned scope with its proof is stored as
+`NOT_APPLICABLE`, and an engine answer the verdict layer refuses (for example FAIL without a witness) settles as
+`NOT_EVALUATED (result rejected: …)` instead of being retried forever. The SPOF sweep computes each failure state once
+per swept asset.

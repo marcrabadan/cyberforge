@@ -105,6 +105,44 @@ class JobsTest(unittest.TestCase):
             return [c.execute(f"SELECT count(*), coalesce(md5(string_agg(t::text, '|' ORDER BY t::text)), '') FROM twin.{t} t WHERE workspace=%s", (w,)).fetchone()
                     for t in ("run", "job", "result", "event_log", "engine_cache", "conflict")]
 
+    def test_worker_dying_between_last_result_and_seal_is_recovered(self):
+        w = self.ws(); r = self.seed(w); reg = self.registry()
+        run = J.submit(self.twin, self.models, w, "alice", r["revision"], registry=reg)
+        for _ in range(4):
+            J.work_once(self.twin, self.models, w, "w1", registry=reg)
+        with self.assertRaises(Crash):
+            J.work_once(self.twin, self.models, w, "w1", registry=reg, crash=crash_at("published"))
+        self.assertEqual(J.report(self.twin, w, run)["state"], "RUNNING")
+        self.assertIsNone(J.work_once(self.twin, self.models, w, "w2", registry=reg))
+        rep = J.report(self.twin, w, run)
+        self.assertEqual(rep["state"], "COMPLETED")
+        with self.twin.tx(w) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM twin.event_log WHERE workspace=%s AND run=%s AND what LIKE 'terminal:%%'", (w, run)).fetchone()[0], 1)
+
+    def test_empty_model_completes_with_not_applicable_checks(self):
+        w = self.ws()
+        r1 = self.seed(w, [asset("only")])
+        r2 = self.models.commit(w, [{"op": "remove", "kind": "asset", "id": "only"}], author="alice", expected_head=r1["revision"])
+        reg = self.registry()
+        run = J.submit(self.twin, self.models, w, "alice", r2["revision"], registry=reg)
+        self.assertEqual(J.drain(self.twin, self.models, w, "w", registry=reg), 5)
+        rep = J.report(self.twin, w, run)
+        self.assertEqual(rep["state"], "COMPLETED")
+        self.assertEqual(rep["checks"]["spof.delta"]["verdict"], "NOT_APPLICABLE")
+        self.assertEqual(rep["checks"]["service.impact"]["verdict"], "NOT_APPLICABLE")
+
+    def test_a_refused_engine_answer_settles_as_not_evaluated(self):
+        class NoWitness(CountingEngine):
+            def answer(self, check, baseline, candidate, params):
+                return {"verdict": "FAIL", "evaluated": 1, "total": 1} if check == "model.integrity" else super().answer(check, baseline, candidate, params)
+        w = self.ws(); r = self.seed(w); reg = self.registry(NoWitness())
+        run = J.submit(self.twin, self.models, w, "alice", r["revision"], registry=reg)
+        self.assertEqual(J.drain(self.twin, self.models, w, "w", registry=reg, lease_s=0), 5)
+        rep = J.report(self.twin, w, run)
+        self.assertEqual(rep["state"], "COMPLETED")
+        self.assertEqual(rep["checks"]["model.integrity"], {"verdict": "NOT_EVALUATED", "reason": "result rejected: fail-without-witness"})
+        self.assertNotEqual(rep["aggregate"], "PASS")
+
     # ---------------------------------------------------------------- AC-1.13
     def test_ac_1_13_same_manifest_reuses_cache_with_distinct_revision_ids(self):
         w = self.ws(); r1 = self.seed(w)
