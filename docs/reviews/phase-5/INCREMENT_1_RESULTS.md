@@ -166,3 +166,27 @@ adds the AC-O.1 matrix.
 The legacy `/api` routes keep their project ACL model (Phase 2, `organization.role`) and are not customer-data paths
 under ADR-0013. Deprovisioning in the matrix is simulated at the provisioning check; the SCIM lifecycle itself is
 covered by the Phase 2 SCIM tests.
+
+## Slice 8: retention and pinned storage on the model store (`cyberforge/model/retention.py`)
+
+These revisions are pinned:
+
+- a branch head;
+- the base of a change set;
+- a candidate or baseline that a validation run names;
+- the base or candidate of a recorded change;
+- every ancestor of a pinned revision.
+
+A manifest is pinned when a pinned revision or a run envelope names it, a page when a pinned manifest lists it, and an
+entity version when a pinned page maps to it. Anything not pinned is collectable.
+
+`plan` only reports. `sweep` deletes only when the gate `CYBERFORGE_MODEL_GC_SWEEP=1` is open (a test or operator
+build). It runs through the migration identity in one transaction that holds the workspace's collector lock
+exclusively, and computes its plan under that lock. Every binder (`commit`, `fork`) now holds that lock shared, so a
+materialization that deduplicates onto collectable content cannot lose it. `retire_branch` removes a branch pointer
+(never `main`), and `delete_workspace` erases one workspace's model rows.
+
+| AC | Result | Evidence (`tests/test_inc1_retention.py`, PostgreSQL 16) |
+|---|---|---|
+| AC-1.25 | **PASS.** The plan collects only a retired branch's tip, its manifest and its one unique entity version. The base and a retired branch whose revision a run names stay readable with their content. A recorded change pins its candidate, and `main` cannot be retired. No page or manifest entry dangles after the sweep. | `test_ac_1_25_…` |
+| AC-1.53 | **PASS.** With the gate closed, the sweep is refused and nothing is deleted, while the plan still reports. A sweep that starts while a commit is deduplicating onto collectable content waits for that commit and keeps the content. Fifteen rounds of concurrent commits, forks, retirements and sweeps leave no dangling reference, and every head stays readable. The negative control, without the binders' shared lock, fails both tests, with a dangling entity version. Identical content in two workspaces is two rows. One workspace can neither read nor fork from another's revision, and deleting one workspace leaves the other's identical object readable. | `test_ac_1_53_…` |

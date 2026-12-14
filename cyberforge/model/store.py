@@ -26,6 +26,7 @@ from .canon import canon, digest
 from . import entities as E
 
 APP_ROLE = "cf_model_app"
+GC_LOCK = "model.gc:"
 BUCKETS = 256
 CONTENT = ["entity_version", "manifest_page", "manifest", "revision", "branch", "change_set"]
 SCHEMA = """
@@ -238,6 +239,7 @@ class ModelStore:
     def fork(self, ws, branch, revision):
         """Create ``branch`` pointing at an existing revision (a change branch starts from its base)."""
         with self.tx(ws, materializing=uuid.uuid4()) as c:
+            c.execute("SELECT pg_advisory_xact_lock_shared(hashtextextended(%s, 0))", (GC_LOCK + ws,))
             self._revision(c, ws, revision)
             c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("model.branch:" + ws + ":" + branch,))
             if c.execute("SELECT 1 FROM model.branch WHERE workspace=%s AND name=%s", (ws, branch)).fetchone():
@@ -263,6 +265,9 @@ class ModelStore:
         idempotency_key = idempotency_key or str(uuid.uuid4())
         csid = uuid.uuid4()
         with self.tx(ws, materializing=csid) as c:
+            # Binders hold the workspace's collector lock shared, so a sweep never deletes content that a
+            # materialization is deduplicating onto (AC-1.53; model.retention takes it exclusively).
+            c.execute("SELECT pg_advisory_xact_lock_shared(hashtextextended(%s, 0))", (GC_LOCK + ws,))
             # One writer per branch at a time, including the first commit, when no branch row exists to lock yet.
             c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("model.branch:" + ws + ":" + branch,))
             # Checked under the lock, so two overlapping retries with one key cannot both materialize.
