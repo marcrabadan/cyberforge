@@ -36,20 +36,25 @@ def scope(check, baseline, candidate):
         return scoping.network_scope(baseline, candidate)
     return 1, None
 
-def preflight(profile, registry):
+def preflight(profile, registry, scopes=None):
+    """Missing capabilities of the applicable gating checks (CHANGE_VALIDATION §4.3). A check whose scope the planner
+    proved empty (``scopes[check] == (0, proof)``) needs no engine: it is NOT_APPLICABLE whatever is installed."""
+    scopes = scopes or {}
     return [{"check": c["id"], "capability": c["id"], "min_fidelity": c.get("min_fidelity", "F1")}
-            for c in profile if c["gating"] and registry.provider(c["id"]) is None]
+            for c in profile if c["gating"] and registry.provider(c["id"]) is None
+            and not (scopes.get(c["id"], (1, None))[0] == 0 and scopes.get(c["id"], (1, None))[1])]
 
 def validate(baseline, candidate, profile_id="service-change", version=1, *, registry=None, allow_incomplete=False, budget=None, timeout=None):
     registry = registry or contract.DEFAULT
     profile = profiles.get(profile_id, version)
-    missing = preflight(profile, registry)
+    scopes = {c["id"]: scope(c["id"], baseline, candidate) for c in profile}
+    missing = preflight(profile, registry, scopes)
     if missing and not allow_incomplete:
         raise ProfileNotRunnable(missing)
     pinned = registry.pinned()
     plan, results, details = [], {}, {}
     for c in profile:
-        total, proof = scope(c["id"], baseline, candidate)
+        total, proof = scopes[c["id"]]
         q = {"id": c["id"], "total": total}
         if proof:
             q["scope_proof"] = proof

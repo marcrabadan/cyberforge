@@ -72,6 +72,15 @@ class AC_1_22(unittest.TestCase):
             self.assertEqual(r["checks"]["reachability.declared_flows"]["verdict"], "NOT_EVALUATED", name)
             self.assertEqual(r["aggregate"], "INCOMPLETE", name)
 
+    def test_preflight_needs_no_engine_for_a_check_whose_scope_is_proven_empty(self):
+        cand = with_(asset("h1", software="openssl", software_version="3.0.15"))
+        r = runner.validate(self.base, cand, "network-change", 1)   # no allow_incomplete
+        self.assertEqual(r["checks"]["reachability.declared_flows"]["verdict"], "NOT_APPLICABLE")
+        self.assertEqual(r["envelope"]["missing"], [])
+        with self.assertRaises(runner.ProfileNotRunnable) as e:
+            runner.validate(self.base, with_(asset("fw", "firewall", firmware_version="9.1")), "network-change", 1)
+        self.assertEqual([m["capability"] for m in e.exception.missing], ["reachability.declared_flows"])
+
     def test_without_a_baseline_the_check_applies(self):
         self.assertIsNone(scoping.network_scope(None, self.base)[1])
 
@@ -109,7 +118,7 @@ class AC_1_22_Jobs(unittest.TestCase):
             ops = lambda items: [{"op": "put", "entity": i} for i in items]
             base = models.commit(ws, ops(BASE), author="ed", expected_head=None)["revision"]
             cand = models.commit(ws, ops([asset("h1", software="openssl", software_version="3.0.15")]), author="ed", expected_head=base)["revision"]
-            run = jobs.submit(twin, models, ws, "ed", cand, baseline=base, profile_id="network-change", allow_incomplete=True)
+            run = jobs.submit(twin, models, ws, "ed", cand, baseline=base, profile_id="network-change")   # runnable: scope proven empty
             jobs.drain(twin, models, ws, "w")
             rep = jobs.report(twin, ws, run)
             self.assertEqual(rep["checks"]["reachability.declared_flows"]["verdict"], "NOT_APPLICABLE")

@@ -190,3 +190,5 @@ nothing to evaluate.
 The F2 entity kinds (`Interface`, `Vlan`, `Zone`, device configuration) arrive in Increment 2. Until then, the network
 assets and the network attributes of hosts stand in for them, and AC-1.47 (a broken transit flow is `FAIL`, never
 `NOT_APPLICABLE`) needs the F2 engine.
+
+**PR 23 review follow-up.** One finding was real and is fixed, with a regression test shown failing first. Preflight now runs after scoping, in both the runner and the job path. It asks for engines only for applicable gating checks (CHANGE_VALIDATION §4.3). As a result, a host package change validates under `network-change` without `allow_incomplete`, with `reachability.declared_flows` `NOT_APPLICABLE`, and a firewall change is still refused with `422 profile-not-runnable`.
