@@ -145,3 +145,24 @@ associated data) under a redaction KEK that only the ingest worker mounts.
 | AC-2.15 | **PASS (database part).** Workspace deletion erases every wrapped key and nonce, and no key can be unwrapped for any of its epochs afterwards. Making a restored pre-deletion backup undecryptable needs KEK versioning in a KMS (AC-O.15), which is deployment work. | `test_ac_2_15_…` |
 
 **PR 21 review follow-up.** Two findings were real and are fixed, each with a regression test shown failing first. A raw 32-byte KEK file is now used exactly as read: whitespace bytes are valid key material, and only the hex form is trimmed. A malformed hex KEK is refused as `KeyUnavailable`. The first use of a workspace now creates epoch 1 only if, under the workspace lock, there is still no epoch. Two concurrent first redactions therefore share epoch 1, and neither one advances the epoch.
+
+## Track O-1: tenant isolation (RLS, role separation, cross-tenant matrix)
+
+The versioned model (`model.*`) and the twin (`twin.*`) already ran under separate runtime roles (no BYPASSRLS, not
+owner) with workspace-scoped, forced row-level security on every content table. O-1 closes the remaining gaps and
+adds the AC-O.1 matrix.
+
+- **Directory tables scoped.** `twin.workspace`, `twin.grants` and `model.workspace` were readable by the runtime roles
+  without a workspace setting, which disclosed workspace ids, tenants and grantees. They now have read policies
+  bound to `cf.workspace`. `authz.role_of` runs inside the workspace transaction like every other runtime query.
+- **No cross-tenant bypass in v2.** A principal-file administrator is a legacy global administrator. Under
+  `/api/v2` it could reach another tenant's workspace when a grant row for it existed. The v2 tenant check is now
+  strict: another tenant's workspace answers exactly like a missing one, whatever grant rows exist.
+
+| AC | Result | Evidence (`tests/test_track_o1.py`, PostgreSQL 16) |
+|---|---|---|
+| AC-O.1 | **PASS (v2 routes, job types, runtime roles).** Two tenants × {admin, editor, viewer, project-restricted (no workspace grant), deprovisioned} × every `/api/v2` route. A test checks that the matrix lists every served route. Another tenant, or no grant, gets the same 404 as a missing workspace and leaves no audit row. Deprovisioned identities get 403. Read-only callers are refused per action, and each refusal is audited. Workers bound to one workspace never claim or report the validation or ingest jobs of another, even when they name its runs. Without a workspace setting, both runtime roles read zero rows from every table they can select. Bound to one workspace, they see none of another's rows and cannot write them. Both fixes were shown failing first: a cross-tenant 201, and 23 grant rows visible without a setting. | `test_ac_o_1_…`, `test_every_v2_route_is_in_the_matrix` |
+
+The legacy `/api` routes keep their project ACL model (Phase 2, `organization.role`) and are not customer-data paths
+under ADR-0013. Deprovisioning in the matrix is simulated at the provisioning check; the SCIM lifecycle itself is
+covered by the Phase 2 SCIM tests.

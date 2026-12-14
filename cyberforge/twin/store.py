@@ -85,6 +85,13 @@ def migrate(owner_dsn, app_password):
                       .format(sql.Identifier(APP_ROLE), sql.Literal(app_password)))
         c.execute(f"GRANT USAGE ON SCHEMA twin TO {APP_ROLE}")
         c.execute(f"GRANT SELECT ON twin.workspace, twin.grants TO {APP_ROLE}")
+        # Track O-1 (AC-O.1): the directory tables are scoped too, so a runtime query without a workspace setting
+        # sees no workspace, tenant or grant. The runtime role only reads them, always inside a workspace
+        # transaction; the migration identity (owner) administers them unrestricted.
+        for t, col in (("workspace", "id"), ("grants", "workspace")):
+            c.execute(f"ALTER TABLE twin.{t} ENABLE ROW LEVEL SECURITY")
+            c.execute(f"DROP POLICY IF EXISTS ws ON twin.{t}")
+            c.execute(f"CREATE POLICY ws ON twin.{t} FOR SELECT USING ({col} = current_setting('cf.workspace', true))")
         for t in RLS_TABLES:
             c.execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON twin.{t} TO {APP_ROLE}")
             c.execute(f"ALTER TABLE twin.{t} ENABLE ROW LEVEL SECURITY")

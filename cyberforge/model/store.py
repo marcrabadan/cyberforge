@@ -83,6 +83,10 @@ def migrate(owner_dsn, app_password):
                       .format(sql.Identifier(APP_ROLE), sql.Literal(app_password)))
         c.execute(f"GRANT USAGE ON SCHEMA model TO {APP_ROLE}")
         c.execute(f"GRANT SELECT ON model.workspace TO {APP_ROLE}")
+        # Track O-1 (AC-O.1): no workspace or tenant is visible to the runtime role without a workspace setting.
+        c.execute("ALTER TABLE model.workspace ENABLE ROW LEVEL SECURITY")
+        c.execute("DROP POLICY IF EXISTS ws ON model.workspace")
+        c.execute("CREATE POLICY ws ON model.workspace FOR SELECT USING (id = current_setting('cf.workspace', true))")
         for t in CONTENT:
             c.execute(f"REVOKE ALL ON model.{t} FROM {APP_ROLE}")
             c.execute(f"GRANT SELECT, INSERT ON model.{t} TO {APP_ROLE}")

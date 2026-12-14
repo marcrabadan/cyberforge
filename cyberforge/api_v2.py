@@ -79,7 +79,9 @@ def context(request: Request, ws: str):
     svc = service()
     with svc.twin.tx(ws) as c:
         row = c.execute("SELECT tenant FROM twin.workspace WHERE id=%s AND NOT deleted", (ws,)).fetchone()
-    if row is None or (row[0] != p.tenant and not p.global_admin):
+    # Track O-1: tenant data never crosses tenants, not even for a legacy global administrator; a workspace of
+    # another tenant answers exactly like a missing one, whatever grant rows exist.
+    if row is None or row[0] != p.tenant:
         raise HTTPException(404, "Workspace not found")
     # C13: the caller needs a grant on this workspace; without one (never granted, revoked, workspace deleted) the
     # workspace is indistinguishable from a missing one. A viewer grant caps the caller's role at viewer.
