@@ -75,3 +75,15 @@ next idle cycle (which otherwise still writes nothing). An empty planned scope w
 `NOT_APPLICABLE`, and an engine answer the verdict layer refuses (for example FAIL without a witness) settles as
 `NOT_EVALUATED (result rejected: …)` instead of being retried forever. The SPOF sweep computes each failure state once
 per swept asset.
+
+## Slice 4: legacy migration, source identity, import completeness (`cyberforge/model/legacy.py`, `cyberforge/model/inventory.py`)
+
+| AC | Result | Evidence (`tests/test_inc1_migration.py`) |
+|---|---|---|
+| AC-1.4 | **PASS.** Re-importing the example Compose file without one `depends_on` gives one `remove_requirement` proposal that names the authoritative source and needs approval; approved, it removes the requirement. From a non-authoritative source it is only a warning. Requirements from other sources are untouched. | `ComposeReimport` |
+| AC-1.5 | **PASS.** For the ten examples and the 48 F1 reference graphs, the F1 engine on the migrated entities and the legacy engine agree on the affected set of every single failure (zero mismatches; a deliberately dropped requirement is detected). Legacy snapshots replay as one linear chain: an identical snapshot maps to the same revision, identical content shares one manifest, the chain verifies, and re-running the migration replays without a new revision. A branch that already holds other content is refused. | `Equivalence`, `test_ac_1_5_…` |
+| AC-1.50 | **PASS (model part).** With the Phase 3.1 fixture: identical names from different sources stay four distinct assets and are reported as collisions; the record without a native ID is queued for review; re-importing the same records yields no operation and, on PostgreSQL, no revision. A rename and an explicit hardware replacement keep the asset ID, links and evidence history; the state at instants 4, 7 and 9 is reconstructed; a serial change without an operation is queued, and a replacement with an unmapped linked interface is refused. | `Identity`, `test_ac_1_50_…` |
+| AC-1.51 | **PASS.** Batches I1 – I6 give the fixture's expected completeness, proposals, unobserved entities and warnings on model entities. An import's own operations only mark entities `unobserved`; a deletion is a `delete_entity` proposal that needs approval. Five repeated partial batches never become a deletion, and tombstones bind to source, ID and authorized scope. | `Completeness` |
+
+Identity, names, incarnations, interface links and evidence live in entity provenance, so they are revisioned with the
+entity. The review queue is returned to the caller; storing it is part of the API work (slice 6).
