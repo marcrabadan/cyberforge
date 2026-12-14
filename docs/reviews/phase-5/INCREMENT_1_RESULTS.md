@@ -247,3 +247,9 @@ transitive prerequisites in either model.
 | AC-1.41 | **PASS (backend; the UI view waits for D-04).** On the revision without the standby firewall, the boot-loop scenario keeps `svc` DOWN from 100 to 700 instead of 100 to 130. The comparison reports this with a downtime delta of 570 s and names the removed standby and its relationship as causes. An unrelated new asset is not listed as a cause. The same revision compares as `same`. A different horizon, or a run that stopped at its event bound, gives `not comparable` with the reason and no delta. | `tests/test_inc1_compare.py` |
 
 The O-1 cross-tenant matrix includes the two new routes.
+
+**Review follow-ups (slice 9).** The run report now includes the witness stored with each check result, so a
+reproduction whose verdict is unchanged but whose witness differs reports `identical: false` and exits 6
+(`test_a_reproduction_with_a_different_witness_differs`). A run without a horizon that leaves an asset DOWN at the end
+now reports its downtime delta as undefined (`null`). Before this fix the open interval was counted as negative time
+(`test_without_a_horizon_open_downtime_is_undefined_not_negative`). Both tests fail when the fix is removed.

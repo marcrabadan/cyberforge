@@ -111,6 +111,22 @@ class AC_1_10(unittest.TestCase):
             self.assertEqual(cli.reproduce("http://x", self.ws, ch["run"], token("ann"), send=self.send, out=out), cli.DIFFERENT)
         self.assertFalse(json.loads(out.getvalue())["identical"])
 
+    def test_a_reproduction_with_a_different_witness_differs(self):
+        # Review follow-up: the persisted witness is part of the verdict body, so changed evidence under the same
+        # verdict is not "identical".
+        ch = self.validated([rel("app", "cache-new"), asset("cache-new")])
+        rep = self.call("GET", "/changes/" + ch["id"] + "/report").json()
+        failing = [k for k, v in rep["checks"].items() if v["verdict"] == "FAIL"]
+        self.assertTrue(failing and all(rep["checks"][k].get("witness") for k in failing))
+        from cyberforge.engines import logical
+        real = logical.answer
+        def other(check, b, c, budget=None):
+            r = real(check, b, c, budget)
+            return {**r, "witness": "another witness"} if r.get("witness") else r
+        with patch.object(logical, "answer", side_effect=other):
+            out = io.StringIO()
+            self.assertEqual(cli.reproduce("http://x", self.ws, ch["run"], token("ann"), send=self.send, out=out), cli.DIFFERENT)
+
     def test_viewer_cannot_reproduce(self):
         ch = self.validated([asset("cache")])
         authz.grant(self.admin, "vic", self.ws, "viewer")

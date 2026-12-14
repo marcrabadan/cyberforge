@@ -19,9 +19,13 @@ def _intervals(result, asset):
 
 
 def _downtime(result, asset, horizon):
+    """Seconds DOWN within the observation horizon; None when an interval stays DOWN and there is no horizon to end
+    it (the downtime is unbounded, not zero)."""
     total = 0
     for f, to, s in _intervals(result, asset):
         if s == "DOWN":
+            if to is None and horizon is None:
+                return None
             total += (to if to is not None else horizon) - f
     return total
 
@@ -51,7 +55,7 @@ def compare(scenario_a, entities_a, result_a, scenario_b, entities_b, result_b):
             reasons.append("run " + name + " is " + r["status"] + (" (" + r["coverage"]["reason"] + ")" if r.get("coverage") else ""))
     if reasons:
         return {"comparable": False, "verdict": "not comparable", "reasons": reasons}
-    horizon = scenario_a.get("horizon") or 0
+    horizon = scenario_a.get("horizon")
     ma, mb = logical.Model(entities_a), logical.Model(entities_b)
     changes = [k for k, _before, _after in changed(entities_a, entities_b)]
     common = sorted(set(ma.ids) & set(mb.ids))
@@ -63,8 +67,10 @@ def compare(scenario_a, entities_a, result_a, scenario_b, entities_b, result_b):
         near = _upstream(entities_a, asset) | _upstream(entities_b, asset)
         causes = [k for k in changes if (k.split(":", 1)[0] == "asset" and k.split(":", 1)[1] in near) or
                   (k.split(":", 1)[0] == "relationship" and set(k.split(":", 1)[1].split("|")[:2]) & near)]
+        da, db = _downtime(result_a, asset, horizon), _downtime(result_b, asset, horizon)
         differences.append({"asset": asset, "intervals_a": ia, "intervals_b": ib,
-                            "downtime_delta": _downtime(result_b, asset, horizon) - _downtime(result_a, asset, horizon),
+                            # Undefined (None) when either side is DOWN until the end of a run without a horizon.
+                            "downtime_delta": db - da if da is not None and db is not None else None,
                             "causes": causes})
     return {"comparable": True, "verdict": "same" if not differences else "different",
             "status": {"a": result_a["status"], "b": result_b["status"]},
