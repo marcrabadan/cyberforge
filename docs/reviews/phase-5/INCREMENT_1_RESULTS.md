@@ -23,3 +23,23 @@ Also tested: the whole-revision validator rejects a prospective model with entit
 **Design notes.** A manifest is a two-level tree: entity keys hash into 256 buckets, each bucket is a content-addressed
 page, and the manifest lists the pages. Destructive garbage collection is not implemented (report-only stays the rule
 until AC-1.33 with the gated sweep is re-run on this store).
+
+## Slice 2: logical engine v2, engine contract, aggregation (`cyberforge/engines/`, `cyberforge/validation/`)
+
+| AC | Result | Evidence (`tests/test_inc1_engine.py`) |
+|---|---|---|
+| AC-1.6 | **PASS.** A 2-of-3 group stays up after one loss and goes down after two. | `test_ac_1_6_two_of_three` |
+| AC-1.7 | **PASS.** Removing the second member of a redundancy group makes `service.impact` and `spof.delta` FAIL with a witness naming the new single point of failure; the inverse change passes. | `test_ac_1_7_…` |
+| AC-1.8 | **PASS.** `service_survives(pay, any_single)` fails with a single mandatory provider and passes with a redundant one. | `test_ac_1_8_invariant` |
+| AC-1.14 | **PASS.** Every multiset of the five verdicts over 1–6 gating and 0–3 non-gating checks (more than 10,000 plans) gives exactly the §5.2 aggregate; PASS only when every gating check is PASS or NOT_APPLICABLE and one is PASS. Order does not matter. | `Aggregation` |
+| AC-1.21 | **PASS.** A fake engine registered for a new capability answers a check in a profile without any model or route change; the conformance kit is green for it and for the logical engine; unregistered, preflight names the missing capability. | `test_ac_1_21_…` |
+| AC-1.38 | **PASS.** Crash, out-of-memory, timeout, unavailable and malformed answers all give `NOT_EVALUATED (engine-failure: …)` and an `INCOMPLETE` aggregate, never PASS or UNKNOWN. | `test_ac_1_38_…` |
+| AC-1.43 | **PASS.** Two domain controllers as a 1-of-2 requirement: losing one keeps every dependent up; losing both takes down every application that needs the directory. | `test_ac_1_43_…` |
+| AC-1.44 | **PASS.** VMs spread over three hypervisors as a `runs_on` group: one host failure keeps the service up; a declared anti-affinity violation is reported by the `lint.anti_affinity` check. | `test_ac_1_44_…` |
+
+Also: the engine is three-valued (UNKNOWN inputs give UNKNOWN only where they could change the answer), and without
+UNKNOWN inputs it matches the F1 oracle; a partial sweep under a budget is `NOT_EVALUATED (partial: x/y)`; the
+`network-change@1` profile fails preflight with the missing `reachability.declared_flows` capability and, with
+`allow_incomplete`, aggregates to `INCOMPLETE` with exit code 3 (the API and CLI parts of AC-1.15/1.16 come with slice 6).
+The aggregate is computed by the Phase 4 total verdict function (`cyberforge/twin/verdict.py`, frozen truth table
+T01 – T22).
