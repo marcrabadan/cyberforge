@@ -66,6 +66,14 @@ class AC_1_52(unittest.TestCase):
         self.assertEqual([r["reason"] for r in review], ["invalid-software-observation"] * 3)
         with self.assertRaises(ValueError):
             I.observe_software(model, "nope", [])
+        # Review follow-up: wrong types are review items, not exceptions, and do not sink the valid observations.
+        bad = [{"t": 9, "kind": "health", "status": {}}, {"t": 9, "kind": ["health"]}, {"t": 9, "kind": {}, "status": "OK"},
+               {"t": [], "kind": "reboot"}, {"t": 9, "kind": "booted", "version": []}]
+        ops, review = I.observe_software(model, "H4", bad + [{"t": 10, "kind": "reboot", "version": []}, {"t": 11, "kind": "booted", "version": "5.15.0-105"}])
+        self.assertEqual([r["reason"] for r in review], ["invalid-software-observation"] * len(bad))
+        e = E.normalize(ops[0]["entity"])
+        self.assertEqual(I.software_state(e)["active"], "5.15.0-105")
+        self.assertNotIn("version", [o for o in e["provenance"]["software"] if o["kind"] == "reboot"][-1])   # irrelevant field dropped
 
     def test_unknown_versions_are_unknown_not_guessed(self):
         st = {"active": "6.1.0-1", "health": "OK"}

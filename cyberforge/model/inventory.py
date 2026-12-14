@@ -268,14 +268,21 @@ HEALTH = {"OK", "DEGRADED", "DOWN"}
 MAX_SOFTWARE_EVENTS = 1000
 
 
-def _valid_software_event(o):
-    if not isinstance(o, dict) or o.get("kind") not in SOFTWARE_EVENTS or not isinstance(o.get("t"), (int, float)) or isinstance(o.get("t"), bool):
-        return False
+def _software_event(o):
+    """The observation reduced to the fields its kind uses, or None when it is malformed. Types are checked before
+    any set membership, so a list or object in any field is a review item, never an exception."""
+    if not isinstance(o, dict) or not isinstance(o.get("kind"), str) or o["kind"] not in SOFTWARE_EVENTS:
+        return None
+    t = o.get("t")
+    if not isinstance(t, (int, float)) or isinstance(t, bool):
+        return None
     if o["kind"] == "health":
-        return o.get("status") in HEALTH
+        status = o.get("status")
+        return {"t": t, "kind": "health", "status": status} if isinstance(status, str) and status in HEALTH else None
     if o["kind"] == "reboot":
-        return True
-    return isinstance(o.get("version"), str) and 0 < len(o["version"]) <= 200
+        return {"t": t, "kind": "reboot"}
+    v = o.get("version")
+    return {"t": t, "kind": o["kind"], "version": v} if isinstance(v, str) and 0 < len(v) <= 200 else None
 
 
 def observe_software(model, aid, observations, *, review=None):
@@ -288,8 +295,9 @@ def observe_software(model, aid, observations, *, review=None):
     review = list(review or [])
     good = []
     for o in observations:
-        if _valid_software_event(o):
-            good.append({k: o[k] for k in ("t", "kind", "version", "status") if k in o})
+        clean = _software_event(o)
+        if clean is not None:
+            good.append(clean)
         else:
             review.append({"t": o.get("t") if isinstance(o, dict) else None, "reason": "invalid-software-observation", "asset_id": aid})
     k = E.key("asset", aid)
