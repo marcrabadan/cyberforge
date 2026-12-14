@@ -10,7 +10,7 @@
 The job queue, fencing and sealing in the database are slice 3; this runner is their in-process core."""
 from ..engines import contract, logical
 from ..twin import verdict as V
-from . import profiles
+from . import profiles, scoping
 
 class ProfileNotRunnable(Exception):
     def __init__(self, missing):
@@ -32,6 +32,8 @@ def scope(check, baseline, candidate):
     if check == "lint.anti_affinity":
         n = sum(1 for e in candidate.values() if e["kind"] == "constraint")
         return (n, None) if n else (0, "no constraints declared")
+    if scoping.is_network_scoped(check):
+        return scoping.network_scope(baseline, candidate)
     return 1, None
 
 def preflight(profile, registry):
@@ -53,12 +55,16 @@ def validate(baseline, candidate, profile_id="service-change", version=1, *, reg
             q["scope_proof"] = proof
         plan.append({"id": c["id"], "gating": c["gating"], "questions": [q]})
         engine = registry.provider(c["id"])
-        r = contract.invoke(engine, c["id"], baseline, candidate, {"budget": budget}, timeout=timeout)
+        if engine is None and total == 0 and proof:
+            # The planner proved the scope empty: nothing to evaluate, with or without an engine (AC-1.22).
+            r = {"verdict": "NOT_APPLICABLE", "evaluated": 0, "total": 0, "scope_proof": proof}
+        else:
+            r = contract.invoke(engine, c["id"], baseline, candidate, {"budget": budget}, timeout=timeout)
         if r["verdict"] == "NOT_APPLICABLE" and r.get("scope_proof") != proof:
             r = {"verdict": "NOT_EVALUATED", "evaluated": 0, "total": total, "reason": "scope proof does not match the plan"}
         r = {**r, "total": total} if r["verdict"] == "NOT_EVALUATED" else r
         results[c["id"]] = r
-        details[c["id"]] = {"engine": engine.name if engine else None, "reason": r.get("reason"), "witness": r.get("witness"),
+        details[c["id"]] = {"engine": engine.name if engine else None, "reason": r.get("reason") or r.get("scope_proof"), "witness": r.get("witness"),
                             "evaluated": r.get("evaluated"), "total": total, "gating": c["gating"]}
     agg = V.aggregate(plan, "COMPLETED", results, set())
     checks = {k: {"verdict": v, **details[k]} for k, v in agg["checks"].items()}
