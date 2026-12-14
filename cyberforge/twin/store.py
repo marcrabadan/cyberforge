@@ -45,10 +45,18 @@ CREATE TABLE IF NOT EXISTS twin.run_envelope(workspace text NOT NULL, run uuid N
   PRIMARY KEY(workspace, run));
 CREATE TABLE IF NOT EXISTS twin.engine_cache(workspace text NOT NULL, key text NOT NULL, body jsonb NOT NULL, run uuid NOT NULL,
   attempt int NOT NULL, PRIMARY KEY(workspace, key));
+CREATE TABLE IF NOT EXISTS twin.change(workspace text NOT NULL, id uuid NOT NULL, branch text NOT NULL, base_branch text NOT NULL,
+  base_revision uuid NOT NULL, candidate_revision uuid, run uuid, profile jsonb NOT NULL, state text NOT NULL, author text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(workspace, id));
+CREATE TABLE IF NOT EXISTS twin.decision(workspace text NOT NULL, id uuid NOT NULL, change uuid NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('approval','risk_acceptance','recorded')), binding jsonb NOT NULL, actor text NOT NULL,
+  role text NOT NULL, reason text, accepted_checks jsonb, expires_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(workspace, id));
 CREATE TABLE IF NOT EXISTS twin.audit(workspace text NOT NULL, seq bigserial, actor text NOT NULL, action text NOT NULL, detail text,
   PRIMARY KEY(workspace, seq));
 """
-RLS_TABLES = ["blob", "revision", "head", "staging", "pin", "run", "job", "result", "conflict", "event_log", "audit", "run_envelope", "engine_cache"]
+AUDIT_COLUMNS = ("request_id", "tenant", "entity", "change_set", "revision", "run")
+RLS_TABLES = ["blob", "revision", "head", "staging", "pin", "run", "job", "result", "conflict", "event_log", "audit", "run_envelope", "engine_cache", "change", "decision"]
 
 
 class HeadMoved(Exception):
@@ -85,6 +93,12 @@ def migrate(owner_dsn, app_password):
             c.execute(f"CREATE POLICY ws ON twin.{t} USING (workspace = current_setting('cf.workspace', true)) "
                       f"WITH CHECK (workspace = current_setting('cf.workspace', true))")
         c.execute(f"GRANT USAGE ON ALL SEQUENCES IN SCHEMA twin TO {APP_ROLE}")
+        for col in AUDIT_COLUMNS:
+            c.execute(f"ALTER TABLE twin.audit ADD COLUMN IF NOT EXISTS {col} text")
+        c.execute("ALTER TABLE twin.audit ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT clock_timestamp()")
+        # AC-1.27: the runtime role appends audit rows and decisions; it can never rewrite or delete them.
+        for t in ("audit", "decision"):
+            c.execute(f"REVOKE UPDATE, DELETE, TRUNCATE ON twin.{t} FROM {APP_ROLE}")
 
 
 class Twin:

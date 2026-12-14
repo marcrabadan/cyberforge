@@ -216,7 +216,31 @@ class ModelStore:
                 previous = rev["revision_digest"]
         return None
 
+    @contextlib.contextmanager
+    def hold(self, ws, branches):
+        """Hold the writer lock of each branch (the lock ``commit`` and ``fork`` take) for the duration of the block, so
+        no head among ``branches`` can move while a caller checks and records a decision against them. Locks are
+        taken in sorted order, so two holders cannot deadlock. Yields {branch: head} read under the locks."""
+        with self.tx(ws) as c:
+            for b in sorted(set(branches)):
+                c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("model.branch:" + ws + ":" + b,))
+            heads = {}
+            for b in sorted(set(branches)):
+                r = c.execute("SELECT head FROM model.branch WHERE workspace=%s AND name=%s", (ws, b)).fetchone()
+                heads[b] = str(r[0]) if r else None
+            yield heads
+
     # ---- the write path ------------------------------------------------------------------
+    def fork(self, ws, branch, revision):
+        """Create ``branch`` pointing at an existing revision (a change branch starts from its base)."""
+        with self.tx(ws, materializing=uuid.uuid4()) as c:
+            self._revision(c, ws, revision)
+            c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("model.branch:" + ws + ":" + branch,))
+            if c.execute("SELECT 1 FROM model.branch WHERE workspace=%s AND name=%s", (ws, branch)).fetchone():
+                raise HeadMoved(self.head(ws, branch))
+            c.execute("INSERT INTO model.branch(workspace,name,head) VALUES (%s,%s,%s)", (ws, branch, uuid.UUID(str(revision))))
+        return str(revision)
+
     def commit(self, ws, ops, *, author, expected_head, branch="main", idempotency_key=None, crash=None):
         """Materialize one change set in one transaction.
 
@@ -231,6 +255,7 @@ class ModelStore:
         there rolls the whole transaction back."""
         if not isinstance(ops, list) or not ops:
             raise E.ValidationFailed([{"entity": "*", "kind": "change_set", "error": "A change set needs at least one operation"}])
+        E.admit(ops)
         idempotency_key = idempotency_key or str(uuid.uuid4())
         csid = uuid.uuid4()
         with self.tx(ws, materializing=csid) as c:

@@ -84,7 +84,8 @@ async def auth(request: Request, authorization: str = Header(default="")):
     if settings.production():
         if not await run_in_threadpool(store.allow_request,principal.tenant,principal.user,request.method):
             raise HTTPException(429,"Rate limit exceeded",headers={"Retry-After":"60"})
-    if principal.role=="viewer" and request.method not in ("GET","HEAD","OPTIONS"):
+    # /api/v2 refuses read-only callers per action in changes.Changes, where each denial is audited (AC-1.27).
+    if principal.role=="viewer" and request.method not in ("GET","HEAD","OPTIONS") and not request.url.path.startswith("/api/v2/"):
         raise HTTPException(403,"Viewer is read-only")
     pid=request.path_params.get("pid")
     if pid:
@@ -1090,3 +1091,5 @@ def integration_export(pid:str):
     return {"schema":"cyberforge/report/v1","project":pid,"regression":[{"id":x["id"],"latest":x["history"][-1] if x["history"] else None} for x in p.get("regression_plans",[])],"architecture":designer.validate(p),"limitations":"Pull-based JSON integration; no external delivery or credentials."}
 
 app.include_router(api)
+from . import api_v2  # noqa: E402  (needs auth, defined above)
+app.include_router(api_v2.router, dependencies=[Depends(auth)])

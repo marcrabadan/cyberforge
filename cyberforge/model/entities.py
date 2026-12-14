@@ -16,6 +16,28 @@ KINDS = {"asset", "relationship", "invariant", "constraint"}
 INVARIANTS = {"service_survives"}
 FAILURE_SETS = {"any_single"}
 MAX_ENTITIES = 100_000
+# Admission envelope (AC-1.29): checked before anything is written, so no accepted model is too large to edit or
+# analyse. The engines are exercised up to these sizes in the Increment 1 suites.
+MAX_OPS = 5_000
+MAX_ENTITY_BYTES = 65_536
+MAX_CHANGE_SET_BYTES = 4 * 1024 * 1024   # equals the HTTP body limit (httpguard.MAX_BODY)
+
+def admit(ops):
+    """Reject a change set beyond the declared size envelope, naming the limit."""
+    import json
+    if len(ops) > MAX_OPS:
+        raise ValidationFailed([{"entity": "*", "kind": "admission", "limit": "MAX_OPS", "value": len(ops), "max": MAX_OPS,
+                                 "error": "A change set may hold at most " + str(MAX_OPS) + " operations"}])
+    total = 0
+    for n, op in enumerate(ops):
+        size = len(json.dumps(op, separators=(",", ":"), default=str))
+        total += size
+        if size > MAX_ENTITY_BYTES:
+            raise ValidationFailed([{"entity": "op[" + str(n) + "]", "kind": "admission", "limit": "MAX_ENTITY_BYTES", "value": size,
+                                     "max": MAX_ENTITY_BYTES, "error": "An operation may be at most " + str(MAX_ENTITY_BYTES) + " bytes"}])
+    if total > MAX_CHANGE_SET_BYTES:
+        raise ValidationFailed([{"entity": "*", "kind": "admission", "limit": "MAX_CHANGE_SET_BYTES", "value": total,
+                                 "max": MAX_CHANGE_SET_BYTES, "error": "A change set may be at most " + str(MAX_CHANGE_SET_BYTES) + " bytes"}])
 
 class ValidationFailed(ValueError):
     def __init__(self, errors):
@@ -83,7 +105,8 @@ def legacy_view(entities):
 def validate(entities):
     """Whole-revision validator on the prospective model; raises ValidationFailed with entity-level errors."""
     if len(entities) > MAX_ENTITIES:
-        raise ValidationFailed([{"entity": "*", "kind": "model", "error": "Model exceeds " + str(MAX_ENTITIES) + " entities"}])
+        raise ValidationFailed([{"entity": "*", "kind": "admission", "limit": "MAX_ENTITIES", "value": len(entities), "max": MAX_ENTITIES,
+                                 "error": "Model exceeds " + str(MAX_ENTITIES) + " entities"}])
     assets, rels = legacy_view(entities)
     errors = core.model_errors(assets, rels)
     ids = {a["asset_id"] for a in assets}

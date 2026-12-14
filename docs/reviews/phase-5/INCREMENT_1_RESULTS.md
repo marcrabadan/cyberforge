@@ -107,3 +107,23 @@ kernel the change core uses: it runs on a model revision's entities with the F1 
 | AC-1.40 | **PASS.** Replaying a completed scenario with its pinned inputs gives a byte-identical log. When the pinned engine version is not installed, replay is refused with that reason. Restore is refused for another manifest, scenario or engine version. | `Replay`, `test_restore_refuses_…` |
 
 **PR 19 review follow-up.** Three kernel findings were real and are fixed, each with a regression test shown failing first (`ReviewFollowUps` in `tests/test_inc1_temporal.py`): a recovered interval now names the event in the tick that restored the asset rather than the tick's last event; a failover completion whose takeover was superseded by a newer one is logged `stale` and no longer ends the newer takeover; and takeovers start when the active member becomes effectively DOWN in the F1 engine, so a failure through a mandatory dependency gets the same failover timer as a direct failure.
+
+## Slice 6: change lifecycle, API v2, CLI, audit, approvals (`cyberforge/changes.py`, `cyberforge/api_v2.py`, `cyberforge/cli.py`)
+
+A change is a branch forked from the base head plus one change set. `/api/v2/workspaces/{ws}/changes` proposes,
+validates (fenced run of slice 3), approves, accepts risk and records. Workspaces are tenant-scoped (another tenant's
+workspace is a 404). The CLI exits with the sealed aggregate's code.
+
+| AC | Result | Evidence (`tests/test_inc1_changes.py`, PostgreSQL 16) |
+|---|---|---|
+| AC-1.15 | **PASS.** `network-change@1` with `allow_incomplete`: aggregate `INCOMPLETE`, `reachability.declared_flows` is `NOT_EVALUATED (engine not available)`, and the CLI exits 3. PASS exits 0 and FAIL exits 1. | `test_ac_1_15_…`, `test_cli_exit_codes_…` |
+| AC-1.16 | **PASS.** Without `allow_incomplete`: `422 profile-not-runnable` listing the missing capability, and no job is enqueued. The CLI exits 4. | `test_ac_1_16_…` |
+| AC-1.17 | **PASS (API, run report, CLI).** Needs `change:accept-risk` (an editor gets 403, audited). The verdict stays `INCOMPLETE` in the change and the run report. A FAIL on a critical invariant is refused (422). An expired acceptance no longer counts and recording is refused. A past expiry is refused. The acceptance is audited with request and run IDs. Export and webhook projections of v2 runs do not exist yet. | `test_ac_1_17_…` |
+| AC-1.27 | **PASS.** Proposal, validation, decisions and denied actions write audit rows with request ID (the server's `X-Request-ID`), actor, tenant, change set, revision and run. The runtime role gets a permission error on UPDATE or DELETE of audit rows and decisions. Workspace erasure removes them through the migration identity. | `test_ac_1_27_…` |
+| AC-1.28 | **PASS.** Moving the base branch head after approval makes the change `stale`. Recording and re-approval are refused (409) until rebase and revalidation. | `test_ac_1_28_…` |
+| AC-1.29 | **PASS.** A change set over 5,000 operations or with an operation over 64 KiB is refused with the named limit before anything is written (no branch, change set or revision). The whole change set is capped at the 4 MiB HTTP body limit, and a model at 100,000 entities. | `test_ac_1_29_…` |
+| AC-1.54 | **PASS.** Approval is refused before validation and while the run is not sealed. Once sealed it records the binding tuple `{change_set_revision, base_manifest_id, candidate_manifest_id, run_id, sealed_aggregate, profile, engine_set_digest}`. Any change of the tuple or of either branch head makes the change `stale`. | `test_ac_1_54_…`, `test_ac_1_28_…` |
+
+The Workbench UI parts of these criteria wait for D-04 (E08 human trials).
+
+**PR 20 review follow-up.** Four findings were real and are fixed, each with a regression test shown failing first: every `/api/v2` change route now requires a workspace grant (none or revoked answers 404, and a viewer grant caps the caller at viewer), matching `twin.authz` and the worker's C13 checks; read-only callers are refused per action in `Changes`, not by the shared dependency, so every denied change action is audited; a malformed or zone-less `expires_at` is a 422 refusal, not a 500; and `record` now holds the base and change branch writer locks (`ModelStore.hold`) and the change row lock while it checks that the latest decision's binding equals the current one and writes the record, so no head can move between the freshness check and the record.

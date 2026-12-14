@@ -15,6 +15,7 @@ class HTTPGuard:
     async def __call__(self,scope,receive,send):
         if scope["type"]!="http": return await self.app(scope,receive,send)
         request_id=uuid4().hex
+        scope.setdefault("state",{})["request_id"]=request_id   # the same ID reaches handlers and audit rows
         started=time.monotonic()
         status=500
         span=telemetry.tracer().start_span("HTTP request",kind=SpanKind.SERVER)

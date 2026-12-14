@@ -40,12 +40,20 @@ def revoke(admin, principal, workspace):
     admin.execute("DELETE FROM twin.grants WHERE principal=%s AND workspace=%s", (principal, workspace))
 
 
+APPEND_ONLY = ("audit", "decision")
+
+
 def delete_workspace(twin, admin, principal, workspace):
     """Delete one workspace's rows through the application identity (RLS-bound), then retire it."""
     authorize(twin, principal, workspace, "delete")
     from .store import RLS_TABLES
     with twin.tx(workspace) as c:
         for t in reversed(RLS_TABLES):
-            c.execute(f"DELETE FROM twin.{t} WHERE workspace=%s", (workspace,))
+            if t not in APPEND_ONLY:
+                c.execute(f"DELETE FROM twin.{t} WHERE workspace=%s", (workspace,))
+    # The application identity cannot delete audit rows or decisions (AC-1.27); erasing a deleted workspace's
+    # record is an operator action through the migration identity.
+    for t in APPEND_ONLY:
+        admin.execute(f"DELETE FROM twin.{t} WHERE workspace=%s", (workspace,))
     admin.execute("DELETE FROM twin.grants WHERE workspace=%s", (workspace,))
     admin.execute("UPDATE twin.workspace SET deleted=true WHERE id=%s", (workspace,))
