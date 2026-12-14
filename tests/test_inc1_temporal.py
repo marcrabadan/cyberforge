@@ -158,3 +158,33 @@ class Replay(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReviewFollowUps(unittest.TestCase):
+    """PR 19 review: recovery provenance, stale failover completions, dependency-induced takeovers."""
+
+    def test_recovered_interval_names_the_event_that_restored_it(self):
+        sc = scenario(failover={}, events=[{"t": 10, "kind": "fail", "target": "fw-b"},
+                                           {"t": 20, "kind": "restore", "target": "fw-b"},
+                                           {"t": 20, "kind": "fail", "target": "db"}])
+        r = Kernel(sc, HA).run()
+        by_seq = {e["seq"]: e for e in r["log"]}
+        up = [i for i in r["intervals"] if i[0] == "svc" and i[1] == 20]
+        self.assertEqual(len(up), 1)
+        self.assertEqual(up[0][3], "UP")
+        self.assertEqual((by_seq[up[0][4]]["kind"], by_seq[up[0][4]]["target"]), ("restore", "fw-b"))
+
+    def test_stale_failover_completion_does_not_clear_a_newer_takeover(self):
+        sc = scenario(events=[{"t": 10, "kind": "fail", "target": "fw-a"},
+                              {"t": 20, "kind": "restore", "target": "fw-a"},
+                              {"t": 25, "kind": "fail", "target": "fw-b"}])
+        r = Kernel(sc, HA).run()
+        self.assertEqual(intervals(r, "svc"), [(0, 10, "UP"), (10, 55, "DOWN"), (55, None, "DEGRADED")])
+
+    def test_dependency_induced_failure_of_the_active_member_starts_failover(self):
+        ha = model(asset("svc", "service", 5), asset("fw-a"), asset("fw-b"), asset("host"),
+                   rel("svc", "fw-a", group="ha"), rel("svc", "fw-b", group="ha"), rel("fw-a", "host"))
+        sc = scenario(events=[{"t": 10, "kind": "fail", "target": "host"}])
+        r = Kernel(sc, ha).run()
+        self.assertTrue(any(e["kind"] == "failover_start" for e in r["log"]))
+        self.assertEqual(intervals(r, "svc"), [(0, 10, "UP"), (10, 40, "DOWN"), (40, None, "DEGRADED")])

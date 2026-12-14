@@ -79,44 +79,51 @@ class Kernel:
         self.queue.sort(key=_key)
 
     # ---- events --------------------------------------------------------------------------------
-    def _groups_of(self, member):
-        return sorted((dep, g) for (dep, g), members in self.model.groups.items() if member in members)
-
     def _down(self, t, asset, cause):
         if asset not in self.model.by_id:
             raise ValueError("unknown asset " + str(asset))
-        was_up = asset not in self.overlay["down"]
         self.overlay["down"][asset] = cause
-        if not was_up:
-            return
-        for dep, g in self._groups_of(asset):
-            key = dep + "|" + g
-            timer = (self.sc.get("failover") or {}).get(key)
-            if timer is None or self.overlay["active"].get(key, self._active(dep, g)) != asset:
+
+    def _failovers(self, t, cause):
+        """Start a takeover for every failover group whose active member has just become effectively DOWN, directly
+        or through a mandatory dependency (state from the F1 engine on the overlay, not from the event target)."""
+        eff = set(self.model.state({a: logical.DOWN for a in self.overlay["down"]})["paths"])
+        prev = set(self.overlay.get("eff_down", []))
+        for key, timer in sorted((self.sc.get("failover") or {}).items()):
+            dep, _, g = key.partition("|")
+            if (dep, g) not in self.model.groups:
                 continue
-            standby = [m for m in sorted(self.model.groups[(dep, g)]) if m not in self.overlay["down"]]
+            active = self.overlay["active"].get(key, self._active(dep, g))
+            if active not in eff or active in prev:
+                continue
+            standby = [m for m in sorted(self.model.groups[(dep, g)]) if m != active and m not in eff]
             if not standby:
                 continue
             s = self._emit(t, "failover_start", key, cause, standby=standby[0], timer=timer)
             self.overlay["failover"][key] = s
             self.overlay["active"][key] = standby[0]
             self._schedule(t + timer, "failover_complete", key, s)
+        self.overlay["eff_down"] = sorted(eff)
 
     def _active(self, dep, g):
         return sorted(self.model.groups[(dep, g)])[0]
 
     def _apply(self, ev):
         t, kind, target, p = ev["t"], ev["kind"], ev["target"], ev.get("params") or {}
-        s = self._emit(t, kind, target, ev.get("cause"), seeded=ev.get("seeded"))
+        # A completion whose takeover was superseded by a newer one must not end the newer takeover.
+        stale = kind == "failover_complete" and self.overlay["failover"].get(target) != ev.get("cause")
+        s = self._emit(t, kind, target, ev.get("cause"), seeded=ev.get("seeded"), stale=True if stale else None)
+        cause = s
         if kind == "fail":
             self._down(t, target, s)
         elif kind in ("restore", "upgrade_complete", "rollback_complete"):
             self.overlay["down"].pop(target, None)
         elif kind == "failover_complete":
-            self.overlay["failover"].pop(target, None)
+            if not stale:
+                self.overlay["failover"].pop(target, None)
         elif kind == "firmware_upgrade":
             if p.get("inject") == "boot_loop":
-                i = self._emit(t, "inject", target, s, fault="boot_loop")
+                i = cause = self._emit(t, "inject", target, s, fault="boot_loop")
                 self._down(t, target, i)
                 self._schedule(t + int(p["rollback_after"]), "rollback_complete", target, i)
             else:
@@ -132,6 +139,8 @@ class Kernel:
             self.queue.sort(key=_key)
         else:
             raise ValueError("unknown event kind " + str(kind))
+        self._failovers(t, cause)
+        return s
 
     # ---- evaluation ----------------------------------------------------------------------------
     def evaluate(self):
@@ -149,14 +158,17 @@ class Kernel:
             out[a] = ("DEGRADED", seeds[paths[sorted(reduced)[0]][0]]) if reduced else ("UP", None)
         return out
 
-    def _record(self, t, tick_cause):
+    def _record(self, t, tick_cause, recovered=None):
+        """recovered: {asset: seq of the event in this tick after which the asset last changed state}; a recovered
+        (UP) interval names that event, not whichever event happened to run last in the tick."""
+        recovered = recovered or {}
         for a, (state, cause) in sorted(self.evaluate().items()):
             cur = self.current.get(a)
             if cur is not None and self.intervals[cur][3] == state:
                 continue
             if cur is not None:
                 self.intervals[cur][2] = t
-            self.intervals.append([a, t, None, state, cause if cause is not None else tick_cause])
+            self.intervals.append([a, t, None, state, cause if cause is not None else recovered.get(a, tick_cause)])
             self.current[a] = len(self.intervals) - 1
 
     def run(self, until=None, cancel_at=None):
@@ -174,19 +186,25 @@ class Kernel:
                 return self.result(checkpoint=True)
             if until is not None and t > until:
                 return self.result()
-            last = None
+            last, changed = None, {}
+            before = {a: st for a, (st, _) in self.evaluate().items()}
             while self.queue and self.queue[0]["t"] == t:
                 if bound is not None and self.processed >= bound:
                     self.status = "INCOMPLETE"
                     self.coverage = {"events_processed": self.processed, "events_pending": len(self.queue), "until": t,
                                      "reason": "max_events bound reached"}
-                    self._record(t, last)
+                    self._record(t, last, changed)
                     return self.result()
                 ev = self.queue.pop(0)
-                self._apply(ev)
+                applied = self._apply(ev)
                 self.processed += 1
                 last = self.seq
-            self._record(t, last)
+                after = {a: st for a, (st, _) in self.evaluate().items()}
+                for a in sorted(after):
+                    if after[a] != before[a]:
+                        changed[a] = applied
+                before = after
+            self._record(t, last, changed)
         self.status = "COMPLETED"
         return self.result()
 
