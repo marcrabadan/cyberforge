@@ -93,6 +93,19 @@ class Identity(unittest.TestCase):
         ops, _, _ = I.observe(self.model, FIX["identity"]["records"])
         self.assertEqual(ops, [])
 
+    def test_an_older_observation_never_rewrites_history(self):
+        rec = dict(FIX["identity"]["records"][0])
+        key = E.key("asset", I.source_asset_id(rec["system"], rec["instance"], rec["native_id"]))
+        ops, review, _ = I.observe(self.model, [dict(rec, name="new", t=5)])
+        self.apply(ops)
+        ops, review, _ = I.observe(self.model, [dict(rec, t=0)], review=review)
+        self.assertEqual(ops, [])
+        self.assertEqual(review[-1]["reason"], "stale-observation")
+        self.assertEqual(I.at(self.model[key], 7)["name"], "new")
+        self.assertEqual(self.model[key]["attrs"]["hostname"], "new")
+        again, _, _ = I.observe(self.model, [dict(rec, name="new", t=5)])
+        self.assertEqual(again, [])
+
     def test_rename_and_replacement_keep_identity_and_history(self):
         lc, exp = FIX["identity"]["lifecycle"], FIX["identity"]["lifecycle"]["expect"]
         aid = I.source_asset_id(*lc["subject"])
@@ -201,9 +214,20 @@ class ComposeReimport(unittest.TestCase):
         self.assertEqual(plan["proposals"], [])
         self.assertTrue(any("not authoritative" in w for w in plan["warnings"]))
 
+    def test_two_sources_with_identical_names_stay_distinct(self):
+        other = I.plan_iac(self.model, self.first, source="compose:site-b", authoritative=True)
+        self.assertEqual(len([o for o in other["ops"] if o["entity"]["kind"] == "asset"]), len(self.first["assets"]))
+        both = M.apply(self.model, other["ops"])
+        E.validate(both)
+        # Site A drops a requirement; site B still declares its own copy, which is not proposed for removal.
+        plan = I.plan_iac(both, self.second, source="compose:shop", authoritative=True)
+        self.assertEqual(len(plan["proposals"]), 1)
+        self.assertEqual(I.plan_iac(both, self.first, source="compose:site-b", authoritative=True)["proposals"], [])
+
     def test_other_sources_requirements_are_untouched(self):
-        manual = M.apply(self.model, [{"op": "put", "entity": {"kind": "relationship", "id": E.relationship_id(
-            self.first["assets"][0]["asset_id"], self.first["assets"][1]["asset_id"], "connects_to"), "attrs": {}}}])
+        a = I.iac_asset_id("compose:shop", self.first["assets"][0]["asset_id"])
+        b = I.iac_asset_id("compose:shop", self.first["assets"][1]["asset_id"])
+        manual = M.apply(self.model, [{"op": "put", "entity": {"kind": "relationship", "id": E.relationship_id(a, b, "connects_to"), "attrs": {}}}])
         plan = I.plan_iac(manual, self.second, source="compose:shop", authoritative=True)
         self.assertEqual(len(plan["proposals"]), 1)
 

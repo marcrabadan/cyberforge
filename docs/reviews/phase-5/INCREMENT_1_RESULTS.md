@@ -87,3 +87,8 @@ per swept asset.
 
 Identity, names, incarnations, interface links and evidence live in entity provenance, so they are revisioned with the
 entity. The review queue is returned to the caller; storing it is part of the API work (slice 6).
+
+Review follow-up (PR 18): IaC entity IDs are qualified by the source instance, so identically named resources of
+two Compose sources stay distinct and one source's re-import never proposes removing the other's requirement. An
+observation older than the latest one folded into an asset is queued for review (`stale-observation`) and changes
+nothing; replaying an already recorded observation is a no-op.

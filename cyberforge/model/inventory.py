@@ -13,8 +13,9 @@ operations for ``ModelStore.commit`` plus a report. Nothing is deleted by an imp
   authoritative source, or from a complete collection over a scope that covers the entity by a source
   authoritative for that scope. Otherwise an absent entity becomes ``unobserved``. A proposal is an operation
   that still needs approval (``approve``).
-* **IaC re-import (AC-1.4).** A requirement the source no longer declares is proposed as ``remove_requirement``
-  when the source is authoritative for it, and is a warning otherwise.
+* **IaC re-import (AC-1.4).** Entity IDs are qualified by the source instance. A requirement the source no longer
+  declares is proposed as ``remove_requirement`` when the source is authoritative for it, and is a warning otherwise.
+* An observation older than the latest one already folded into an asset is queued for review and changes nothing.
 """
 import copy
 import uuid
@@ -61,10 +62,16 @@ def observe(model, records, *, review=None):
                                                   "scope": rec.get("site") or rec["instance"], "observation": "observed",
                                                   "names": [[rec["name"], t, None]],
                                                   "incarnations": [{"serial": rec.get("serial"), "interfaces": list(rec.get("interfaces", [])), "from": t, "to": None}],
-                                                  "links": [], "evidence": []}})
+                                                  "links": [], "evidence": [], "last_observed": t}})
             continue
         p = copy.deepcopy(cur["provenance"])
         attrs = dict(cur["attrs"])
+        last = p.get("last_observed", p["names"][-1][1])
+        if t < last:
+            # An observation older than what the model already holds never rewrites history.
+            review.append({"t": t, "reason": "stale-observation", "asset_id": aid, "latest": last})
+            continue
+        p["last_observed"] = t
         if p["names"][-1][0] != rec["name"]:
             p["names"][-1][2] = t
             p["names"].append([rec["name"], t, None])
@@ -220,6 +227,11 @@ def approve(proposals, ids):
 
 
 # ------------------------------------------------------------------------------------------- IaC re-import
+def iac_asset_id(source, parsed_id):
+    import hashlib
+    return "iac-" + hashlib.sha256((source + "\x00" + parsed_id).encode()).hexdigest()[:24]
+
+
 def plan_iac(model, parsed, *, source, authoritative):
     """Operations for an IaC preview (``iac.parse`` output) and proposals for requirements it no longer declares.
 
@@ -227,13 +239,15 @@ def plan_iac(model, parsed, *, source, authoritative):
     requirement this source created earlier and no longer declares becomes ``remove_requirement`` (needs
     approval) when the source is authoritative, otherwise a warning."""
     ops, declared = [], set()
+    # Entity IDs are qualified by the source instance: identically named resources of two sources stay distinct.
+    ids = {a["asset_id"]: iac_asset_id(source, a["asset_id"]) for a in parsed["assets"]}
     for a in parsed["assets"]:
-        k = E.key("asset", a["asset_id"])
-        if k not in model:
-            ops.append({"op": "put", "entity": {"kind": "asset", "id": a["asset_id"], "attrs": {x: v for x, v in a.items() if x != "asset_id"},
+        aid = ids[a["asset_id"]]
+        if E.key("asset", aid) not in model:
+            ops.append({"op": "put", "entity": {"kind": "asset", "id": aid, "attrs": {x: v for x, v in a.items() if x != "asset_id"},
                                                 "provenance": {"source": source}}})
     for r in parsed["relationships"]:
-        rid = E.relationship_id(r["source_id"], r["target_id"], r["relation_type"])
+        rid = E.relationship_id(ids[r["source_id"]], ids[r["target_id"]], r["relation_type"])
         declared.add(rid)
         if E.key("relationship", rid) not in model:
             ops.append({"op": "put", "entity": {"kind": "relationship", "id": rid, "attrs": {}, "provenance": {"source": source}}})
