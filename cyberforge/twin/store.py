@@ -41,10 +41,14 @@ ALTER TABLE twin.result ADD COLUMN IF NOT EXISTS scope_proof text;
 CREATE TABLE IF NOT EXISTS twin.conflict(workspace text NOT NULL, run uuid NOT NULL, question text NOT NULL, PRIMARY KEY(workspace, run, question));
 CREATE TABLE IF NOT EXISTS twin.event_log(workspace text NOT NULL, run uuid NOT NULL, seq bigserial, what text NOT NULL, question text,
   PRIMARY KEY(workspace, run, seq));
+CREATE TABLE IF NOT EXISTS twin.run_envelope(workspace text NOT NULL, run uuid NOT NULL, envelope jsonb NOT NULL,
+  PRIMARY KEY(workspace, run));
+CREATE TABLE IF NOT EXISTS twin.engine_cache(workspace text NOT NULL, key text NOT NULL, body jsonb NOT NULL, run uuid NOT NULL,
+  attempt int NOT NULL, PRIMARY KEY(workspace, key));
 CREATE TABLE IF NOT EXISTS twin.audit(workspace text NOT NULL, seq bigserial, actor text NOT NULL, action text NOT NULL, detail text,
   PRIMARY KEY(workspace, seq));
 """
-RLS_TABLES = ["blob", "revision", "head", "staging", "pin", "run", "job", "result", "conflict", "event_log", "audit"]
+RLS_TABLES = ["blob", "revision", "head", "staging", "pin", "run", "job", "result", "conflict", "event_log", "audit", "run_envelope", "engine_cache"]
 
 
 class HeadMoved(Exception):

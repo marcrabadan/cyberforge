@@ -77,15 +77,20 @@ def answer(check, baseline, candidate, budget=None):
         except E.ValidationFailed as e:
             return {"verdict": "FAIL", "evaluated": 1, "total": 1, "witness": "; ".join(x["entity"] + ": " + x["error"] for x in e.errors[:5])}
     if check == "spof.delta":
-        new = spofs(c)
-        old = spofs(b) if b else {}
-        added = {a: v for a, v in new.items() if a not in old or set(v) - set(old[a])}
-        if added:
-            a = sorted(added)[0]
-            return {"verdict": "FAIL", "evaluated": len(c.ids), "total": len(c.ids),
-                    "witness": "new single point of failure: " + a + " takes down " + ", ".join(added[a]),
-                    "details": {"added": added}}
-        return {"verdict": "PASS", "evaluated": len(c.ids), "total": len(c.ids)}
+        # Sweep candidate assets in a fixed order; a budget stops the sweep early (AC-1.35: partial coverage).
+        ids = sorted(c.ids)
+        limit = len(ids) if budget is None else max(0, min(budget, len(ids)))
+        targets, old_targets = set(c.critical()), set(b.critical()) if b else set()
+        for n, a in enumerate(ids[:limit]):
+            down = c.state({a: DOWN})["paths"]
+            was = b.state({a: DOWN})["paths"] if b and a in b.by_id else {}
+            hit = {t for t in targets if t != a and t in down}
+            before = {t for t in old_targets if t != a and t in was}
+            if hit - before:
+                return {"verdict": "FAIL", "evaluated": n + 1, "total": len(ids),
+                        "witness": "new single point of failure: " + a + " takes down " + ", ".join(sorted(hit)),
+                        "details": {"added": {a: sorted(hit)}}}
+        return {"verdict": "PASS", "evaluated": limit, "total": len(ids)}
     if check == "service.impact":
         # A critical asset that survived a single failure in the baseline must survive it in the candidate.
         # Every candidate asset is a failure to sweep, including providers the change adds: a provider absent
