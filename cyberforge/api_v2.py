@@ -10,7 +10,7 @@ dependency, so every denied change action is audited. Every response carries the
 import threading
 import uuid
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -183,3 +183,22 @@ def run_report(ws: str, run: str, request: Request):
     except ValueError:
         raise HTTPException(404, "Not found")
     return respond(request, guarded(lambda: jobs.report(svc.twin, ws, run)))
+
+
+@router.get("/workspaces/{ws}/revisions/{rid}/export")
+def export_revision(ws: str, rid: str, request: Request):
+    """The revision with per-attribute-group provenance (AC-1.24). Any workspace grant may read; every export is audited."""
+    svc, ctx = context(request, ws)
+
+    def go():
+        out = svc.models.export(ws, rid)
+        svc.audit(ws, ctx, "model.export", revision=out["revision"], detail={"manifest_id": out["manifest_id"], "entities": len(out["entities"])})
+        return out
+    return respond(request, guarded(go))
+
+
+@router.get("/workspaces/{ws}/diff")
+def diff_revisions(ws: str, request: Request, base: str = Query(max_length=64), candidate: str = Query(max_length=64)):
+    """Entity and attribute-group diff between two revisions, with the provenance of each changed group (AC-1.24)."""
+    svc, ctx = context(request, ws)
+    return respond(request, guarded(lambda: svc.models.diff(ws, base, candidate, groups=True)))

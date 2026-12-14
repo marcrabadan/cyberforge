@@ -157,6 +157,9 @@ def terminal(twin, ws, run, state):
         c.execute("UPDATE twin.run SET state=%s, sealed=%s::jsonb WHERE workspace=%s AND id=%s AND state='RUNNING'",
                   (state, json.dumps(sealed), ws, run))
         _log(c, ws, run, f"terminal:{state}")
+        # AC-1.26: the run's events commit with its seal, or not at all.
+        from . import outbox
+        outbox.sealed_events(c, ws, run, sealed, results)
     return sealed
 
 

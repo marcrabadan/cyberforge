@@ -19,7 +19,22 @@ def cycle(now=None):
                 if webhooks.deliver_project(project["id"],now): deliveries+=1
             except Exception:
                 failures+=1;logging.exception("Webhook delivery cycle failed")
+    failures+=outbox_cycle(now)
     return failures
+
+def outbox_cycle(now=None):
+    """AC-1.26: deliver the versioned model's webhook events (twin.outbox) when PostgreSQL and an endpoint exist."""
+    import os
+    if not os.getenv("CYBERFORGE_DATABASE_URL") or not webhooks.configuration(): return 0
+    from .twin import outbox,store as twin_store
+    _,twin_app,_=twin_store.default_dsns()
+    twin=twin_store.Twin(twin_app)
+    try:
+        _,failed=outbox.deliver_due(twin,now=now)
+    except Exception:
+        logging.exception("Webhook outbox cycle failed");return 1
+    finally: twin.close()
+    return failed
 
 def main():
     logging.basicConfig(level=logging.INFO)

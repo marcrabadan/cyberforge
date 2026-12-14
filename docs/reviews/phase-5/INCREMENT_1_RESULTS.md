@@ -253,3 +253,51 @@ reproduction whose verdict is unchanged but whose witness differs reports `ident
 (`test_a_reproduction_with_a_different_witness_differs`). A run without a horizon that leaves an asset DOWN at the end
 now reports its downtime delta as undefined (`null`). Before this fix the open interval was counted as negative time
 (`test_without_a_horizon_open_downtime_is_undefined_not_negative`). Both tests fail when the fix is removed.
+
+## Slice 10: per-attribute-group provenance and signed webhooks (AC-1.24, AC-1.26)
+
+**Provenance.** `model.provenance` puts each asset attribute into one group: identity, placement, network,
+platform, software or ownership. Other entity kinds have one group, `definition`. A group's provenance at a revision
+comes from the change set in that revision's ancestry that last changed the group's values. It records the committed
+author, the adapter that the operation declared in `via` (`<system>/<instance>`, checked before anything is written),
+the change set, the revision and the time. The store derives this from history and does not write it into entity
+bodies. Content addressing is therefore unchanged: equal content shares one manifest whoever wrote it (AC-1.11, 1.31,
+1.53 still pass). An operation cannot forge provenance, because the author always comes from the committed change set.
+`ModelStore.provenance`, `diff(..., groups=True)` and `export` expose it. The API serves it at
+`GET …/diff?base=&candidate=` and `GET …/revisions/{rid}/export`. Any workspace grant can read these, and every export
+is audited.
+
+**Webhooks.** `twin.outbox` is a workspace-scoped table with row-level security. Each event is written in the same
+transaction as the state change it reports:
+- `validation.completed` is written when a run is sealed.
+- `invariant.violated` is written when a sealed run's `invariants` check fails, and carries the witness.
+- `change.state_changed` is written when a change becomes materialized, validating, approved, risk-accepted or recorded.
+
+Every event carries the run, revision and manifest ids, and the baseline revision and manifest ids. Events are only
+queued for a tenant that has an endpoint in `CYBERFORGE_WEBHOOKS_JSON`. Delivery is at least once:
+- A deliverer claims the oldest due event with `SKIP LOCKED` and holds a lease with an expiry.
+- An expired lease can be taken over by another deliverer.
+- Settlement is fenced by the lease token, so a deliverer whose lease was taken over cannot settle the event.
+- Failed deliveries retry with exponential backoff (1, 2, 4 … minutes, capped at 4 h) up to 6 attempts, then the
+  event is marked `failed`.
+- Each attempt is signed with HMAC-SHA256 over `<timestamp>.<body>`. `outbox.verify` is the receiver's check,
+  including a replay window.
+
+| AC | Result | Evidence |
+|---|---|---|
+| AC-1.24 | **PASS (backend).** A CMDB adapter imports an asset and a scanner adapter adds software and OS. A user then edits criticality. Each group names its writer and adapter: identity and placement show the CMDB, software and platform show the scanner, ownership shows the user. Network has no value, so it has no provenance. Earlier revisions keep their own provenance. A change set proposed through the API restamps only the group it changed: the candidate's placement shows the editor, and every other group keeps its adapter. The API diff lists the changed group, its old and new values, and its provenance before and after. Exports are byte-identical when repeated, carry the per-group provenance, are audited, and re-import to the same manifest. An operation that tries to forge `author` or `provenance.groups` gets the committing author. An invalid `via` is refused with 422 and nothing is written. A-B-A edits keep one manifest while the provenance moves to the last writer. When every group is stamped on every change, the negative control fails 3 tests. | `tests/test_inc1_provenance.py` |
+| AC-1.26 | **PASS (backend).** A real HTTPS receiver with a self-signed certificate checks every signature. The validate, approve and record lifecycle delivers 5 signed events in sequence order. The ids in `validation.completed` match the run envelope. A critical invariant FAIL delivers `invariant.violated` with its witness. Retry: answers of 500 then 503 are retried after 1 and then 2 minutes, with nothing sent before each is due, and the third attempt succeeds. All 3 attempts use one event id and one body. After 6 failures the event is marked `failed` and never sent again. Lease: a second deliverer gets nothing while the first deliverer's lease is live, and takes over once it expires. A stalled deliverer cannot settle over the current lease. Signatures fail on a tampered body, the wrong secret, a timestamp outside the window, or missing headers. A rolled-back transaction or a refused approval writes no event. A tenant without an endpoint gets no events, and RLS hides another workspace's events. Negative controls: removing the lease fence, the expiry takeover or the seal events each makes tests fail. | `tests/test_inc1_webhooks.py` |
+
+The O-1 cross-tenant matrix includes the export and diff routes.
+
+**Review follow-ups (slice 10).**
+- **Webhooks are now delivered in production.** `cyberforge.scheduler.cycle`, the Helm scheduler job, now also runs
+  `outbox.deliver_due`. It takes the workspaces with due events from `twin.outbox_due`, a `SECURITY DEFINER` function
+  that returns workspace ids only. The function checks each workspace under that workspace's own row-level security
+  setting. Delivery then happens inside each workspace's RLS-scoped transaction. Evidence:
+  `test_the_scheduler_delivers_due_events_across_workspaces`.
+- **The adapter label is now resolved per attribute group.** Before, one label was applied to the whole entity. Now
+  the change set's operations on an entity are replayed in order, and each group takes the `via` of the last operation
+  that changed it. A CMDB operation and a scanner operation in one change set therefore keep their own groups.
+  Evidence: `test_several_adapters_in_one_change_set_keep_their_own_groups`.
+- Both tests fail when their fix is removed.

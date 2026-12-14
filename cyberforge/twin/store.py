@@ -54,9 +54,14 @@ CREATE TABLE IF NOT EXISTS twin.decision(workspace text NOT NULL, id uuid NOT NU
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(workspace, id));
 CREATE TABLE IF NOT EXISTS twin.audit(workspace text NOT NULL, seq bigserial, actor text NOT NULL, action text NOT NULL, detail text,
   PRIMARY KEY(workspace, seq));
+CREATE TABLE IF NOT EXISTS twin.outbox(workspace text NOT NULL, id uuid NOT NULL, seq bigserial, type text NOT NULL, data jsonb NOT NULL,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sending','sent','failed')), attempts int NOT NULL DEFAULT 0,
+  next_at timestamptz NOT NULL DEFAULT clock_timestamp(), lease uuid, lease_until timestamptz, last_error text,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(), delivered_at timestamptz, PRIMARY KEY(workspace, id));
+CREATE INDEX IF NOT EXISTS outbox_due ON twin.outbox(workspace, status, seq);
 """
 AUDIT_COLUMNS = ("request_id", "tenant", "entity", "change_set", "revision", "run")
-RLS_TABLES = ["blob", "revision", "head", "staging", "pin", "run", "job", "result", "conflict", "event_log", "audit", "run_envelope", "engine_cache", "change", "decision"]
+RLS_TABLES = ["blob", "revision", "head", "staging", "pin", "run", "job", "result", "conflict", "event_log", "audit", "run_envelope", "engine_cache", "change", "decision", "outbox"]
 
 
 class HeadMoved(Exception):
@@ -103,6 +108,27 @@ def migrate(owner_dsn, app_password):
         for col in AUDIT_COLUMNS:
             c.execute(f"ALTER TABLE twin.audit ADD COLUMN IF NOT EXISTS {col} text")
         c.execute("ALTER TABLE twin.audit ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT clock_timestamp()")
+        # AC-1.26: the scheduled deliverer finds workspaces with due webhook events. The function returns workspace
+        # ids only; every read and write of an event still happens inside that workspace's RLS-scoped transaction.
+        # twin.outbox forces RLS even for its owner, so the function visits each workspace under that workspace's own
+        # setting instead of reading across workspaces.
+        c.execute("""CREATE OR REPLACE FUNCTION twin.outbox_due(at timestamptz, max_rows int) RETURNS SETOF text
+            LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, twin AS $f$
+            DECLARE w text; n int := 0; prev text := current_setting('cf.workspace', true);
+            BEGIN
+              FOR w IN SELECT id FROM twin.workspace WHERE NOT deleted ORDER BY id LOOP
+                EXIT WHEN n >= max_rows;
+                PERFORM set_config('cf.workspace', w, true);
+                IF EXISTS (SELECT 1 FROM twin.outbox o WHERE o.workspace = w AND
+                           ((o.status = 'pending' AND o.next_at <= at) OR (o.status = 'sending' AND o.lease_until <= at))) THEN
+                  n := n + 1;
+                  RETURN NEXT w;
+                END IF;
+              END LOOP;
+              PERFORM set_config('cf.workspace', coalesce(prev, ''), true);
+            END $f$""")
+        c.execute("REVOKE ALL ON FUNCTION twin.outbox_due(timestamptz, int) FROM PUBLIC")
+        c.execute(f"GRANT EXECUTE ON FUNCTION twin.outbox_due(timestamptz, int) TO {APP_ROLE}")
         # AC-1.27: the runtime role appends audit rows and decisions; it can never rewrite or delete them.
         for t in ("audit", "decision"):
             c.execute(f"REVOKE UPDATE, DELETE, TRUNCATE ON twin.{t} FROM {APP_ROLE}")
