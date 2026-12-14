@@ -24,6 +24,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from .canon import canon, digest
 from . import entities as E
+from . import provenance as P
 
 APP_ROLE = "cf_model_app"
 GC_LOCK = "model.gc:"
@@ -198,13 +199,60 @@ class ModelStore:
             r = self.revision(ws, rid); out.append(r["id"]); rid = r["parent"]
         return out
 
-    def diff(self, ws, a, b):
-        """Entity-level diff between two revisions: added, removed and changed keys."""
+    def diff(self, ws, a, b, *, groups=False):
+        """Entity-level diff between two revisions: added, removed and changed keys. With ``groups``, also the
+        per-attribute-group values and provenance of every entity whose content or provenance differs (AC-1.24)."""
         with self.tx(ws) as c:
             ea = self._entries(c, ws, self._pages(c, ws, self._revision(c, ws, a)["manifest_id"]))
             eb = self._entries(c, ws, self._pages(c, ws, self._revision(c, ws, b)["manifest_id"]))
-        return {"added": sorted(set(eb) - set(ea)), "removed": sorted(set(ea) - set(eb)),
-                "changed": sorted(k for k in set(ea) & set(eb) if ea[k] != eb[k])}
+        out = {"added": sorted(set(eb) - set(ea)), "removed": sorted(set(ea) - set(eb)),
+               "changed": sorted(k for k in set(ea) & set(eb) if ea[k] != eb[k])}
+        if groups:
+            pa, pb = self.provenance(ws, a), self.provenance(ws, b)
+            keys = {k for k in set(ea) | set(eb) if ea.get(k) != eb.get(k) or pa.get(k) != pb.get(k)}
+            with self.tx(ws) as c:
+                ba = self._bodies(c, ws, {k: v for k, v in ea.items() if k in keys})
+                bb = self._bodies(c, ws, {k: v for k, v in eb.items() if k in keys})
+            out["groups"] = P.diff(ba, bb, pa, pb)
+        return out
+
+    def provenance(self, ws, rid):
+        """{entity key: {attribute group: {"author", "via", "change_set", "revision", "at"}}} at revision ``rid``,
+        derived from its ancestry (``model.provenance``). Only manifest pages that differ between a revision and its
+        parent are read, and only the bodies of entities whose version differs."""
+        chain = list(reversed(self.ancestry(ws, rid)))
+        state, prev_pages = {}, {}
+        with self.tx(ws) as c:
+            for r in chain:
+                rev = self._revision(c, ws, r)
+                pages = self._pages(c, ws, rev["manifest_id"])
+                moved = [b for b in set(prev_pages) | set(pages) if prev_pages.get(b) != pages.get(b)]
+                if moved:
+                    old = self._entries(c, ws, {b: prev_pages[b] for b in moved if b in prev_pages})
+                    new = self._entries(c, ws, {b: pages[b] for b in moved if b in pages})
+                    keys = {k for k in set(old) | set(new) if old.get(k) != new.get(k)}
+                    before = self._bodies(c, ws, {k: v for k, v in old.items() if k in keys})
+                    after = self._bodies(c, ws, {k: v for k, v in new.items() if k in keys})
+                    cs = c.execute("SELECT ops, author FROM model.change_set WHERE workspace=%s AND id=%s",
+                                   (ws, uuid.UUID(rev["change_set"]))).fetchone()
+                    via = P.via_by_key(cs[0] if cs else [])
+                    for k in sorted(keys):
+                        stamp = {"author": rev["author"], "via": via.get(k), "change_set": rev["change_set"], "revision": rev["id"],
+                                 "at": rev["created_at"]}
+                        P.advance(state, k, before.get(k), after.get(k), stamp)
+                prev_pages = pages
+        return state
+
+    def export(self, ws, rid):
+        """A revision as a self-describing document: every entity with its attributes, its provenance and the
+        provenance of each attribute group (AC-1.24). Entities are sorted by key, so two exports of one revision
+        are identical."""
+        with self.tx(ws) as c:
+            rev = self._revision(c, ws, rid)
+            bodies = self._bodies(c, ws, self._entries(c, ws, self._pages(c, ws, rev["manifest_id"])))
+        groups = self.provenance(ws, rev["id"])
+        return {"schema": "cyberforge/model-export/v1", "workspace": ws, "revision": rev["id"], "manifest_id": rev["manifest_id"],
+                "entities": [{**bodies[k], "attribute_provenance": groups.get(k, {})} for k in sorted(bodies)]}
 
     def verify_chain(self, ws, rid):
         """Recompute every revision digest from the root to ``rid``. Returns the first bad revision, or None."""
@@ -273,6 +321,7 @@ class ModelStore:
         if not isinstance(ops, list) or not ops:
             raise E.ValidationFailed([{"entity": "*", "kind": "change_set", "error": "A change set needs at least one operation"}])
         E.admit(ops)
+        P.validate_via(ops)
         idempotency_key = idempotency_key or str(uuid.uuid4())
         csid = uuid.uuid4()
         with self.tx(ws, materializing=csid) as c:

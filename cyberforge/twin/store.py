@@ -54,9 +54,14 @@ CREATE TABLE IF NOT EXISTS twin.decision(workspace text NOT NULL, id uuid NOT NU
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(workspace, id));
 CREATE TABLE IF NOT EXISTS twin.audit(workspace text NOT NULL, seq bigserial, actor text NOT NULL, action text NOT NULL, detail text,
   PRIMARY KEY(workspace, seq));
+CREATE TABLE IF NOT EXISTS twin.outbox(workspace text NOT NULL, id uuid NOT NULL, seq bigserial, type text NOT NULL, data jsonb NOT NULL,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sending','sent','failed')), attempts int NOT NULL DEFAULT 0,
+  next_at timestamptz NOT NULL DEFAULT clock_timestamp(), lease uuid, lease_until timestamptz, last_error text,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(), delivered_at timestamptz, PRIMARY KEY(workspace, id));
+CREATE INDEX IF NOT EXISTS outbox_due ON twin.outbox(workspace, status, seq);
 """
 AUDIT_COLUMNS = ("request_id", "tenant", "entity", "change_set", "revision", "run")
-RLS_TABLES = ["blob", "revision", "head", "staging", "pin", "run", "job", "result", "conflict", "event_log", "audit", "run_envelope", "engine_cache", "change", "decision"]
+RLS_TABLES = ["blob", "revision", "head", "staging", "pin", "run", "job", "result", "conflict", "event_log", "audit", "run_envelope", "engine_cache", "change", "decision", "outbox"]
 
 
 class HeadMoved(Exception):

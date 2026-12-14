@@ -20,6 +20,7 @@ import uuid
 from datetime import datetime, timezone
 
 from .engines import contract, logical
+from .twin import outbox
 from .model.canon import digest
 from .twin.canon import canon
 from .validation import jobs
@@ -59,6 +60,16 @@ class Changes:
                       (ws, ctx["actor"], action + ":" + outcome, canon(detail or {}), ctx["request_id"], ctx["tenant"],
                        entity, str(change) if change else None, str(revision) if revision else None, str(run) if run else None))
 
+    def _transition(self, c, ws, cid, old, new, *, base, candidate, run):
+        """Enqueue ``change.state_changed`` in the transaction ``c`` that moves the change (AC-1.26)."""
+        if old == new:
+            return
+        mb = self.models.revision(ws, base)["manifest_id"] if base else None
+        mc = self.models.revision(ws, candidate)["manifest_id"] if candidate else None
+        outbox.enqueue(c, ws, "change.state_changed", {"change": str(cid), "from": old, "to": new, "run": str(run) if run else None,
+                                                       "revision": str(candidate) if candidate else None, "manifest_id": mc,
+                                                       "baseline_revision": str(base) if base else None, "baseline_manifest_id": mb})
+
     def _require(self, ws, ctx, permission, action, change=None):
         if not allowed(ctx["role"], permission):
             self.audit(ws, ctx, action, outcome="denied", change=change, detail={"missing": permission})
@@ -81,6 +92,7 @@ class Changes:
             c.execute("INSERT INTO twin.change(workspace,id,branch,base_branch,base_revision,candidate_revision,profile,state,author) "
                       "VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,'materialized',%s)",
                       (ws, cid, branch, base_branch, base, candidate, json.dumps(list(profile)), ctx["actor"]))
+            self._transition(c, ws, cid, None, "materialized", base=base, candidate=candidate, run=None)
         self.audit(ws, ctx, "change.propose", change=cid, revision=candidate,
                    detail={"base_revision": base, "status": r["status"], "operations": len(ops)})
         return self.get(ws, str(cid))
@@ -114,7 +126,9 @@ class Changes:
                        detail={"reason": "profile-not-runnable", "missing": e.missing})
             raise
         with self.twin.tx(ws) as c:
+            old = c.execute("SELECT state FROM twin.change WHERE workspace=%s AND id=%s FOR UPDATE", (ws, uuid.UUID(ch["id"]))).fetchone()[0]
             c.execute("UPDATE twin.change SET run=%s, state='validating' WHERE workspace=%s AND id=%s", (uuid.UUID(run), ws, uuid.UUID(ch["id"])))
+            self._transition(c, ws, ch["id"], old, "validating", base=ch["base_revision"], candidate=ch["candidate_revision"], run=run)
         self.audit(ws, ctx, "change.validate", change=cid, revision=ch["candidate_revision"], run=run,
                    detail={"profile": [profile_id, version], "allow_incomplete": allow_incomplete})
         if drain:
@@ -192,7 +206,7 @@ class Changes:
         locked, so concurrent lifecycle mutations of one change are serialized and the check sees the latest one."""
         binding = {k: v for k, v in b.items() if k not in ("base_head", "candidate_head")}
         with self.twin.tx(ws) as c:
-            c.execute("SELECT 1 FROM twin.change WHERE workspace=%s AND id=%s FOR UPDATE", (ws, uuid.UUID(ch["id"])))
+            old = c.execute("SELECT state FROM twin.change WHERE workspace=%s AND id=%s FOR UPDATE", (ws, uuid.UUID(ch["id"]))).fetchone()[0]
             if check is not None:
                 check(c, binding)
             c.execute("INSERT INTO twin.decision(workspace,id,change,kind,binding,actor,role,reason,accepted_checks,expires_at) "
@@ -201,6 +215,7 @@ class Changes:
                        json.dumps(checks) if checks is not None else None, expires))
             state = "approved" if kind == "approval" else "risk_accepted" if kind == "risk_acceptance" else "recorded"
             c.execute("UPDATE twin.change SET state=%s WHERE workspace=%s AND id=%s", (state, ws, uuid.UUID(ch["id"])))
+            self._transition(c, ws, ch["id"], old, state, base=ch["base_revision"], candidate=ch["candidate_revision"], run=ch["run"])
         self.audit(ws, ctx, "change." + kind, change=ch["id"], revision=ch["candidate_revision"], run=ch["run"],
                    detail={"binding": binding, "reason": reason, "accepted_checks": checks, "expires_at": expires.isoformat() if expires else None})
 

@@ -56,6 +56,8 @@ ROUTES = [  # (method, path template, body, mutating)
     ("GET", "/runs/{run}", None, False),
     ("GET", "/changes/{cid}/report", None, False),
     ("POST", "/runs/{run}/reproduce", None, True),
+    ("GET", "/revisions/{rev}/export", None, False),
+    ("GET", "/diff?base={rev}&candidate={rev}", None, False),
 ]
 
 
@@ -114,16 +116,17 @@ class TenantIsolation(unittest.TestCase):
     # ------------------------------------------------------------------ routes
     def test_every_v2_route_is_in_the_matrix(self):
         served = sorted((m, r.path.replace("/api/v2/workspaces/{ws}", "")) for r in self.v2.router.routes for m in r.methods)
-        covered = sorted((m, p.replace("{cid}", "{cid}").replace("{run}", "{run}")) for m, p, _, _ in ROUTES)
+        covered = sorted((m, p.split("?")[0].replace("{rev}", "{rid}") if "/revisions/" in p else p.split("?")[0]) for m, p, _, _ in ROUTES)
         self.assertEqual(served, covered)
 
     def test_ac_o_1_cross_tenant_matrix(self):
         cid, run = self.change(self.a, "a1")
+        rev = self.v2.service().models.head(self.a)
         missing = self.call("e2", "GET", "o1" + uuid.uuid4().hex[:10], "/changes/" + cid)
         self.assertEqual(missing.status_code, 404)
         for user, (tenant, role, grant) in sorted(PERSONAS.items()):
             for method, template, body, mutating in ROUTES:
-                path = template.format(cid=cid, run=run)
+                path = template.format(cid=cid, run=run, rev=rev)
                 before = self.audit_count(self.a)
                 r = self.call(user, method, self.a, path, body)
                 where = (user, method, template)
