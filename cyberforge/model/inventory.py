@@ -260,3 +260,134 @@ def plan_iac(model, parsed, *, source, authoritative):
         else:
             warnings.append(e["id"] + " is no longer declared by " + source + ", which is not authoritative; kept")
     return {"ops": ops, "proposals": proposals, "warnings": warnings + list(parsed.get("warnings", []))}
+
+
+# ------------------------------------------------------------------------- running versus installed (DOM-03)
+SOFTWARE_EVENTS = {"package_installed", "boot_target_set", "reboot", "booted", "boot_failed", "fallback", "health"}
+HEALTH = {"OK", "DEGRADED", "DOWN"}
+MAX_SOFTWARE_EVENTS = 1000
+
+
+def _software_event(o):
+    """The observation reduced to the fields its kind uses, or None when it is malformed. Types are checked before
+    any set membership, so a list or object in any field is a review item, never an exception."""
+    if not isinstance(o, dict) or not isinstance(o.get("kind"), str) or o["kind"] not in SOFTWARE_EVENTS:
+        return None
+    t = o.get("t")
+    if not isinstance(t, (int, float)) or isinstance(t, bool):
+        return None
+    if o["kind"] == "health":
+        status = o.get("status")
+        return {"t": t, "kind": "health", "status": status} if isinstance(status, str) and status in HEALTH else None
+    if o["kind"] == "reboot":
+        return {"t": t, "kind": "reboot"}
+    v = o.get("version")
+    return {"t": t, "kind": o["kind"], "version": v} if isinstance(v, str) and 0 < len(v) <= 200 else None
+
+
+def observe_software(model, aid, observations, *, review=None):
+    """Fold kernel or image lifecycle observations into an asset (AC-1.52, DOM-03). Returns (ops, review).
+
+    Observations are kept in ``provenance.software`` (deduplicated, ordered by time); the asset's ``os_version``
+    follows the *active* version, the one booted after the latest reboot, never merely the installed one. When
+    nothing has been observed since the latest reboot the active version is unknown and ``os_version`` is left as
+    it was. Malformed observations are queued for review and change nothing."""
+    review = list(review or [])
+    good = []
+    for o in observations:
+        clean = _software_event(o)
+        if clean is not None:
+            good.append(clean)
+        else:
+            review.append({"t": o.get("t") if isinstance(o, dict) else None, "reason": "invalid-software-observation", "asset_id": aid})
+    k = E.key("asset", aid)
+    if k not in model:
+        raise ValueError("Unknown asset " + aid)
+    e = copy.deepcopy(model[k])
+    seen = {(o["t"], o["kind"], o.get("version"), o.get("status")) for o in e["provenance"].get("software", [])}
+    merged = list(e["provenance"].get("software", []))
+    for o in good:
+        key = (o["t"], o["kind"], o.get("version"), o.get("status"))
+        if key not in seen:
+            seen.add(key)
+            merged.append(o)
+    merged.sort(key=lambda o: (o["t"], sorted(SOFTWARE_EVENTS).index(o["kind"]), o.get("version") or "", o.get("status") or ""))
+    if len(merged) > MAX_SOFTWARE_EVENTS:
+        review.append({"t": merged[-1]["t"], "reason": "software-history-limit", "asset_id": aid})
+        return [], review
+    e["provenance"]["software"] = merged
+    st = software_state(e)
+    if st["active"] is not None:
+        e["attrs"] = {**e["attrs"], "os_version": st["active"]}
+    return ([] if e == model[k] else [_put(e)]), review
+
+
+def software_state(entity):
+    """{"installed", "boot_target", "active", "previous_active", "health", "rollback"} from an asset's observations.
+
+    * ``active`` is the version booted (or fallen back to) after the latest reboot; None when nothing is observed
+      since then. Installing or staging a version never makes it active.
+    * ``health`` is the latest health observed after the latest reboot, else ``UNKNOWN``.
+    * ``rollback`` is true when the boot after the latest reboot fell back; ``previous_active`` is the version that
+      was active before that reboot."""
+    obs = entity["provenance"].get("software", [])
+    reboots = [o["t"] for o in obs if o["kind"] == "reboot"]
+    last = max(reboots, default=None)
+    installed, target, active, previous, health, rollback = set(), None, None, None, None, False
+    for o in obs:
+        k, after = o["kind"], last is None or o["t"] > last
+        if k == "package_installed":
+            installed.add(o["version"])
+        elif k == "boot_target_set":
+            target = o["version"]
+        if k in ("booted", "fallback"):
+            if after:
+                active = o["version"]
+            else:
+                previous = o["version"]
+        if k == "fallback" and after:
+            rollback = True
+        if k == "health" and after:
+            health = o["status"]
+    return {"installed": sorted(installed), "boot_target": target, "active": active, "previous_active": previous if last is not None else None,
+            "health": health or "UNKNOWN", "rollback": rollback}
+
+
+def _version_key(v):
+    import re
+    return [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.split(r"[.\-+~_]", v)]
+
+
+def exposure(state, fixed_version, order=None):
+    """``VULNERABLE``, ``REMEDIATED`` or ``UNKNOWN`` from the *active* version. ``order`` (oldest first) ranks
+    versions when given; otherwise versions compare by their numeric parts. A version outside ``order`` is UNKNOWN."""
+    a = state["active"]
+    if a is None:
+        return "UNKNOWN"
+    if order is not None:
+        if a not in order or fixed_version not in order:
+            return "UNKNOWN"
+        return "REMEDIATED" if order.index(a) >= order.index(fixed_version) else "VULNERABLE"
+    return "REMEDIATED" if _version_key(a) >= _version_key(fixed_version) else "VULNERABLE"
+
+
+def quorum(states, k):
+    """k-of-n from health: UP when at least k members are confirmed OK, DOWN when fewer than k could be, else UNKNOWN.
+    Only ``OK`` counts as up; an unobserved member is possible, never confirmed."""
+    confirmed = sum(1 for s in states if s["health"] == "OK")
+    possible = sum(1 for s in states if s["health"] in ("OK", "UNKNOWN"))
+    return "UP" if confirmed >= k else "DOWN" if possible < k else "UNKNOWN"
+
+
+def exposure_report(model, fixed_version, order=None, assets=None):
+    """Per-asset software state and exposure for the assets with observations (or ``assets``), plus counts."""
+    rows = {}
+    for e in sorted(_assets(model).values(), key=lambda e: e["id"]):
+        if (assets is not None and e["id"] not in assets) or (assets is None and not e["provenance"].get("software")):
+            continue
+        st = software_state(e)
+        rows[e["id"]] = {**st, "exposure": exposure(st, fixed_version, order)}
+    counts = {}
+    for r in rows.values():
+        counts[r["exposure"]] = counts.get(r["exposure"], 0) + 1
+    return {"fixed_version": fixed_version, "assets": rows, "counts": dict(sorted(counts.items()))}

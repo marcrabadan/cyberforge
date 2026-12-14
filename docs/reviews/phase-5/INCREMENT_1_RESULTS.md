@@ -301,3 +301,36 @@ The O-1 cross-tenant matrix includes the export and diff routes.
   that changed it. A CMDB operation and a scanner operation in one change set therefore keep their own groups.
   Evidence: `test_several_adapters_in_one_change_set_keep_their_own_groups`.
 - Both tests fail when their fix is removed.
+
+## Slice 11: running versus installed software on the versioned model (AC-1.52)
+
+`model.inventory` now includes the Project Phase 3.1 DOM-03 reference model.
+
+**Recording observations.** `observe_software` folds an asset's lifecycle observations into
+`provenance.software`: install, staging, reboot, boot, failed boot, fallback and health. Observations are
+deduplicated and ordered by time. A malformed observation is queued for review and changes nothing. Re-observing the
+same events changes nothing.
+
+**Reading the state.** `software_state` takes the *active* version from what was booted, or fallen back to, after the
+latest reboot. It ignores what is installed or staged. If nothing has been observed since the reboot, the active
+version and the health are both `UNKNOWN`. A fallback records `rollback` and the version that was active before the
+reboot. The asset's `os_version` follows the active version, so its platform-group provenance names the agent that
+observed it.
+
+**Exposure and quorum.** `exposure` compares the active version with the fixed version. It uses an explicit version
+order when one is given, otherwise numeric parts. A version outside a given order is `UNKNOWN`. `quorum` counts only
+`OK` health as up.
+
+**API.** The route is `GET …/revisions/{rid}/exposure?fixed_version=&order=&asset=`. Any workspace grant can read it.
+
+| AC | Result | Evidence |
+|---|---|---|
+| AC-1.52 | **PASS (backend).** The results for hosts H1 to H4 in `inventory_cases.json` match the hand-written expectations. H1 has the fix staged but not rebooted, so it is `VULNERABLE`. H2 rebooted into the fix, so it is `REMEDIATED`. H3's boot of the fix failed and it fell back, so it is `VULNERABLE` with `rollback` recorded and previous active `5.15.0-100`. H4 rebooted and nothing has been observed since, so it is `UNKNOWN`. The counts are 2 / 1 / 1. Quorum is `UP` at k=3 and `UNKNOWN` at k=4. The naive "fixed package installed" reading would have called all four remediated. The API returns the same counts on a committed revision. Two negative controls each make tests fail: counting a staged boot target as active, and ignoring the latest reboot. | `tests/test_inc1_software.py` |
+
+AC-1.47 still waits for the F2 model, because it needs interfaces, ACLs and routes, and the reachability engine. That work is in Increment 2, which is gated on spikes S1 to S5 and on decision D-03.
+
+**Review follow-up (slice 11).** A list or object in any field of an observation is now checked before set
+membership and queued for review. Before, it raised `TypeError` and the whole batch was lost. Each observation keeps
+only the fields its kind uses: a reboot that arrives with a stray `version` loses that field. The valid observations in
+a mixed batch still apply. The test is in `test_reobserving_changes_nothing_and_bad_observations_are_reviewed`. It
+fails without the fix.

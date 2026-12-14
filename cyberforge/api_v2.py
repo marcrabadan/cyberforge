@@ -202,3 +202,13 @@ def diff_revisions(ws: str, request: Request, base: str = Query(max_length=64), 
     """Entity and attribute-group diff between two revisions, with the provenance of each changed group (AC-1.24)."""
     svc, ctx = context(request, ws)
     return respond(request, guarded(lambda: svc.models.diff(ws, base, candidate, groups=True)))
+
+
+@router.get("/workspaces/{ws}/revisions/{rid}/exposure")
+def exposure(ws: str, rid: str, request: Request, fixed_version: str = Query(min_length=1, max_length=200),
+             order: str | None = Query(default=None, max_length=4000), asset: list[str] | None = Query(default=None, max_length=500)):
+    """Exposure on the *active* software version of each asset at a revision (AC-1.52): installed is not running."""
+    svc, ctx = context(request, ws)
+    from .model import inventory
+    versions = [v for v in order.split(",") if v] if order else None
+    return respond(request, guarded(lambda: inventory.exposure_report(svc.models.read(ws, rid), fixed_version, versions, set(asset) if asset else None)))
