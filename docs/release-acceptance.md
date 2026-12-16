@@ -1,31 +1,48 @@
 # CyberForge 1.0 release acceptance
 
-Status: 1.0.0-rc.1. Do not tag or publish 1.0.0 solely because a CI run passes.
+**Status — 1.0.0-rc.1, approval withheld.** Review started 2026-12-16 on main `845e07f2918751961732e1ff62fb971eaa7fd956` after PRs #22–27. No release tags or competing open PRs were returned at intake. [Baseline CI](https://github.com/marcrabadan/cyberforge/actions/runs/49318892229) applies only to main. The release PR records the exact head SHA and links to its runs. Verify the SHA again after any changes.
+
+## Supported journeys and disposition
+
+| Requirement | Finding and candidate evidence | Remaining action |
+| --- | --- | --- |
+| First install and example | Local source, Python 3.12, SQLite, token and Chromium. Previously the browser wrote an example in five requests. One transaction now saves the bundled model and snapshot. An injected interruption leaves no partial import. | Repeat the [OrbStack path](../README.md#orbstack-no-kind) on macOS with a development PostgreSQL Secret. |
+| Inventory integrity | Valid CSV and relationships persisted. A bad relationship row blocked the whole file. An unusable SBOM previously erased existing packages. Empty replacements now retain them, stale replacements return 409, private prefixes cannot be silently truncated and scoped first-party PURLs stay private. Chromium checked SPDX skips and reopened seven private CycloneDX components. | Review real inventory mappings and package sharing policy before enabling OSV. |
+| Exposure and impact | Browser followed a candidate to dependent assets, reduced redundancy for a single Kubernetes node and DNS failure for both providers. Historical results use snapshot labels after edits. Source exploitation flags describe the advisory, never observed compromise here. | Vendor confirmation and capacity/failover timing remain outside the dependency model. Supported resilience analysis is bounded to 1,000 assets and 5,000 links, distinct from the 10,000-asset import ceiling. |
+| Training and reporting | Started runs previously completed Home, stopped labs appeared scored, JSON omitted incidents and evidence could stay on the prior run. Chromium now reopens an incident, mission and recovery lab. Downloaded evidence shows three completed and two incomplete sessions, including an abandoned lab at 100% progress. Empty project, PDF generation, session notes, participant filtering and cross-tenant admin denial covered. | Independent instruction, accessibility and privacy reviews below. Test controller cleanup after finish and stop. |
+| Operations and upgrades | PostgreSQL 16.2 on isolated loopback. SQLite project import, rerun, conflict, older document read, schema v2 interruption/rollback and v3 retry, audit and pool tests. Logical dump to a separate database matched all five project tables, including a SCIM record. Reopened revision, snapshot, incident decision, user and audit through the API. | Repeat HA, retention and timed PITR on representative infrastructure. |
+| Profile boundaries | Corrected stale migration, interactive login, SCIM, webhook and training claims. Project webhook scheduler previously failed without the optional twin schema. Reproduced on a project-only DB, fixed and reran project scheduler and versioned webhook suite. Workspace API gives 503 if unprovisioned. | Confirm deployment-specific identity, provisioning and receivers below. |
+| Local smoke | Linux x86-64, Python 3.12, local SQLite, 20 workers × 3 project-list reads with a single identity, zero errors and p95 117.22 ms during the engineering run at `911ed7b`. | This is a latency smoke only. Measure the capacity target below separately. |
+
+The supported console uses the project API. [ADR-0013 compatibility routes](../cyberforge/retired.py) for quick drills, standalone mentor, triage and framework views remain deprecated and hidden. Recovery runs are logical or fixed controller workloads, including a gateway/backend HTTP range. The separate Docker protocol suite checks SQL, AMQP and OIDC. No arbitrary infrastructure deployment, general SIEM/ticketing integration or complete clause mapping is claimed. The optional versioned workspace schemas and grants have separate test coverage. Project backup checks do not establish recovery of that additional deployment.
 
 ## Automated gates
-- All test, dependency-audit, protocol-lab and Kubernetes jobs successful on the exact candidate commit.
-- Production migration from prior schema, transactional audit, pool behavior, backup/restore, regression identity checks.
-- Browser workflows and disposable Keycloak PKCE/refresh/revocation.
-- Concurrent range isolation, controller restart, restore and cleanup.
-- Container SBOM and high/critical scan. No blanket vulnerability exceptions.
-- Routine read latency smoke. This is not a production load benchmark.
+
+Require all five jobs of [CI](../.github/workflows/ci.yml) green on the recorded candidate. Check the push **and** PR results, including the actual steps and artifacts. No skipped required jobs, blanket exceptions or reliance on an earlier green SHA.
+
+| Check | How to repeat and what must pass |
+| --- | --- |
+| Project, browser and PostgreSQL | Run `python -m unittest discover -s tests -v` without a DSN. Repeat the workflow's seven PostgreSQL groups with a fresh disposable PostgreSQL 16 owner DSN, including migration, concurrent writes, regression identity, tenant and workspace checks. Run the workflow's `scripts/verify_database.sh` inside CI. Require both table equivalence and API checks. |
+| Browser and authentication | On isolated development data run `python scripts/smoke.py`, `python scripts/load_check.py --users 20 --requests 3 --p95-ms 2000`, `python scripts/browser_e2e.py` and `python scripts/browser_historical_e2e.py` with the server token. CI installs Playwright 1.56 Chromium and runs `scripts/verify_browser_sso.sh` for TLS Keycloak PKCE, refresh rotation and revocation. |
+| Dependencies and image | Run `pip-audit -r requirements.txt`, Helm lint and production guardrails. CI builds the PostgreSQL-only runtime, tests the image, generates SPDX and scans for all high/critical findings including unfixed matches. Require zero blocking findings and retain image ID, scan and SBOM. |
+| Protocol and cluster | Run `./scripts/protocol-lab.sh protocol-evidence.jsonl` on disposable Docker. Require all protocol transactions and teardown. Require the 802.1Q estate lab comparison, disposable k3d isolation and controller jobs, including same-run positive and cross-run negative checks, restart, checkpoint restore and zero remaining run resources. |
 
 ## Independent acceptance required
-Record environment, version/digest, test date, owner, evidence location and approval for each:
-1. Actual IdP/TLS and ingress abuse protection; independent application and cluster security review, including tenant isolation.
-2. Representative PostgreSQL HA, backup retention/PITR, recovery exercises, pool sizing and failure tests.
-3. Target CNI isolation, controller failure/cleanup and capacity with realistic concurrent lab mix.
-4. Production monitoring, alert routing, operational ownership, incident runbooks and measured performance.
-5. UI accessibility and every scenario's instructional validity. Eight priority labs now have evidence-led alternative containment and scenario-specific debriefs; the remaining labs use the shared fixed decision model. Real customer workflows and privacy/retention review.
-6. Confirm feature scope: current fixed two-tier range and separate protocol suite; no arbitrary infrastructure deployment. SCIM interoperability, external webhook receiver validation, full SIEM/ticketing integration and complete compliance mapping are not certified or implemented by this candidate unless explicitly added and tested.
-7. Validate 100 concurrent users, 20 simultaneous labs, p95 <500 ms routine operations, and RPO/RTO targets on documented hardware before claiming those figures. Current modeled inventory remains bounded to 1000 assets in supported analysis, not 10,000.
-8. Acceptance and residual-risk sign-off by the deployment owner and independent security reviewer.
+
+Every row remains open until the named owner records the date, exact SHA, image digest, environment and hardware, procedure, measured result, artifact location and approval. Use synthetic data and separate staging secrets.
+
+| Owner and environment | Procedure and pass evidence |
+| --- | --- |
+| Platform engineer, OrbStack | Follow the README on a clean OrbStack context, port-forward, sign in, load an example, run `python scripts/smoke.py --require-kubernetes`, stop and relaunch with the same database. Show persistence, cleanup and no unexpected context changes. |
+| Identity and security teams, target IdP and HTTPS ingress | Configure the public client per [governance](governance.md). Repeat sign-in, renewal, signing-key rotation and revocation. Reject wrong issuer, audience, tenant and viewer writes, test request limits and inspect redacted logs. For enabled SCIM provision, disable and re-enable a synthetic subject and verify access follows it. Verify signed receiver body, timestamp, duplicate handling, retry and cancellation with a controlled failure. Retain sanitized traces. |
+| DBA and operator, HA database | Execute [upgrade and recovery](production.md#upgrade-and-recovery), interrupt a writer, fail over, restore a timed recovery point and compare known records in SQL and the console. Record retention, pool headroom, last recovered transaction, measured RPO and RTO against **preapproved** targets. No recovery time is assumed. |
+| Cluster operator, disposable target CNI | Run `./scripts/verify_isolation.sh --context "$CONTEXT" --confirm-disposable` on the selected context. Deploy the production-equivalent controller separately. Repeat [controller lifecycle](../scripts/verify_controller.py) with target namespaces, two ranges, restart and checkpoint restore. Require restricted admission, no lab credentials, same-run connectivity, denied cross-run and external traffic and complete cleanup. The CI wrapper is restricted to k3d. |
+| Performance engineer, representative staging | Record hardware, dataset, lab mix, duration and warm-up. Drive 100 distinct authenticated users concurrently across project reads, inventory, impact and exercise status, sustaining 20 simultaneous controller labs across at least seven projects (three active per project maximum). Capture per-operation p95, failures, pod and pool utilization and cleanup. Require routine p95 **below 500 ms**, correct responses and isolation. The single-token smoke cannot prove this. |
+| SRE and service owner | Configure protected per-pod scrapes, dashboards, routing and ownership per [operations](production.md#monitoring-and-troubleshooting). Simulate an unavailable DB, failed scheduled job and stalled lab. Record delivered alerts, acknowledgements, runbook recovery and clearance. |
+| Accessibility reviewer, instructors and representative operators | Complete install through export using keyboard and screen reader, inspect focus, errors, tables, zoom and print. Review every catalog entry for plausible evidence, scoring, feedback and learning objectives. Eight incident templates have authored alternative containment and tailored lessons. Remaining incidents use the shared decision model. Record scenario-by-scenario decisions and resolution of blockers. |
+| Independent security reviewer, privacy and deployment owners | Review [threat model](threat-model.md), ingress, app and cluster boundaries, tenant and project isolation, retained evidence, exports, deletion and backup access. Document user workflow acceptance, residual risks, treatment and explicit sign-off. |
 
 ## Publication
 After acceptance, change version markers to 1.0.0, merge approved changes, rerun CI, and create the v1.0.0 tag on the approved main commit. Configure GitHub environment production-release with required reviewers and tag restrictions before dispatching Stable release publication on that tag; supply the approved acceptance record reference. The workflow re-scans the built image and signs/attests the pushed digest using GitHub OIDC. Verify the signature and SBOM before deploying. It does not create an approval record or enforce external acceptance by itself. Do not use a mutable tag for deployment.
 
 No reproducible-bit-for-bit build claim: base tags and dependency ranges remain mutable. Lock dependencies and base image digests for a reproducibility guarantee. Do not publish until scan results and acceptance are satisfactory.
-
-SCIM and signed webhook subsets are implemented, not general vendor-certified integrations. Webhook delivery is at-least-once; test the actual receiver and retry policy. Eight labs have authored evidence-led alternative decisions; all other labs need instructional review. The browser test uses a disposable real Keycloak TLS endpoint, not the production customer's provider. Any failing gate blocks promotion.
-
-The release candidate is not the final tag. Required reviewers must be configured by a repository administrator. CI validates a constrained reference environment; independent security testing, target hardware, production IdP, operational procedures and final release acceptance cannot be performed from repository access alone.
