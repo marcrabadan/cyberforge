@@ -24,6 +24,7 @@ def exercise(req,base,context,ns,template):
             if predicate(r): return r
             time.sleep(3)
         raise AssertionError("Controller did not reach expected state: "+json.dumps(r))
+    completed=False
     try:
         r=poll(lambda x:x["state"]=="ready")
         if template=="service-continuity":
@@ -35,15 +36,22 @@ def exercise(req,base,context,ns,template):
         assert r["assessment"]["score"]==100,r
         if template=="service-continuity": assert {v["profile"] for v in r["observed"].values()}=={"http","dns","database","broker","identity"},r
         else: assert r["observed"]["gateway"]["ready"]==1,r
+        if template=="connected-range":
+            result=req("POST",url+"/finish")
+            completed=True
+            assert result["state"]=="completed" and result["score"]==100,result
         print("PASS: real Kubernetes workload reconciliation and protocol fixture readiness")
     finally:
-        req("POST",url+"/stop")
-        poll(lambda x:x["state"]=="stopped")
+        if completed:
+            poll(lambda x:x["state"]=="completed" and x.get("cleaned"))
+        else:
+            req("POST",url+"/stop")
+            poll(lambda x:x["state"]=="stopped")
     end=time.monotonic()+120
     while time.monotonic()<end:
         raw=subprocess.check_output(["kubectl","--context",context,"-n",ns,"get","deployments,pods,services,networkpolicies","-l","cyberforge.io/run="+run["id"],"-o","json"],text=True)
         if not json.loads(raw)["items"]:
-            print("PASS: controller stop removes actual lab deployments and pods");return
+            print("PASS: controller cleanup removes lab workloads and run networking");return
         time.sleep(3)
     raise AssertionError("Lab resources remained after stop")
 

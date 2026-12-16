@@ -122,9 +122,9 @@ async function refresh(){
   options("failedAsset2",[{asset_id:"",hostname:"None",criticality:0},...[...p.assets].sort((a,b)=>a.hostname.localeCompare(b.hostname))],r=>r.asset_id?r.hostname+" ("+r.asset_id+")":"None",r=>r.asset_id);
   const hostName=id=>p.assets.find(a=>a.asset_id===id)?.hostname||id;
   table("relationsTable",p.relationships.map(r=>({asset:hostName(r.source_id),relation:r.relation_type.replace("_"," "),target:hostName(r.target_id),group:r.group||(["depends_on","runs_on","attached_to"].includes(r.relation_type)?"(mandatory)":"(no failure impact)")})),["asset","relation","target","group"]);
-  options("runs",p.labs,r=>(templates[r.template]?.title||r.template)+", "+r.state,r=>r.id);
-  options("recoveryRuns",p.recovery||[],r=>(r.spec?.title||r.template)+", "+r.state,r=>r.id);
-  options("missionRuns",p.missions||[],r=>(trainingCatalog.missions.find(m=>m.id===r.template)?.title||r.template)+", "+r.state,r=>r.id);
+  options("runs",p.labs,r=>(templates[r.template]?.title||r.template)+", "+r.state+" · "+r.id.slice(0,8),r=>r.id);
+  options("recoveryRuns",p.recovery||[],r=>(r.spec?.title||r.template)+", "+r.state+" · "+r.id.slice(0,8),r=>r.id);
+  options("missionRuns",p.missions||[],r=>(trainingCatalog.missions.find(m=>m.id===r.template)?.title||r.template)+", "+r.state+" · "+r.id.slice(0,8),r=>r.id);
   options("graphZone",["All zones",...new Set(p.assets.map(a=>a.zone))],x=>x,x=>x);
   options("labSnapshot",[{id:"",created:""},...p.snapshots],r=>r.id?fmtTime(r.created):"Generic drill (no snapshot)",r=>r.id);
   options("labTarget",[{asset_id:"",hostname:"No target"},...p.assets],r=>r.hostname,r=>r.asset_id);
@@ -151,7 +151,8 @@ bind("connect",async()=>{if(typeof clearBrowserSession==="function")clearBrowser
 $("signinForm").addEventListener("submit",e=>{e.preventDefault();$("connect").click()});
 $("signOut").addEventListener("click",()=>{if(!$("sessionLogout").hidden){$("sessionLogout").click();return}token="";location.replace(location.origin+"/")});
 function resetProjectView(){
-  lastImpact=null;queueCache=null;$("failedAsset2").value="";
+  lastImpact=null;queueCache=null;incidentRunsCache=[];$("failedAsset2").value="";
+  for(const input of document.querySelectorAll('#app input[type="file"]'))input.value="";
   for(const id of ["question","labResult","missionStage","recoveryStage","patchTable","exposureSummary","impactResult","nodeDetail","assetsResult","relationsResult","componentsResult","intelResult","correlationResult","architectureResults","reportView","graph","inventoryMap"])$(id).replaceChildren();
   if(typeof advancedClear==="function")advancedClear();
   if(typeof inventoryReset==="function")inventoryReset();
@@ -179,12 +180,21 @@ function importResult(root,r,noun){
   if(r.preview?.length){const d=el("details"),s=el("summary","Preview of first "+r.preview.length+" rows");d.append(s,simpleTable(r.preview,Object.keys(r.preview[0])));root.append(d)}
 }
 /* A commit names the model revision on screen, so a stale import is refused (409) instead of overwriting another edit. */
-async function csvImport(fileId,path,result,commit,noun){let f=await file(fileId);let r=await api(endpoint(path),"POST",{text:await f.text(),commit,revision:commit?(project?.revision||""):""});importResult($(result),r,noun);if(r.committed){markModelChanged();await refresh()}}
+async function csvImport(fileId,path,result,commit,noun){
+  const owner=pid,url=endpoint(path),revision=project.revision;
+  const f=await file(fileId),text=await f.text();
+  if(pid!==owner)throw Error("Project changed. Choose the file again.");
+  if(commit&&fileId==="componentsFile"&&project.components?.length&&!window.confirm("Replace all software lists in this project with "+f.name+"?"))return;
+  const r=await api(url,"POST",{text,commit,revision});
+  if(pid!==owner)return;
+  importResult($(result),r,noun);
+  if(r.committed){markModelChanged();await refresh()}
+}
 bind("previewAssets",()=>csvImport("assetsFile","/assets/import","assetsResult",false,"asset"));bind("commitAssets",()=>csvImport("assetsFile","/assets/import","assetsResult",true,"asset"));
 bind("previewRelations",()=>csvImport("relationsFile","/relationships/import","relationsResult",false,"relationship"));bind("commitRelations",()=>csvImport("relationsFile","/relationships/import","relationsResult",true,"relationship"));
 bind("previewComponents",()=>csvImport("componentsFile","/components/import","componentsResult",false,"component"));
 bind("commitComponents",()=>csvImport("componentsFile","/components/import","componentsResult",true,"component"));
-bind("importAdvisories",async()=>{let f=await file("advisoryFile");let data;try{data=JSON.parse(await f.text())}catch(_){throw Error("Advisory file is not valid JSON")}await api(endpoint("/advisories"),"PUT",data);await refresh()});
+bind("importAdvisories",async()=>{const owner=pid;let f=await file("advisoryFile");let data;try{data=JSON.parse(await f.text())}catch(_){throw Error("Advisory file is not valid JSON")}if(pid!==owner)throw Error("Project changed");await api(endpoint("/advisories"),"PUT",data);if(pid===owner)await refresh()});
 
 /* ---------- Impact ---------- */
 bind("snapshot",async()=>{const r=await api(endpoint("/snapshots"),"POST");await refresh();$("snapshots").value=r.id});
@@ -280,23 +290,23 @@ bind("correlate",async()=>{const r=await api(endpoint("/intelligence/correlate")
 function appendText(root,tag,text){const e=document.createElement(tag);e.textContent=String(text);root.append(e);return e}
 function actionButton(root,label,fn){let b=appendText(root,"button",label);b.type="button";b.addEventListener("click",async()=>{b.disabled=true;try{await fn()}catch(e){message(e.message,true)}finally{b.disabled=false}});return b}
 function missionView(run){let root=$("missionStage");root.replaceChildren();let owner=pid;appendText(root,"h3",run.title);appendText(root,"p","Stage "+Math.min(run.step+1,run.total)+" of "+run.total).className="hint";for(const h of run.history){const p=appendText(root,"p","");p.className="notice";p.append(el("strong",h.decision+". "),document.createTextNode(h.consequence))}if(run.state==="completed"){appendText(root,"h3","Score: "+run.score+"%");return}appendText(root,"p",run.evidence);appendText(root,"p",run.question).className="title";for(const c of run.choices)actionButton(root,c.label,async()=>{if(pid!==owner)throw Error("Project changed");let r=await api(endpoint("/missions/"+run.id+"/decision"),"POST",{step:run.step,choice:c.id});if(pid===owner){missionView(r);await refresh()}}).className="choice"}
-bind("missionStart",async()=>{let r=await api(endpoint("/missions"),"POST",{template:$("missionTemplates").value});await refresh();$("missionRuns").value=r.id;missionView(r)});
-bind("missionResume",async()=>{if(!$("missionRuns").value)throw Error("No previous mission runs");missionView(await api(endpoint("/missions/"+$("missionRuns").value)))});
+bind("missionStart",async()=>{const owner=pid;let r=await api(endpoint("/missions"),"POST",{template:$("missionTemplates").value});if(pid!==owner)return;await refresh();if(pid!==owner)return;$("missionRuns").value=r.id;missionView(r)});
+bind("missionResume",async()=>{const owner=pid;if(!$("missionRuns").value)throw Error("No previous mission runs");const r=await api(endpoint("/missions/"+$("missionRuns").value));if(pid===owner)missionView(r)});
 function timelineList(root,entries){if(!entries?.length)return;const ul=el("ul",null,"timeline");for(const e of entries)ul.append(el("li",typeof e==="string"?e:Object.entries(e).map(([k,v])=>humanKey(k)+": "+(Array.isArray(v)?v.join(", ")||"none":isScalar(v)?scalarText(v):JSON.stringify(v))).join("; ")));root.append(ul)}
 function recoveryView(run){
   let root=$("recoveryStage");root.replaceChildren();let owner=pid;
   appendText(root,"h3",run.spec.title);appendText(root,"p",run.spec.briefing);
-  const status=el("p");status.append(badge(run.mode==="kubernetes"?"Synthetic Kubernetes workloads":"Logical evaluation"),badge("State: "+run.state),badge("Objectives met: "+run.assessment.score+"%",run.assessment.score===100?"ok":run.assessment.score>=50?"warn":"bad"));root.append(status);
+  const status=el("p");status.append(badge(run.mode==="kubernetes"?"Synthetic Kubernetes workloads":"Logical evaluation"),badge("State: "+run.state),badge(run.state==="completed"?"Final modeled objectives: "+run.score+"%":"Incomplete · modeled progress "+run.assessment.score+"%",run.state==="completed"&&run.score===100?"ok":""));root.append(status);
   appendText(root,"h3","Evidence");timelineList(root,run.spec.evidence);
   let list=document.createElement("div");list.className="recovery-assets";root.append(list);
   for(const a of run.spec.assets){let box=document.createElement("article");box.className="panel";list.append(box);appendText(box,"strong",a.hostname);const state=run.assessment.states[a.asset_id];const sp=el("p");sp.append(badge(state,state==="healthy"?"ok":state==="offline"?"bad":"warn"));box.append(sp);let observed=(run.observed||{})[a.asset_id];if(observed){appendText(box,"p","Pods ready: "+(observed.ready??"pending")+" of "+observed.desired).className="hint";if(observed.profile)appendText(box,"p","Training profile: "+observed.profile+", readiness probes").className="hint"};if(["active","ready","provisioning"].includes(run.state))actionButton(box,run.failed.includes(a.asset_id)?"Restore":"Inject outage",async()=>{if(pid!==owner)throw Error("Project changed");let failed=run.failed.includes(a.asset_id)?run.failed.filter(x=>x!==a.asset_id):[...run.failed,a.asset_id];let r=await api(endpoint("/recovery/"+run.id+"/change"),"POST",{failed});if(pid===owner)recoveryView(r)})}
-  if(["active","ready"].includes(run.state))actionButton(root,"Finish and score",async()=>{if(pid!==owner)throw Error("Project changed");recoveryView(await api(endpoint("/recovery/"+run.id+"/finish"),"POST"));await refresh()}).className="primary";
-  if(["active","requested","ready","provisioning","stopping"].includes(run.state))actionButton(root,"Stop lab",async()=>{if(pid!==owner)throw Error("Project changed");recoveryView(await api(endpoint("/recovery/"+run.id+"/stop"),"POST"));await refresh()}).className="danger";
+  if(["active","ready"].includes(run.state))actionButton(root,"Finish and score",async()=>{if(pid!==owner)throw Error("Project changed");const r=await api(endpoint("/recovery/"+run.id+"/finish"),"POST");if(pid===owner){recoveryView(r);await refresh()}}).className="primary";
+  if(["active","requested","ready","provisioning","stopping"].includes(run.state))actionButton(root,"Stop lab",async()=>{if(pid!==owner)throw Error("Project changed");const r=await api(endpoint("/recovery/"+run.id+"/stop"),"POST");if(pid===owner){recoveryView(r);await refresh()}}).className="danger";
   if(typeof checkpointControls==="function")checkpointControls(root,run,owner);
   if(run.timeline?.length){appendText(root,"h3","Timeline");timelineList(root,run.timeline)}
 }
-bind("recoveryStart",async()=>{let r=await api(endpoint("/recovery"),"POST",{template:$("recoveryTemplates").value});await refresh();$("recoveryRuns").value=r.id;recoveryView(r)});
-bind("recoveryRefresh",async()=>{if(!$("recoveryRuns").value)throw Error("No previous recovery runs");recoveryView(await api(endpoint("/recovery/"+$("recoveryRuns").value)))});
+bind("recoveryStart",async()=>{const owner=pid;let r=await api(endpoint("/recovery"),"POST",{template:$("recoveryTemplates").value});if(pid!==owner)return;await refresh();if(pid!==owner)return;$("recoveryRuns").value=r.id;recoveryView(r)});
+bind("recoveryRefresh",async()=>{const owner=pid;if(!$("recoveryRuns").value)throw Error("No previous recovery runs");const r=await api(endpoint("/recovery/"+$("recoveryRuns").value));if(pid===owner)recoveryView(r)});
 bind("patchPlan",async()=>{if(typeof loadQueue==="function")await loadQueue()});
 bind("behaviorAnalyze",async()=>{let events;try{events=JSON.parse($("behavior").value)}catch(_){throw Error("Behavioral events must be a JSON list")}show("behaviorResult",await api(endpoint("/evidence/behavior"),"POST",{events}))});
 for(const [selectId,consentId] of [["mentorProvider","mentorConsent"],["scenarioProvider","scenarioConsent"]])$(selectId).addEventListener("change",()=>{$(consentId).checked=false});

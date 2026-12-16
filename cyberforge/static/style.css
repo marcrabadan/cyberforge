@@ -332,6 +332,10 @@ svg .node:focus rect,svg .node.selected rect{stroke:var(--accent);stroke-width:3
   main{padding:0;max-width:none}
   .panel,.report{border:0;padding:0;margin:0;background:#fff}
   .report h2{font-size:20px}
+  .report .table-scroll{overflow:visible}
+  .report .table-scroll th{position:static}
+  .report tr{break-inside:avoid}
+  .report th,.report td{overflow-wrap:anywhere;padding:4px}
   th{background:#fff}
   table{font-size:11px}
   .hint{color:#333}

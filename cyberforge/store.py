@@ -168,12 +168,22 @@ def project_tenant(id):
         if row is None: raise KeyError(id)
         return row[0]
 
+def load_project(raw):
+    """Older project documents predate snapshots, exercises and evidence. Keep stored bytes
+    intact on reads so a project-only migration stays idempotent."""
+    p = json.loads(raw)
+    for field in ("assets", "relationships", "advisories", "simulations", "labs", "evidence", "components", "audit"):
+        p.setdefault(field, [])
+    p.setdefault("snapshots", {})
+    p.setdefault("intelligence", {})
+    return p
+
 def get(id):
     with connection() as db:
         row = db.execute("SELECT data FROM projects WHERE id=?", (id,)).fetchone()
         if row is None:
             raise KeyError(id)
-        return json.loads(row[0])
+        return load_project(row[0])
 
 def change(id, fn, audit_actor=None, audit_operation=None, system_audit=False):
     with connection() as db:
@@ -182,7 +192,7 @@ def change(id, fn, audit_actor=None, audit_operation=None, system_audit=False):
         row = db.execute("SELECT data FROM projects WHERE id=?" + (" FOR UPDATE" if db.pg else ""), (id,)).fetchone()
         if row is None:
             raise KeyError(id)
-        p = json.loads(row[0])
+        p = load_project(row[0])
         result = fn(p)
         if system_audit:
             for operation in (result or []):

@@ -4,6 +4,9 @@ set -euo pipefail
 : "${CF_CI_POSTGRES_CONTAINER:?Provide the disposable CI PostgreSQL container ID}"
 [[ "${CI:-}" = true ]] || { echo "CI only" >&2; exit 2; }
 container="$CF_CI_POSTGRES_CONTAINER"
+ci_url=postgresql://cyberforge:ci-only-password@localhost:5432
+seed=$(CYBERFORGE_DATABASE_URL="$ci_url/cyberforge" python -m scripts.verify_restored_project seed)
+read -r pid rid revision <<<"$seed"
 docker exec "$container" createdb -U cyberforge cf_backup_restore
 trap 'docker exec "$container" dropdb -U cyberforge cf_backup_restore' EXIT
 dump=$(mktemp)
@@ -17,3 +20,4 @@ for table in projects audit_events request_limits schema_versions scim_users; do
   [[ "$original" = "$restored" ]] || { echo "Restore mismatch: $table" >&2; exit 1; }
   echo "PASS: restore contents match for $table"
 done
+CYBERFORGE_DATABASE_URL="$ci_url/cf_backup_restore" python -m scripts.verify_restored_project check "$pid" "$rid" "$revision"
