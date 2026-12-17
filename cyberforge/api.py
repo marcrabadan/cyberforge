@@ -2,8 +2,10 @@ import base64
 import binascii
 import hashlib
 import hmac
+import json
+import re
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from uuid import uuid4
 from dataclasses import replace
@@ -25,6 +27,7 @@ async def lifespan(app):
     try: yield
     finally:
         await run_in_threadpool(telemetry.shutdown)
+        await run_in_threadpool(api_v2.reset)
         await run_in_threadpool(store.close_pools)
 
 app = FastAPI(title="CyberForge", version="1.0.0-rc.1", lifespan=lifespan,
@@ -411,14 +414,42 @@ def advisories(pid:str, body:Advisories):
 def model_digest(p): return designer.digest(p)
 def snapshot_digest(snap): return snap.get("digest") or designer.digest(snap)
 
+def save_snapshot(p):
+    if len(p["snapshots"])>=25: raise ValueError("Snapshot limit reached")
+    key=uid()
+    p["snapshots"][key]={"created":now(),"assets":p["assets"],"relationships":p["relationships"],"controls":p.get("controls",{})}
+    p["snapshots"][key]["digest"]=designer.digest(p["snapshots"][key])
+    return {"id":key,"digest":p["snapshots"][key]["digest"]}
+
 @api.post("/projects/{pid}/snapshots")
 def snapshot(pid:str):
+    return mutate(pid,save_snapshot)
+
+@api.post("/projects/{pid}/examples/{example_id}")
+def load_example(pid:str, example_id:str):
+    """Load only bundled examples. Commit the entire model and its first snapshot together."""
+    directory = ROOT / "samples"
+    catalog = json.loads((directory / "catalog.json").read_text())
+    entry = next((e for e in catalog["examples"] if e["id"] == example_id), None)
+    if entry is None:
+        raise HTTPException(404, "Unknown example")
+    sample = json.loads((directory / entry["file"]).read_text())
+    today = datetime.now(timezone.utc).date()
+    text = re.sub(r"\{\{days_ago:(\d+)\}\}", lambda m: (today - timedelta(days=int(m[1]))).isoformat(),
+                  sample["assets_csv"])
+    assets, errors = core.assets_csv(text)
+    links, link_errors = core.relations_csv(sample["relationships_csv"], assets)
+    components, component_errors = correlation.parse_components(sample["components_csv"], assets)
+    if errors or link_errors or component_errors or core.model_errors(assets, links):
+        raise HTTPException(422, "Example failed validation. No changes were saved.")
+    items = Advisories(items=sample["advisories"]).items
+
     def action(p):
-        if len(p["snapshots"])>=25: raise ValueError("Snapshot limit reached")
-        key=uid()
-        p["snapshots"][key]={"created":now(),"assets":p["assets"],"relationships":p["relationships"],"controls":p.get("controls",{})}
-        p["snapshots"][key]["digest"]=designer.digest(p["snapshots"][key])
-        return {"id":key,"digest":p["snapshots"][key]["digest"]}
+        if any(p.get(k) for k in ("assets", "relationships", "components", "advisories", "snapshots")):
+            raise HTTPException(409, "Existing model or advisories. Load the example into a new project.")
+        p.update(assets=assets, relationships=links, components=components,
+                 advisories=[a.model_dump() for a in items])
+        return save_snapshot(p)
     return mutate(pid,action)
 
 def snapshot_model(snap):
@@ -547,10 +578,68 @@ def analyze(pid:str,body:Evidence):
         return result
     return mutate(pid,action)
 
+def report_exercises(p):
+    """Use the incident read ACL. Never copy a private scenario, team roster or answer key."""
+    actor = access.current.get()
+    visible = []
+    for run in scoped_incidents(p):
+        if collaboration.role(run, actor) is None:
+            continue
+        view = incident_view(run)
+        entry = {k: view[k] for k in ("id", "title", "template", "actor", "state", "target",
+                                      "assessment_scope", "team_role", "timeline", "metrics")}
+        entry.update(created=run["created"], completed_at=run.get("completed_at"),
+                     investigation=investigation.search(run))
+        if run["state"] == "completed":
+            entry.update(scores=view["scores"], sdk_weighted_score=view["sdk_weighted_score"],
+                         debrief=view["debrief"])
+        visible.append(entry)
+    missions = []
+    for run in p.get("missions", []):
+        spec = training.MISSIONS.get(run["template"])
+        entry = {**run, "title": spec["title"] if spec else run["template"]}
+        if run["state"] == "completed" and spec and "score" not in entry:
+            entry["score"] = training.mission_view(run).get("score")
+        missions.append(entry)
+    recovery = []
+    for run in p.get("recovery", []):
+        entry = dict(run)
+        if run["state"] != "completed":
+            entry["progress"] = entry.pop("assessment", None)
+            entry.pop("score", None)
+        recovery.append(entry)
+    runs = visible + missions + recovery
+    finished = sum(r["state"] == "completed" for r in runs)
+    return {"incidents": visible, "missions": missions, "recovery": recovery,
+            "exercise_summary": {"completed": finished, "incomplete": len(runs) - finished,
+                                 "scope": "Participant incidents and project missions and recovery labs. Completion does not imply success. Progress is provisional."}}
+
 @api.get("/projects/{pid}/report")
-def report(pid:str):
-    p=get(pid)
-    return {"project":p["name"],"generated":now(),"assets":p["assets"],"relationships":p["relationships"],"findings":correlation.findings(p),"simulations":p["simulations"],"labs":p["labs"],"evidence":p["evidence"],"intelligence":p.get("intelligence",{}),"components":p.get("components",[]),"package_evidence":p.get("package_evidence",{}),"missions":p.get("missions",[]),"recovery":p.get("recovery",[]),"limitations":"Release candidate; findings and simulations are estimates, not production verification."}
+def report(pid:str, printable:bool=False):
+    # All sections refer to one project read, even during concurrent edits.
+    p = get(pid)
+    out = {k:p.get(k, []) for k in ("assets","relationships","advisories","components","simulations","labs","evidence")}
+    out.update(project=p["name"], project_id=pid, generated=now(), revision=designer.revision(p),
+               controls=p.get("controls",{}), intelligence=p.get("intelligence",{}),
+               package_evidence=p.get("package_evidence",{}), findings=correlation.findings(p),
+               limitations="Findings require vendor verification. Simulations and recovery scores describe the model. Imported evidence is unverified.",
+               **report_exercises(p))
+    if printable:
+        out["plan"] = training.patch_plan(p, limit=10)
+        out["review"] = designer.validate(p)
+        if p["snapshots"]:
+            sid = next(reversed(p["snapshots"]))
+            snap = p["snapshots"][sid]
+            out["snapshot"] = {"id": sid, "created": snap["created"], "digest": snapshot_digest(snap),
+                               "historical": snapshot_digest(snap) != model_digest(p)}
+            try:
+                out["resilience"] = resilience.assess(snap)
+                names = {a["asset_id"]: a["hostname"] for a in snap["assets"]}
+                for case in out["resilience"]["cases"]:
+                    case["hostname"] = names[case["failed"]]
+            except ValueError as exc:
+                out["analysis_error"] = str(exc)
+    return out
 
 @api.post("/projects/{pid}/intelligence/cve")
 def cve_lookup(pid:str,body:CVELookup):
@@ -581,13 +670,18 @@ def package_lookup(pid:str,body:PackageLookup):
 @api.post("/projects/{pid}/components/import")
 def import_components(pid:str,body:Import):
     def action(p):
+        check_revision(p,body,required=bool(p.get("components")))
         rows,errors=correlation.parse_components(body.text,p["assets"])
+        if not rows and not errors and p.get("components"):
+            errors.append({"row":None,"error":"Empty file would erase the project software inventory"})
         if body.commit and not errors:
             p["components"]=rows
-        return {"rows":len(rows),"errors":errors,"committed":body.commit and not errors,"preview":rows[:20]}
+        return {"rows":len(rows),"errors":errors,"committed":body.commit and not errors,
+                "preview":rows[:20],"revision":designer.revision(p)}
     return mutate(pid,action)
 
 class SoftwareImport(BaseModel):
+    revision: str = Field(default="",max_length=64)
     format: Literal["sbom","installed"]
     text: str = Field(max_length=3_900_000)
     public: bool = False
@@ -609,7 +703,7 @@ def metadata_hints(metadata,asset):
 @api.post("/projects/{pid}/assets/{aid}/software")
 def import_software(pid:str,aid:str,body:SoftwareImport):
     """Replace one asset's software inventory from an SBOM (CycloneDX or SPDX JSON) or an installed-software CSV."""
-    private=[x[:100] for x in body.private_prefixes]
+    private=body.private_prefixes
     try: parsed=sbom.parse(body.text,body.public,private) if body.format=="sbom" else sbom.installed(body.text,body.public,private)
     except ValueError as e: raise HTTPException(422,str(e))
     def action(p):
@@ -617,15 +711,18 @@ def import_software(pid:str,aid:str,body:SoftwareImport):
         if asset is None: raise ValueError("Unknown asset")
         errors=parsed.get("errors",[])
         hints,rejected=metadata_hints(parsed["metadata"],asset)
-        committed=body.commit and not errors
         replaced=sum(1 for c in p.get("components",[]) if c["asset_id"]==aid)
+        check_revision(p,body,required=bool(replaced))
+        if not parsed["components"] and not errors:
+            errors.append({"row":None,"error":"No supported software found. Existing inventory retained."})
+        committed=body.commit and not errors
         if committed:
             others=[c for c in p.get("components",[]) if c["asset_id"]!=aid]
             if len(others)+len(parsed["components"])>correlation.MAX_COMPONENTS: raise ValueError("Component limit "+str(correlation.MAX_COMPONENTS))
             p["components"]=others+[{"asset_id":aid,**c} for c in parsed["components"]]
             if body.apply_metadata and hints:
                 asset["attributes"]=core.validate_attributes({**(asset.get("attributes") or {}),**hints})
-        return {"format":parsed["format"],"rows":len(parsed["components"]),"replaced":replaced,"by_ecosystem":parsed["by_ecosystem"],"skipped":parsed["skipped"],"skipped_reasons":parsed["skipped_reasons"],
+        return {"revision":designer.revision(p),"format":parsed["format"],"rows":len(parsed["components"]),"replaced":replaced,"by_ecosystem":parsed["by_ecosystem"],"skipped":parsed["skipped"],"skipped_reasons":parsed["skipped_reasons"],
                 "public":parsed["public"],"private_kept":parsed["private_kept"],"metadata":hints,"rejected_metadata":rejected,
                 "applied_metadata":committed and body.apply_metadata and bool(hints),"errors":errors,"committed":committed,"preview":parsed["components"][:20]}
     return mutate(pid,action)
@@ -667,7 +764,7 @@ def mission_start(pid:str,body:TrainingStart):
     def action(p):
         runs=p.setdefault("missions",[])
         if len(runs)>=100: raise ValueError("Mission limit")
-        run={"id":uid(),"template":body.template,"state":"active","step":0,"points":0,"history":[],"created":now()}
+        run={"id":uid(),"template":body.template,"state":"active","step":0,"points":0,"history":[],"created":now(),"actor":access.current.get().user}
         runs.append(run)
         return training.mission_view(run)
     return mutate(pid,action)
@@ -682,7 +779,14 @@ def mission_read(pid:str,rid:str): return training.mission_view(training_run(get
 
 @api.post("/projects/{pid}/missions/{rid}/decision")
 def mission_decide(pid:str,rid:str,body:MissionDecision):
-    return mutate(pid,lambda p: training.decide(training_run(p,"missions",rid),body.step,body.choice))
+    def action(p):
+        run = training_run(p,"missions",rid)
+        result = training.decide(run,body.step,body.choice)
+        run["history"][-1].update(actor=access.current.get().user, at=now())
+        if run["state"] == "completed":
+            run.update(score=result["score"], completed_at=now())
+        return result
+    return mutate(pid,action)
 
 @api.post("/projects/{pid}/recovery")
 def recovery_start(pid:str,body:TrainingStart):
@@ -692,7 +796,7 @@ def recovery_start(pid:str,body:TrainingStart):
         runs=p.setdefault("recovery",[])
         if len(runs)>=100 or sum(r["state"] in ("active","requested","ready","provisioning","stopping") for r in runs)>=3: raise ValueError("Recovery limit")
         live=labs.controller_mode()
-        run={"id":uid(),"template":body.template,"spec":spec,"failed":list(spec["initial_failures"]),"state":"requested" if live else "active","mode":"kubernetes" if live else "local","created":now(),"timeline":[],"observed":{}}
+        run={"id":uid(),"template":body.template,"spec":spec,"failed":list(spec["initial_failures"]),"actor":access.current.get().user,"state":"requested" if live else "active","mode":"kubernetes" if live else "local","created":now(),"timeline":[],"observed":{}}
         run["assessment"]=training.evaluate(spec,run["failed"])
         runs.append(run)
         return run
@@ -710,7 +814,7 @@ def recovery_change(pid:str,rid:str,body:RecoveryChange):
         failed=sorted(set(body.failed))
         result=training.evaluate(run["spec"],failed)
         run.update(failed=failed,assessment=result)
-        run["timeline"].append({"at":now(),"failed":failed,"score":result["score"]})
+        run["timeline"].append({"at":now(),"actor":access.current.get().user,"failed":failed,"score":result["score"]})
         if run["mode"]=="kubernetes":
             run["state"]="provisioning"
             run["observed"]={}
@@ -723,7 +827,7 @@ def recovery_finish(pid:str,rid:str):
         run=training_run(p,"recovery",rid)
         if run["state"] not in ("active","ready"): raise ValueError("Recovery exercise not ready")
         run["state"]="completed"
-        run["score"]=run["assessment"]["score"]
+        run.update(score=run["assessment"]["score"], completed_at=now(), completed_by=access.current.get().user)
         return run
     return mutate(pid,action)
 
@@ -916,7 +1020,7 @@ def change_checkpoint(p,rid,cid):
     if failed is None: raise HTTPException(404,"Checkpoint not found")
     if len(r["timeline"])>=100: raise ValueError("Decision limit reached")
     r["failed"]=list(failed);r["assessment"]=training.evaluate(r["spec"],r["failed"])
-    r["timeline"].append({"at":now(),"failed":r["failed"],"score":r["assessment"]["score"],"checkpoint":cid})
+    r["timeline"].append({"at":now(),"actor":access.current.get().user,"failed":r["failed"],"score":r["assessment"]["score"],"checkpoint":cid})
     if r["mode"]=="kubernetes": r["state"]="provisioning";r["observed"]={}
     return r
 

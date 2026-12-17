@@ -7,6 +7,7 @@ to change permissions (``changes.ROLE_PERMISSIONS``). Read-only callers are refu
 dependency, so every denied change action is audited. Every response carries the server's
 ``X-Request-ID`` (set by ``httpguard``); the same ID is in the audit rows the request wrote.
 """
+import os
 import threading
 import uuid
 
@@ -14,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import access, changes, report
+from . import access, changes, report, settings
 from .core import valid_id
 from .model import entities as E
 from .model import store as model_store
@@ -31,10 +32,23 @@ _service = {}
 def service():
     with _lock:
         if "changes" not in _service:
+            if settings.production() and not all(os.getenv(k) for k in
+                    ("CYBERFORGE_MODEL_APP_PASSWORD", "CYBERFORGE_TWIN_APP_PASSWORD")):
+                raise HTTPException(503, "Versioned model runtime credentials are not configured")
             owner, model_app, _ = model_store.default_dsns()
             _, twin_app, _ = twin_store.default_dsns()
             if not owner:
                 raise HTTPException(503, "The versioned model needs PostgreSQL (CYBERFORGE_DATABASE_URL)")
+            # The project schema alone does not provision v2. Avoid opening retrying pools on
+            # installations without the separate versioned schemas and restricted runtime roles.
+            import psycopg
+            try:
+                for dsn, query in ((model_app, "SELECT id FROM model.workspace LIMIT 0"),
+                                   (twin_app, "SELECT id FROM twin.workspace LIMIT 0")):
+                    with psycopg.connect(dsn, connect_timeout=5) as conn:
+                        conn.execute(query)
+            except psycopg.Error:
+                raise HTTPException(503, "Versioned model storage unavailable. Check schemas and runtime roles.") from None
             _service["changes"] = changes.Changes(model_store.ModelStore(model_app), twin_store.Twin(twin_app))
         return _service["changes"]
 

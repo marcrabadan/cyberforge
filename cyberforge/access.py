@@ -41,7 +41,7 @@ def authenticate(header):
                 raise ValueError("Invalid principal record")
             seen.add(expected)
             if supplied and hmac.compare_digest(digest,expected):
-                found=Principal(user,tenant,role,role=="admin")
+                found=Principal(user,tenant,role)
         return found
     token=os.getenv("CYBERFORGE_TOKEN","")
     if len(token)<24: raise ValueError("Configure operator authentication")

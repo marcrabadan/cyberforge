@@ -128,9 +128,16 @@ def _cyclonedx(doc):
             if digest:
                 meta["image_digest"] = digest.group(0)
                 break
-    elif component.get("name"):
-        # The SBOM describes this application itself; it is first-party code, not a public dependency.
+    else:
+        # A scoped package's registry name can differ from its display name.
         subject.add(_text(component.get("name")).casefold())
+        own = component_from_purl(component.get("purl"), False)
+        if own:
+            subject.add(own["name"].casefold())
+        group = _text(component.get("group"))
+        if group:
+            for separator in ("/", ":"):
+                subject.add((group + separator + _text(component.get("name"))).casefold())
     stack = list(doc.get("components") or [])
     while stack:
         c = stack.pop()
@@ -169,6 +176,10 @@ def _spdx(doc):
             continue
         if p.get("SPDXID") in described:
             subject.add(_text(p.get("name")).casefold())
+            for purl in purls:
+                own = component_from_purl(purl, False)
+                if own:
+                    subject.add(own["name"].casefold())
         if not purls:
             if purpose in (None, "LIBRARY", "APPLICATION", "FRAMEWORK"):
                 no_purl += 1

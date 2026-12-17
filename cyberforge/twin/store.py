@@ -10,7 +10,6 @@ Destructive garbage collection does not exist here: `gc_report` only reports.
 import contextlib
 import os
 import uuid
-from urllib.parse import urlsplit, urlunsplit
 
 from .canon import canon, digest
 from .model import State
@@ -73,9 +72,9 @@ class NotFound(Exception):
 
 
 def app_dsn(owner_dsn, password):
-    u = urlsplit(owner_dsn)
-    host = u.hostname + (f":{u.port}" if u.port else "")
-    return urlunsplit((u.scheme, f"{APP_ROLE}:{password}@{host}", u.path, u.query, u.fragment))
+    # Override credentials even when supplied as URI parameters. Preserve TLS and socket options.
+    from psycopg.conninfo import make_conninfo
+    return make_conninfo(owner_dsn, user=APP_ROLE, password=password)
 
 
 def migrate(owner_dsn, app_password):

@@ -426,9 +426,13 @@ async function invSoftwareImport(commit){
   if(commit&&apply&&invDirty())throw Error("Save or cancel your edits to "+invName(id)+" first: filling in image details reloads this asset. To import only the software list, clear the fill-in option.");
   const current=(idx().components.get(id)||[]).length;
   if(commit&&current&&!window.confirm("Replace the "+current+" software components recorded for "+invName(id)+" with the contents of "+f.name+"?"))return;
-  const body={format:fmt,text:await invSoftwareText(f,fmt),public:$("invSwPublic").checked,private_prefixes:$("invSwPrivate").value.split(",").map(x=>x.trim()).filter(Boolean).slice(0,50),apply_metadata:apply,commit};
+  const prefixes=$("invSwPrivate").value.split(",").map(x=>x.trim()).filter(Boolean);
+  if(prefixes.length>50)throw Error("Use at most 50 private prefixes. No software was imported.");
+  const body={format:fmt,revision:project.revision,public:$("invSwPublic").checked,private_prefixes:prefixes,apply_metadata:apply,commit};
+  body.text=await invSoftwareText(f,fmt);
+  if(pid!==owner||invSelected!==id)throw Error("Project or asset changed. Choose the file again.");
   const size=new TextEncoder().encode(JSON.stringify(body)).length;
-  if(size>INV_SW_PAYLOAD||body.text.length>3900000)throw Error("This file is "+(size/1e6).toFixed(1)+" MB to send; the limit is 4 MB. Generate a smaller SBOM, for example with syft's cyclonedx-json output for the image only, or split it.");
+  if(size>INV_SW_PAYLOAD||body.text.length>3900000)throw Error("This file is "+(size/1e6).toFixed(1)+" MB to send; the limit is 4 MB. Generate a smaller SBOM, for example with syft's cyclonedx-json output for the image only, since each import replaces the entire list.");
   const r=await api(base+"/assets/"+encodeURIComponent(id)+"/software","POST",body);
   if(pid!==owner||invSelected!==id)return;
   if(r.committed){

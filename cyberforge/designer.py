@@ -6,7 +6,7 @@ from . import core
 
 CONTROLS=("mfa","backup","monitoring","segmentation")
 def revision(project):
-    raw=json.dumps([project["assets"],project["relationships"],project.get("layout",{}),project.get("controls",{})],sort_keys=True,separators=(",",":"))
+    raw=json.dumps([project["assets"],project["relationships"],project.get("layout",{}),project.get("controls",{}),project.get("components",[])],sort_keys=True,separators=(",",":"))
     return hashlib.sha256(raw.encode()).hexdigest()
 
 def digest(model):

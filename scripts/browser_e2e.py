@@ -142,6 +142,8 @@ def main():
         expect(page.locator("#invChecks")).to_contain_text("moving tag")
         page.locator("#invList .inv-item",has_text="storefront").first.click()
         expect(page.locator("#invVulns")).to_contain_text("CVE-2021-23337")
+        page.locator("#invSwFile").set_input_files(str(EXAMPLES/"sbom"/"orders-api.spdx.json"));click("invSwPreview");done()
+        expect(page.locator("#invSwResult")).to_contain_text("1 entries were skipped")
         page.locator("#invSwFile").set_input_files(str(EXAMPLES/"sbom"/"storefront.cdx.json"));click("invSwPreview");done()
         expect(page.locator("#invSwResult")).to_contain_text("7 components ready")
         expect(page.locator("#invSwResult")).to_contain_text("0 of 7 will be sent to OSV")
@@ -167,6 +169,100 @@ def main():
         expect(page.locator("#reportView")).to_contain_text("Redundancy declared for 9 dependents (groups: core, dns, nodes, uplink)")
         tab("home");expect(page.locator("#homeActivity")).to_contain_text("Enterprise incident")
         page.go_back();expect(page.locator("#governance")).to_be_visible()
+        # Actual downloads, including stopped recovery at full provisional progress.
+        def export():
+            tab("governance")
+            click("reportBuild");done()
+            with page.expect_download() as downloaded:
+                click("report")
+            data=json.loads(downloaded.value.path().read_text())
+            assert data["project_id"]==page.locator("#projects").input_value()
+            return data
+
+        def reopen(project_id):
+            page.reload()
+            fill("token",os.environ["CYBERFORGE_TOKEN"]);click("connect");done()
+            page.locator("#projects").select_option(project_id)
+            expect(page.locator("#projects")).to_have_value(project_id)
+
+        sample_id=page.locator("#projects").input_value()
+        fill("projectName","Session evidence");click("create");done()
+        session_id=page.locator("#projects").input_value()
+        data=export()
+        assert not data["assets"] and not data["exercise_summary"]["completed"]
+        expect(page.locator("#reportView")).to_contain_text("No completed exercises yet")
+        tab("exercises")
+        page.select_option("#recoveryTemplates","connected-range");click("recoveryStart");done()
+        stage=page.locator("#recoveryStage")
+        stage.get_by_role("button",name="Restore",exact=True).click()
+        expect(stage).to_contain_text("modeled progress 100%")
+        stage.get_by_role("button",name="Stop lab").click()
+        expect(stage).to_contain_text("stopped")
+        click("recoveryStart");done()
+        second=page.locator("#recoveryRuns").input_value()
+        stage.get_by_role("button",name="Restore",exact=True).click()
+        expect(stage).to_contain_text("modeled progress 100%")
+        page.select_option("#missionTemplates","black-ledger");click("missionStart");done()
+        mission=page.locator("#missionStage")
+        mission.locator(".choice").first.click()
+        expect(mission).to_contain_text("Stage 2")
+        page.select_option("#incidentTemplate","black-horizon");click("incidentStart");done()
+        first=page.locator("#incidentRuns").input_value()
+        click("socSearch");done()
+        fill("socConclusion","Draft for first incident")
+        click("incidentStart");done()
+        incident=page.locator("#incidentRuns").input_value()
+        assert incident!=first
+        expect(page.locator("#socIncident")).to_have_value(incident)
+        expect(page.locator("#socConclusion")).to_have_value("")
+        view=page.locator("#incidentView")
+        view.get_by_role("button",name="Contain affected asset").click()
+        expect(view).to_contain_text("Containment reduces simulated exposure")
+        click("socSearch");done();page.locator("#socEvents input").first.check()
+        fill("socConclusion","Incident two only");click("socNote");done()
+        tab("home");expect(page.locator("#homeChecklist li").last).not_to_contain_text("Done.")
+        data=export()
+        assert data["exercise_summary"]["incomplete"]==5
+        assert all("score" not in r and "assessment" not in r for r in data["recovery"])
+        expect(page.locator("#reportView")).to_contain_text("No completed exercises yet")
+        expect(page.locator("#reportView")).not_to_contain_text("100%")
+        reopen(session_id)
+        expect(page.locator("#homeActivity")).to_contain_text("Black Horizon")
+        tab("exercises")
+        page.select_option("#incidentRuns",incident);click("incidentResume");done()
+        expect(page.locator("#socIncident")).to_have_value(incident)
+        click("socSearch");done();expect(page.locator("#socNotes")).to_contain_text("Incident two only")
+        for label in ("Preserve evidence and investigate scope","Protect backup access and verify offline copies",
+                      "Restore and verify service","Communicate status and business priorities"):
+            button=view.get_by_role("button",name=label)
+            button.click();expect(button).to_have_count(0)
+        expect(view).to_contain_text("Exercise debrief")
+        click("missionResume");done();expect(mission).to_contain_text("Stage 2")
+        for result in ("Stage 3","Score:"):
+            mission.locator(".choice").first.click()
+            expect(mission).to_contain_text(result)
+        page.select_option("#recoveryRuns",second);click("recoveryRefresh");done()
+        stage.get_by_role("button",name="Finish and score").click()
+        expect(stage).to_contain_text("Final modeled objectives: 100%")
+        data=export()
+        assert data["exercise_summary"]["completed"]==3 and data["exercise_summary"]["incomplete"]==2
+        a,b=data["incidents"]
+        assert a["id"]==first and not a["investigation"]["notes"] and "scores" not in a
+        assert b["id"]==incident and b["debrief"]["outcome"]=="Restored" and b["scores"]
+        assert b["investigation"]["notes"][0]["conclusion"]=="Incident two only"
+        assert data["recovery"][1]["score"]==100 and "score" not in data["recovery"][0]
+        assert len(data["missions"][0]["history"])==3
+        expect(mission).to_contain_text("Score: "+str(data["missions"][0]["score"])+"%")
+        expect(page.locator("#reportView")).to_contain_text("3 completed, 2 incomplete")
+        assert page.pdf(format="A4").startswith(b"%PDF")
+        reopen(sample_id)
+        expect(page.locator("#inventorySummary")).to_contain_text("Compute")
+        data=export()
+        assert len(data["assets"])==28 and data["relationships"]
+        software=[c for c in data["components"] if c["asset_id"]=="storefront"]
+        assert len(software)==7 and not any(c["public"] for c in software)
+        assert incident not in {r["id"] for r in data["incidents"]}
+
         # Example environments load into a new project from Home.
         tab("home");expect(page.locator("#sampleChoice option")).to_have_count(10)
         page.locator("#sampleChoice").select_option("three-tier");expect(page.locator("#sampleDetail")).to_contain_text("fail core-sw")

@@ -22,9 +22,8 @@ CyberForge connects infrastructure intelligence with defensive training. Teams c
 | **Infrastructure** | Layered inventory (network, compute, platform and data, applications, endpoints) with placement ("runs on"), network attachment, dependencies and redundancy; structured editor, placement tree, data-quality checks, layered topology, CSV import and export, offline IaC import |
 | **Exposure** | Remediation queue showing each candidate's blast radius, known-exploited flag and fix; advisory import; NVD / CISA KEV / EPSS / OSV lookups |
 | **Impact** | Outage simulation drawn on the dependency map with failure paths, redundancy groups and reduced-redundancy warnings, single-point-of-failure assessment, architecture review with common-mode checks, design comparison, regression checks |
-| **Exercises** | One library for incident command, recovery labs, decision missions and quick drills; exercises on your own model; evidence investigation; scenario authoring and SDK |
-| **Readiness and Governance** | Competency and learning paths, printable readiness report, control evidence, project access and retention, JSON exports |
-| **Local AI mentor** | Optional Ollama guidance in development host mode; no automatic project-data export or tool execution |
+| **Exercises** | One library for incident command, recovery labs and decision missions. Rehearse on a saved model, investigate evidence and use scenario authoring and SDK |
+| **Readiness and Governance** | Competency and learning paths, printable readiness report, project access and retention, JSON exports |
 | **Platform** | FastAPI, SQLite or PostgreSQL, tenant RBAC, audit records, Helm deployment and an independent Kubernetes lab controller |
 
 Vulnerability results are candidates requiring vendor verification. Simulations describe logical dependencies, not verified production service availability. CyberForge does not execute malware, scan production networks or apply patches to real systems.
@@ -48,7 +47,7 @@ The API and controller share persistent project state. The API does not mount Ku
 
 ## Quick start
 
-Requirements: Python 3.12+ and pip.
+Start here for a first evaluation. Use Python 3.12 with pip and a local SQLite build. This path needs no container runtime, cloud account or external data feed. For repeatable team deployments see [installation, upgrades and recovery](docs/production.md). Keep the [acceptance record](docs/release-acceptance.md) with the candidate.
 
 ```bash
 git clone https://github.com/marcrabadan/cyberforge.git
@@ -57,7 +56,8 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-export CYBERFORGE_ENV=development
+unset CYBERFORGE_DATABASE_URL CYBERFORGE_PRINCIPALS_JSON CYBERFORGE_OIDC_ISSUER
+export CYBERFORGE_ENV=development CYBERFORGE_LAB_MODE=local
 export CYBERFORGE_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
 printf '%s\n' "$CYBERFORGE_TOKEN"
 uvicorn cyberforge.api:app --host 127.0.0.1 --port 8000
@@ -72,7 +72,10 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000), paste the generated token i
 3. Or, in **Infrastructure**, import [assets.csv](examples/assets.csv) and [relationships.csv](examples/relationships.csv), then add [advisories.json](examples/advisories.json) (two real CVEs, including a Windows one with a fixed build) in **Exposure**.
 4. In **Exposure**, review the remediation queue and select **Show blast radius** on a candidate to see what depends on that asset.
 5. Select **Rehearse incident** on the same candidate to run an incident on your own model, or choose any exercise in the **Exercises** library.
-6. In **Governance**, build the readiness report and print or save it as PDF. Download the project report as JSON for archiving.
+6. In **Exercises**, try **Black Horizon**. Contain the affected asset, preserve evidence, protect backup access, restore service and communicate. Search events and record a conclusion against a selected event. Reopen the run from Home or the previous-run selector after signing back in.
+7. In **Governance**, build the readiness report and print or save it as PDF. Download the project report as JSON. It includes participant-visible incidents with timelines, notes and imported evidence plus project-wide missions and recovery sessions. Protect the file like the original inventory. Completion records an ending, including unresolved outcomes. A stopped recovery at 100% modeled progress remains incomplete. Finish a separate run to receive a score.
+
+For a concrete impact check, load **Online order platform** (example 6), open Exposure and inspect a candidate's **Show blast radius**. In Impact, failing only `k8s-node-1` reduces redundancy. Failing both `dns-01` and `dns-02` removes the DNS group. The result follows declared dependencies. A known-exploited listing does not establish exposure in your estate.
 
 See [product strategy](docs/product-strategy.md) for the product assessment, positioning and roadmap behind this workflow.
 
@@ -88,8 +91,10 @@ See [product strategy](docs/product-strategy.md) for the product assessment, pos
 | | Iron Shield |
 | | Patch Storm |
 | | Silent Grid |
+| | Service Continuity |
+| | Connected Enterprise Range |
 
-Five additional quick contextual exercises cover patching, endpoint containment, DMZ outages, phishing and malware triage. The declarative catalogs live in [cyberforge/catalog](cyberforge/catalog). Mission decisions and recovery state are persisted per project; scoring is server-side.
+The [catalog](cyberforge/catalog) contains three missions and eight recovery scenarios. Use **Finish and score** for recovery. **Stop lab** abandons the assessment. Checkpoints restore desired failure states. Quick drills, the standalone mentor, triage and framework views are deprecated and hidden under ADR-0013. Their compatibility routes and [data export](cyberforge/retired.py) remain for this candidate.
 
 In controller mode, recovery exercises can create one benign Deployment per scenario asset. Simulated failures change desired replica counts and the UI reports observed readiness. These are synthetic workloads, not full service-protocol emulation.
 
@@ -103,7 +108,7 @@ In controller mode, recovery exercises can create one benign Deployment per scen
 
 ### OrbStack (no kind)
 
-Install Docker, Helm and kubectl, and enable Kubernetes in OrbStack. Select the local context:
+Enable Kubernetes in OrbStack and install Docker, Helm and kubectl. Use a disposable local cluster.
 
 The container image ships no SQLite, so provision PostgreSQL first and create a Secret in the
 `cyberforge` namespace with key `url` containing the connection string:
@@ -112,6 +117,10 @@ The container image ships no SQLite, so provision PostgreSQL first and create a 
 kubectl config use-context orbstack
 export CYBERFORGE_TOKEN="$(openssl rand -hex 32)"
 export CYBERFORGE_DATABASE_SECRET=cyberforge-postgres
+kubectl --context orbstack create namespace cyberforge --dry-run=client -o yaml | kubectl --context orbstack apply -f -
+# First install only. The protected file contains just the cluster-reachable development DSN, without a trailing newline.
+kubectl --context orbstack -n cyberforge create secret generic "$CYBERFORGE_DATABASE_SECRET" --from-file=url=/secure/path/dev-dsn
+printf '%s\n' "$CYBERFORGE_TOKEN"
 ./scripts/run.sh
 ```
 
@@ -123,7 +132,7 @@ kubectl --context orbstack -n cyberforge port-forward svc/cyberforge 8000:8000
 
 Open http://127.0.0.1:8000 and use the token from the first terminal. The script refuses to run when the current Kubernetes context does not match ORB_CONTEXT (default: orbstack).
 
-For the independent controller, also set:
+For controller-backed recovery, validate the CNI first. Set the following before starting the deployment or repeat the upgrade with the same token and database Secret.
 
 ```bash
 export CYBERFORGE_LAB_CONTROLLER=1
@@ -171,7 +180,7 @@ Keep `labMode: local` until the dedicated lab namespace, admission controls, net
 | --- | --- |
 | CYBERFORGE_ENV | development (default) or production |
 | CYBERFORGE_TOKEN | Local development operator token |
-| CYBERFORGE_PRINCIPALS_JSON | Optional development bearer principals and roles |
+| CYBERFORGE_PRINCIPALS_JSON | Optional tenant-scoped development users and roles, including admins. The single legacy token is a trusted global operator |
 | CYBERFORGE_DB | SQLite path for source installs (default cyberforge.db); not available in the container image, which ships no SQLite |
 | CYBERFORGE_DATABASE_URL | PostgreSQL DSN; required by the container image and the Helm chart; verified TLS in production |
 | CYBERFORGE_OIDC_ISSUER / AUDIENCE / JWKS_URL | OIDC configuration; each name uses the CYBERFORGE_OIDC_ prefix |
@@ -220,7 +229,8 @@ Each asset can carry a software list:
 - **SBOMs:** import CycloneDX or SPDX JSON from syft, trivy or `docker sbom` in the asset editor. Package URLs are mapped to OSV ecosystems: PyPI, npm, NuGet, Maven, Go, crates.io, RubyGems and Packagist, plus Debian, Ubuntu and Alpine OS packages, scoped to the distribution release and listed by source package (syft's `upstream` qualifier, trivy's `SrcName`/`SrcVersion` properties or SPDX `sourceInfo`). Entries are skipped, with the reason shown, when they have no package URL, no version or an unrecognised distribution, or a package type CyberForge does not check yet, such as `rpm` or `generic`. The image, digest, base OS and dominant language can fill empty attributes; values that fail validation are reported and left out. Pretty-printed SBOMs are compacted before upload; the request limit is 4 MB.
 - **Privacy:** packages are public only when you say so at import. Even then, the application the SBOM describes and names starting with your private prefixes (such as `@acme/`) stay private and are never sent to OSV.
 - **Installed software:** for servers and PCs, import a CSV with `name,version` and optional `ecosystem` (default `Application`).
-- **Project-wide:** the components CSV under **Import and export** replaces every asset's list at once.
+- **Project-wide:** the components CSV under **Import and export** replaces every asset's list at once. Set the public flag explicitly. Installed-software CSV rows can also specify a public flag.
+- For a local SBOM check, select `storefront` in example 6. Choose [storefront.cdx.json](examples/sbom/storefront.cdx.json), leave the public checkbox clear, select **Check file** and verify seven packages and zero public. Review skipped reasons before **Replace software list**. Each accepted file replaces the list, so splitting it across imports loses earlier entries. An empty replacement cannot erase the list. API clients replacing software must send the current project or preview `revision`. On HTTP 409, reload and review before retrying.
 
 Vulnerability candidates come from three sources:
 
@@ -289,7 +299,7 @@ python -m cyberforge.migrate /path/to/cyberforge.db
 python -m cyberforge.migrate /path/to/cyberforge.db --apply
 ```
 
-The migration is transactional and idempotent for identical project records; conflicts abort the import. Verify migrated data before resuming writes. Historical embedded audit records are not automatically backfilled into the new audit table.
+Only project documents move. Keep the source backup for separate audit, provisioning and rate-limit tables. The migration is transactional and idempotent for identical project records; conflicts abort the import. Verify migrated data before resuming writes. Historical embedded audit records are not automatically backfilled into the new audit table.
 
 ## Security and operations
 
@@ -330,35 +340,13 @@ python scripts/smoke.py --require-kubernetes
 
 The smoke test creates a synthetic project and retains it for inspection. CI includes unit and API integration tests, PostgreSQL concurrency and migration tests, authentication tests, HTTP smoke, Helm guardrails, dependency audit and container build. Check the [actual workflow results](https://github.com/marcrabadan/cyberforge/actions) before accepting a release.
 
-## Roadmap and release gates
+## Release scope and operator guides
 
-See [technical roadmap](docs/roadmap.md) and [production guide](docs/production.md).
+- [Production deployment, monitoring, upgrade and restore](docs/production.md) and [threat model](docs/threat-model.md)
+- [Acceptance gates and evidence](docs/release-acceptance.md) and [validation instructions](docs/validation.md)
+- [Team and sector exercises](docs/sector-training.md), [simulation limits](docs/enterprise-training.md) and [governance and range checkpoints](docs/governance.md)
+- [Identity providers](docs/providers.md) and [optional tenant SCIM and signed project webhooks](docs/production.md#optional-integrations)
 
-Before commercial production: validate real IdP integration and token renewal, browser end-to-end flows, staging load and backup/restore, container scanning and supply-chain provenance, cluster isolation (if enabled), monitoring, retention and independent security review. Vendor-specific firmware/OS applicability, capacity-aware redundancy and failover timing, and full protocol emulation remain future work.
+The supported console uses the project API. The separate PostgreSQL versioned workspace API has its own schemas, runtime roles and grants. Installing the console does not create those workspaces. Browser login supports an approved public OIDC client with PKCE, refresh and optional revocation. Test your provider and receiver before enabling them.
 
-CyberForge is a defensive training and infrastructure analysis platform. It does not claim to be an antivirus, penetration-testing service or certified production security control.
-
-## 0.6 advanced training (P0–P3)
-Incident Command Center: four authored advanced scenarios plus snapshot-based custom exercises, conditional outcomes, simulated time, risk, exposure, evidence, dependency-weighted availability and illustrative cost units. Infrastructure includes a visual draft editor (150 visible assets), atomic revision-checked saves and declared-control architecture heuristics. Competency reports summarize the current operator's completed incidents in a project. No live exploitation, real cost estimates, compliance certification, or automatic changes to production. See docs/advanced-training.md.
-
-## 0.7 scenario authoring and sector exercises (P4–P5)
-Scenario Studio supports manual authoring and optional local Ollama drafting of bounded text-only scenarios. Explicit human review is required before publication; published drafts use a selected immutable snapshot and the fixed defensive engine. AI authoring is off by default in production; an operator may configure a trusted HTTPS model gateway and explicit consent. Manual authoring remains available. Collaborative incidents support facilitator, commander, analyst, containment, recovery and observer roles, explicit same-tenant membership by subject ID, attributed decisions, optimistic revisions and separate team scores. Refresh shared exercises to see other decisions. Six fictional sector labs cover industrial continuity, payment integrity, financial fraud, electric utility, healthcare and water utility continuity; restoration requires sector-specific authorization gates. See [P4–P5 guide](docs/sector-training.md).
-
-## 0.8 enterprise simulation (P6–P11)
-Fixed HTTP services with real DNS loopback and in-memory database checks, local queue and identity fixtures in controller recovery mode; adaptive logical incident pressure, 12 additional authored incidents, snapshot resilience scoring, searchable synthetic SOC events and evidence notes, baseline/candidate design comparison with explicit alternative dependencies, and instructor-managed learning paths with historical personal results. See [enterprise simulation guide](docs/enterprise-training.md). Real cluster isolation and browser validation remain release gates. These are bounded training models, not actual enterprise protocols for every service, live attacks, or verified security certifications.
-
-## 0.9 validation and real protocol lab
-Run `./scripts/protocol-lab.sh` to exercise real disposable PostgreSQL SQL, RabbitMQ AMQP, and Keycloak OIDC services on an internal Docker network. No host ports are exposed. The normalized JSONL output can be imported into an incident in SOC Investigation Workspace with explicit authorization and source provenance. The existing Kubernetes recovery pods still use bounded service fixtures; the real-protocol suite is a separate disposable lab, not a live replacement in every recovery exercise. Resilience now evaluates every supported asset for single-failure impact. CI adds Chromium UI tests, database backup/restore and a disposable k3d isolation and controller lifecycle check (not kind). Run `./scripts/verify_isolation.sh --context orbstack --confirm-disposable` against a disposable local environment; requires kubectl, Helm and Python with PyYAML. See docs/validation.md for release boundaries.
-
-## 0.10 infrastructure lifecycle and governance
-Connected Enterprise Range (fixed gateway/backend HTTP dependency in controller mode), offline IaC metadata import, scheduled snapshot regression plans, evidence-backed illustrative control checklists, reviewed versioned SDK templates, project-level access policy, optional incident retention and pull-based integration JSON. Four additional tabletop labs: Sovereign Shield, The Human Factor, Broken Update and Zero Trust Migration. See [governance and range guide](docs/governance.md). The new release remains a candidate; SCIM, external webhooks, complete clause-level compliance coverage and arbitrary enterprise topology deployment are not implemented.
-
-Optional browser SSO (Authorization Code with PKCE and in-memory renewal), range checkpoints, SDK evidence and weights, and an offline regression gate CLI are documented in the governance guide. Real IdP browser integration must be validated in staging.
-
-## 1.0 release candidate
-The release candidate adds versioned migrations, bounded PostgreSQL pooling, transactional scheduled audit, regression result identity binding, concurrent range/restart tests, optional browser refresh-token revocation, protected Prometheus metrics, optional OTLP tracing and improved UI table navigation. See [production guide](docs/production.md), [threat model](docs/threat-model.md) and [release acceptance](docs/release-acceptance.md). Stable 1.0.0 publication remains gated on exact-commit CI, container scanning, independent security review and representative deployment acceptance. Do not treat this candidate as a certified production release.
-
-Release candidate enterprise additions: opt-in tenant-scoped SCIM user lifecycle, signed minimal webhook outbox and scenario-specific debriefs for eight priority labs. These integrations require approved deployment configuration and staging validation. No stable release tag has been created.
-
-## Authentication and AI providers
-Optional Keycloak-brokered sign-in choices for Google, Microsoft Entra ID, GitHub, GitLab, Okta, Auth0 and other compatible IdPs. Choose approved OpenAI, Anthropic Claude, self-hosted Ollama or OpenAI-compatible inference in AI mentor and Scenario Studio. See [provider configuration](docs/providers.md). External provider credentials and deployments are not bundled.
+The fixed two-tier HTTP range is separate from the disposable SQL, AMQP and OIDC [protocol suite](scripts/protocol-lab.sh). Neither deploys an arbitrary customer topology. Capacity-aware failover, general vendor applicability, full SIEM/ticketing integration and formal compliance assessments remain outside this candidate.
