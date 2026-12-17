@@ -1,18 +1,18 @@
-# P0 · Estado del ejercicio y reproducción
+# P0 · Exercise state and replay
 
-**Responsables propuestos** · Motor de simulación, API y datos. Base de los apartados 5 y 14. [Matriz](README.md).
+**Proposed owners** · Simulation engine, API and data teams. This phase covers sections 5 and 14 of the [coverage matrix](README.md).
 
-Ya hay revisiones de inventario, cambios controlados y un núcleo temporal con semilla, causalidad, puntos de control y reproducción. Los ejercicios de la web conservan su propio estado en memoria. Un intento de la web no modifica el historial del proyecto.
+CyberForge already supports inventory revisions, controlled changes and a temporal engine with seeded events, causal tracking, checkpoints and replay. Web labs keep their own state in memory. Running a web lab leaves project history unchanged.
 
-## Entregas pendientes
+## Remaining work
 
-1. Vincular cada sesión persistente al tenant, proyecto, participante, revisión de inventario, versión de escenario y semilla. Definir qué información puede ver cada participante y rechazar la revisión obsoleta antes de escribir.
-2. Unificar los efectos sobre configuración, servicio, dependencias, métricas y registros. Distinguir valores desconocidos, hechos importados y consecuencias modeladas. Registrar para cada evento el instante, la acción causante y la evidencia.
-3. Ampliar el núcleo temporal con reintentos, cancelación y cambios programados, incluyendo operaciones interrumpidas. Proteger los efectos contra repeticiones de una misma solicitud. Mantener el modo web efímero independiente.
-4. Exponer restauración, bifurcación y comparación en el flujo normal de un ejercicio. Guardar la razón de cada decisión y los cambios pendientes cuando falten datos.
+1. Bind each persistent session to its tenant, project, participant, inventory revision, scenario version and seed. Define what each participant can see and reject stale revisions before writing.
+2. Apply each change consistently across configuration, services, dependencies, metrics and logs. Distinguish unknown values, imported facts and modeled consequences. Record each event’s timestamp, triggering action and supporting evidence.
+3. Extend the temporal engine to handle retries, cancellation, scheduled changes and interrupted operations. Ensure repeated requests apply each change only once. Keep the temporary browser session independent.
+4. Let participants restore, branch and compare runs during an exercise. Record the reasoning behind each decision and any changes awaiting missing information.
 
-## Prueba de cierre
+## Acceptance test
 
-Crear un caso con aplicación, PostgreSQL y firewall. Bloquear el flujo declarado durante un intervalo. Deben aparecer, en orden causal, conexiones fallidas, esperas, agotamiento del pool, errores de servicio y alerta. Restaurar el flujo y comprobar que la cola se vacía antes de declarar recuperación.
+Create a scenario with an application, PostgreSQL and a firewall. Block the declared flow for a fixed interval. Confirm that the simulation shows failed connections, waits, pool exhaustion, service errors and an alert in causal order. Restore the flow and verify that the queue drains before the system declares recovery.
 
-Repetir desde un punto de control y tras reiniciar el proceso. Exigir el mismo registro canónico para la misma semilla y las mismas decisiones, una única aplicación de cada cambio y rechazo de sesiones ajenas. Probar también el límite de eventos, la revisión incompatible y una dependencia desconocida. Un intento interrumpido conserva el estado incompleto.
+Repeat from a checkpoint and after restarting the process. The same seed and decisions must produce the same canonical log. Verify that each change takes effect once and that participants cannot access another participant’s session without authorization. Test the event limit, an incompatible revision and an unknown dependency. Interrupted attempts must remain incomplete.

@@ -1,24 +1,24 @@
-# P2 · Práctica y evaluación por perfil
+# P2 · Role-based practice and assessment
 
-**Responsables propuestos** · Formación, especialistas de dominio y producto. Depende de [P0](P0-estado.md) y de las operaciones aplicables de [P1](P1-operaciones.md). Apartados 3, 4, 16, 17 y 21.
+**Proposed owners** · Training, domain specialists and product teams. This phase depends on [P0](P0-estado.md) and the relevant operations in [P1](P1-operaciones.md). It covers sections 3, 4, 16, 17 and 21.
 
-## Catálogo pendiente
+## Scenario catalog to complete
 
-Hay cinco ejemplos web jugables. Los siguientes 35 títulos requieren creación o validación de equivalencia con ejercicios existentes. Antes de crear otro escenario, comprobar objetivo, decisiones, consecuencias y pruebas de los que ya comparten título, como Zero Trust Migration o Sovereign Shield.
+Five examples are playable on the website. Each of the following 35 titles needs a new exercise or confirmation that an existing exercise meets the requirements. For titles such as Zero Trust Migration and Sovereign Shield, compare the objectives, decisions, consequences and tests before creating another scenario.
 
 - **Junior** · The Broken DNS, Disk Full, The Missing Route, Service Down, The Expired Certificate, Wrong Permissions, The Forgotten Update, The Silent Printer, The Unknown Error.
 - **Mid** · The Firewall Mistake, The Memory Leak, The Failed Backup, The Slow Database, The Broken VPN, The Failed Deployment, The Missing Logs, The Oracle Listener.
 - **Senior** · The Connection Storm, The Oracle Outage, The Kubernetes Collapse, The Silent Failure, The Broken Upgrade, The Replication Crisis, The Message Backlog, The Lost Quorum, The Vulnerable Dependency.
 - **Architect** · The Invisible Incident, The Datacenter Blackout, Zero Trust Migration, The Broken Supply Chain, The Global Outage, The Disaster Recovery Test, The Human Factor, Sovereign Shield, The Impossible Deadline.
 
-## Entregas pendientes
+## Remaining work
 
-1. Completar los veinte perfiles, desde soporte hasta CISO, con permisos, responsabilidades y evidencias específicas. Hoy el selector del laboratorio filtra los cinco escenarios por su rol asignado. La evaluación separada ofrece redes, infraestructura y SOC en cuatro niveles.
-2. Versionar variantes por nivel. Pasar de un incidente guiado con 3–5 activos a 10–20 con información parcial, 30–100 con incidentes concurrentes y más de 100 con restricciones empresariales. Estos tamaños son objetivos de diseño pendientes de validar.
-3. Separar aprendizaje, práctica, experimentación, investigación, diagnóstico, reto, crisis, examen, revisión de arquitectura, DR, equipo, infraestructura propia y registros propios. En evaluación bloquear pistas y soluciones hasta la entrega. Conservar evidencia de cada participación.
-4. Implementar una rúbrica versionada por perfil. Como base, asignar 15 puntos a diagnóstico, 10 a registros, 10 a correlación, 15 a causa raíz, 10 a seguridad, 10 a resolución, 10 a disponibilidad y 5 a cada uno de riesgo, eficiencia, comunicación y documentación. La web actual usa una rúbrica breve de 30/20/50 y compara el último intento mientras la página siga abierta.
-5. Derivar MTTD, MTTA, MTTR, SLA, RTO, RPO, exposición, coste y riesgo residual de eventos fechados. Explicar valores desconocidos y el efecto de ayudas, incidentes inducidos y cambios innecesarios. Guardar progresión por competencia, recomendaciones, alternativas y evidencia contrastable en informes JSON y PDF.
+1. Complete all twenty roles, from support staff to CISO, with specific permissions, responsibilities and evidence requirements. The lab selector currently filters the five scenarios by assigned role. The separate assessment covers networking, infrastructure and SOC operations at four levels.
+2. Version each difficulty variant. Start with a guided incident involving 3–5 assets. Progress to 10–20 assets with partial information, 30–100 with concurrent incidents and more than 100 with business constraints. These design targets still need validation.
+3. Provide distinct modes for learning, practice, experimentation, investigation, diagnosis, challenges, crisis response, exams, architecture reviews, disaster recovery, teamwork and exercises using participants’ own infrastructure or logs. Withhold hints and solutions until assessment submission. Retain evidence for each participant’s attempt.
+4. Version the scoring rubric for each role. Initially award 15 points for diagnosis, 10 for log analysis, 10 for correlation, 15 for root cause identification, 10 for security, 10 for resolution, 10 for availability and 5 each for risk, efficiency, communication and documentation. The website currently uses a shorter 30/20/50 rubric and compares attempts with the previous run while the page remains open.
+5. Use timestamped events to calculate MTTD, MTTA, MTTR, SLA compliance, RTO, RPO, exposure, cost and residual risk. Explain unknown values and how hints, induced incidents and unnecessary changes affect the results. Include progress by competency, recommendations, alternatives and verifiable evidence in JSON and PDF reports.
 
-## Prueba de cierre
+## Acceptance test
 
-Dos instructores evalúan los mismos intentos con una rúbrica publicada. Comparar un camino seguro, una solución alternativa, un abandono y una recuperación con pérdida de integridad. Verificar los resultados por participante y sesión, exportar, reabrir y comparar. El abandono nunca equivale a una evaluación superada. Un operador no debe acceder a las respuestas de otro tenant. Publicar la revisión docente de cada variante.
+Have two instructors grade the same attempts using a published rubric. Compare a safe approach, an alternative solution, an abandoned attempt and a recovery that compromised data integrity. Verify results by participant and session, export them, reopen them and compare. An abandoned attempt must never receive a passing grade. Verify that operators cannot access another tenant’s answers. Publish the instructors’ review of each variant.

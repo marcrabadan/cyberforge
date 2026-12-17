@@ -1,20 +1,20 @@
-# P1 · Operaciones interactivas
+# P1 · Interactive operations
 
-**Responsables propuestos** · Redes, sistemas, DBA y seguridad. Depende de [P0](P0-estado.md). Cubre los apartados 5–10 y 15.
+**Proposed owners** · Network, systems, database administration and security teams. This phase depends on [P0](P0-estado.md) and covers sections 5–10 and 15.
 
-| Área | Trabajo pendiente | Prueba de aceptación |
+| Area | Remaining work | Acceptance test |
 |---|---|---|
-| Topología y terminal | Conectar editor, subredes, interfaces, configuración, dependencias y flujos al mismo estado. Ampliar los comandos por dispositivo con gramática y errores documentados. | Mover un puerto de VLAN modifica la ruta y los eventos. Una instrucción desconocida no cambia el modelo ni ejecuta procesos externos. |
-| Redes | Ampliar hacia IPv6, tablas MAC y vecinos, trunks, STP, LACP, routing dinámico, NAT, ACL, MTU, QoS, VPN, Wi-Fi y segmentación. Modelar conflictos, pérdidas y latencia. | Una ruta asimétrica no valida un flujo de ida y vuelta. Probar conectividad autorizada, denegación de invitados y resultado desconocido cuando falte configuración. |
-| Servicios y protección | Añadir DNSSEC, DHCP, tiempo, directorio, AAA, proxies, TLS, nftables, Windows Firewall y políticas de acceso. | Una corrección DNS no subsana una ACL incorrecta. Verificar caducidad de certificados y agotamiento DHCP de forma independiente. |
-| Vulnerabilidades | Relacionar CVE aplicable, versión activa, SBOM, CVSS, EPSS, KEV, exposición, excepciones y mitigaciones con el plan de cambio. | Mantener candidatos sin confirmar cuando falte contexto. Comprobar un falso positivo y la reapertura del riesgo después de revertir. |
-| Parches | Extender el ejemplo de dos servidores a sistema operativo, kernel, runtimes, dependencias, imágenes, Kubernetes, firmware, hipervisores y almacenamiento. Incluir ventana, piloto, incompatibilidad, copia restaurable y observación posterior. | Demostrar una actualización gradual sin interrupción y otra fallida con reversión. Un paquete instalado que todavía no está activo no cierra el hallazgo. |
-| Windows y Linux | Ampliar cuentas, AD, GPO, permisos, servicios, tareas, actualizaciones, hardening, systemd, journald, disco, inodos, memoria, arranque y controles obligatorios. | Un usuario vuelve a bloquearse si quedan credenciales obsoletas. Un servicio con pocos inodos sigue fallando aunque haya bytes libres. |
-| Bases de datos | Añadir sesiones, bloqueos, transacciones, planes SQL, privilegios, auditoría, copias, migraciones y restauración en Oracle y PostgreSQL. Incorporar después motores SQL adicionales, documentos, cachés e índices. | Distinguir listener no disponible, cuenta bloqueada y límite de procesos. Exigir reconciliación de operaciones antes del cierre. |
-| Registros | Ampliar orígenes Windows, Linux, Oracle, red, Kubernetes, aplicaciones, cloud y SIEM. Añadir filtros temporales, agrupación, gráficos, evidencias, correlación y subconjuntos documentados de consultas. | Comparar relojes desalineados, duplicados y eventos ausentes. Producir una cronología y una hipótesis refutable. Un 4625 aislado no demuestra un incidente. |
+| Topology and terminal | Make the editor, subnets, interfaces, configuration, dependencies and flows share the same state. Extend device-specific commands and document their syntax and errors. | Moving a port to another VLAN changes the path and events. An unknown command leaves the model unchanged and launches no external process. |
+| Networking | Extend coverage to IPv6, MAC and neighbor tables, trunks, STP, LACP, dynamic routing, NAT, ACLs, MTU, QoS, VPNs, Wi-Fi and segmentation. Model conflicts, packet loss and latency. | Require evidence for both directions of an asymmetric path. Test authorized connectivity, guest denial and an unknown result when configuration is missing. |
+| Network services and protection | Add DNSSEC, DHCP, time synchronization, directory services, AAA, proxies, TLS, nftables, Windows Firewall and access policies. | Fixing DNS leaves an incorrect ACL in effect. Test certificate expiry and DHCP address exhaustion independently. |
+| Vulnerabilities | Link applicable CVEs, running versions, SBOMs, CVSS, EPSS, KEV, exposure, exceptions and mitigations to the change plan. | Keep candidate findings unconfirmed when context is missing. Test a false positive and verify that rolling back a fix reopens the risk. |
+| Patching | Extend the two-server example to operating systems, kernels, runtimes, dependencies, images, Kubernetes, firmware, hypervisors and storage. Include a maintenance window, pilot rollout, incompatibility, restorable backup and monitoring after the change. | Demonstrate a rolling update without downtime and a failed update with rollback. Installing a fixed package leaves the finding open until the fixed version is running. |
+| Windows and Linux | Expand coverage of accounts, AD, GPOs, permissions, services, tasks, updates, hardening, systemd, journald, disk space, inodes, memory, startup and mandatory access controls. | Stale credentials lock the account again. A service that has exhausted its inodes continues to fail even with free disk space. |
+| Databases | Add sessions, locks, transactions, SQL plans, privileges, auditing, backups, migrations and restores for Oracle and PostgreSQL. Then cover additional SQL engines, document stores, caches and indexes. | Distinguish an unavailable listener, a locked account and an exhausted process limit. Require transaction reconciliation before closure. |
+| Logs | Expand Windows, Linux, Oracle, network, Kubernetes, application, cloud and SIEM sources. Add time filters, grouping, charts, evidence collection, correlation and documented query subsets. | Compare clock skew, duplicates and missing events. Produce a timeline and a testable hypothesis. A single 4625 event cannot establish an incident. |
 
-## Catálogos de referencia pendientes
+## Reference material to complete
 
-- Windows · Completar proveedor, campos y explicaciones para 4624, 4625, 4634, 4648, 4672, 4688, 4720, 4726, 4728, 4740, 4768, 4769, 4776, 1102, 7045 y 6008.
-- Oracle · Documentar contexto y diagnóstico diferencial de ORA-00020, 00054, 00060, 01017, 01031, 01555, 01653, 04031, 12154, 12514, 12516, 12541 y 28000.
-- Consultas · Definir límites de tiempo y tamaño para expresiones regulares, grep, awk, journalctl, Get-WinEvent, SQL, LogQL, Kusto, Kibana y SPL. Evaluar solo sobre datos simulados y muestras autorizadas.
+- **Windows** · Document providers, fields and explanations for 4624, 4625, 4634, 4648, 4672, 4688, 4720, 4726, 4728, 4740, 4768, 4769, 4776, 1102, 7045 and 6008.
+- **Oracle** · Explain the context and how to distinguish possible causes for ORA-00020, 00054, 00060, 01017, 01031, 01555, 01653, 04031, 12154, 12514, 12516, 12541 and 28000.
+- **Queries** · Define time and size limits for regular expressions, grep, awk, journalctl, Get-WinEvent, SQL, LogQL, Kusto, Kibana and SPL. Evaluate queries only against simulated data and authorized samples.

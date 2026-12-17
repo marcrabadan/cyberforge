@@ -1,21 +1,21 @@
-# P3 · Web, importaciones y privacidad
+# P3 · Website, imports and privacy
 
-**Responsables propuestos** · Frontend, privacidad y accesibilidad. La demostración web es autónoma. La conexión con ejercicios persistentes requiere [P0](P0-estado.md) y [P2](P2-formacion.md). Apartados 18, 19, 22 y 26.
+**Proposed owners** · Frontend, privacy and accessibility teams. The web demo runs independently. Connecting it to persistent exercises requires [P0](P0-estado.md) and [P2](P2-formacion.md). This phase covers sections 18, 19, 22 and 26.
 
-## Límites que debe conocer el usuario
+## Limits users should know
 
-| Recorrido disponible | Trabajo pendiente |
+| Available workflow | Remaining work |
 |---|---|
-| Interactive Labs · Cinco casos por perfil, terminal de lectura simulada, cambios predefinidos, verificación, comparación breve, JSON e impresión | Variantes de cada caso en los cuatro niveles, pistas progresivas, comparación de decisiones y accesibilidad manual de gráficos y PDF. La terminal no es un shell. |
-| Infrastructure · Fallos combinables y réplica en la maqueta de pedidos | Edición visual de cualquier topología importada y previsualización de configuraciones sin alterar el original. |
-| Survive the Chaos · CSV local de dependencias obligatorias, hasta 50 activos y 200 filas, 64 KiB | Diagnóstico de relaciones desconocidas, grupos de redundancia, ciclos y edición segura. Generar ejercicios de parches y vulnerabilidades desde el inventario. |
-| Visor local · Texto UTF-8 .log y .txt de hasta 256 KiB con búsqueda literal y primeros 200 resultados | CSV, JSON, JSONL, Syslog estructurado, EVTX y exportaciones de observabilidad. Normalizar zonas horarias, marcar eventos, detectar duplicados y construir un caso desde una selección. |
+| Interactive Labs · Five role-based cases, a simulated read-only terminal, predefined changes, verification, a brief comparison, JSON export and printing. The terminal does not provide shell access. | Add variants of each case at all four levels, progressive hints and decision comparisons. Manually check charts and PDFs for accessibility. |
+| Infrastructure · Combine failures and add a replica in the sample order system. | Support visual editing of any imported topology and preview configuration changes while preserving the original. |
+| Survive the Chaos · Process a CSV of required dependencies locally. Limits are 50 assets, 200 rows and 64 KiB. | Identify unknown relationships, redundancy groups and cycles. Support safe edits and generate patching and vulnerability exercises from inventory. |
+| Local viewer · Search UTF-8 .log and .txt files up to 256 KiB for literal text and see the first 200 matches. | Add CSV, JSON, JSONL, structured Syslog, EVTX and observability exports. Normalize time zones, flag events, detect duplicates and build a case from selected entries. |
 
-## Entregas pendientes y aceptación
+## Remaining work and acceptance criteria
 
-1. Incorporar previsualización local de JSON, YAML, planes Terraform, manifiestos Kubernetes, valores Helm, Compose, inventarios Ansible, CMDB y diagramas. Reutilizar las reglas de metadatos compatibles de `cyberforge/iac.py` sin enviar el archivo al servidor. Ante relaciones ambiguas, pedir corrección y conservar el estado desconocido.
-2. Reforzar la ocultación de secretos multilínea, valores codificados e identificadores personales. El filtro actual oculta líneas con marcadores habituales y puede fallar. Solo deben usarse muestras anonimizadas. Mantener el contenido fuera de URLs, telemetría, almacenamiento, informes de terceros e IA.
-3. Ampliar las pruebas de archivos vacíos, inválidos, grandes y con texto que parezca HTML. Interrumpir una lectura, borrar, recargar y navegar atrás. Comprobar tráfico, cachés, IndexedDB y almacenamiento en cada navegador admitido. Verificar que la descarga explícita de un informe no contiene el archivo local.
-4. Validar enlaces públicos de Pages tras el despliegue autorizado. Recorrer portada, cinco casos y visor con teclado, lector de pantalla, zoom y pantallas táctiles. Probar Chrome, Firefox y Safari. Adjuntar las observaciones y tiempos de respuesta medidos.
+1. Add local previews for JSON, YAML, Terraform plans, Kubernetes manifests, Helm values, Compose, Ansible inventories, CMDB data and diagrams. Reuse the applicable metadata rules from `cyberforge/iac.py` and keep the file on the device. Ask users to clarify ambiguous relationships and keep their status unknown until resolved.
+2. Improve redaction of multiline secrets, encoded values and personal identifiers. The current filter hides lines containing common markers and can miss sensitive data. Use only anonymized samples. Keep content out of URLs, telemetry, storage, third-party reports and AI systems.
+3. Extend tests to cover empty, invalid and oversized files and text that resembles HTML. Interrupt a read, clear the contents, reload and navigate back. Inspect network traffic, caches, IndexedDB and storage in each supported browser. Verify that an explicitly downloaded report excludes the local file.
+4. Check public Pages links after an authorized deployment. Navigate the home page, all five cases and the viewer using a keyboard, screen reader, zoom and touchscreens. Test Chrome, Firefox and Safari. Attach observations and measured response times.
 
-La promesa de procesamiento local pertenece al visor y al simulador CSV. La consola guarda los proyectos y sus evidencias. La práctica guiada anterior y el test de conocimientos usan almacenamiento de sesión independiente.
+The local processing guarantee applies to the viewer and CSV simulator. The console saves projects and their evidence. The earlier guided practice and knowledge test use separate session storage.

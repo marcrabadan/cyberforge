@@ -1,14 +1,16 @@
-# P5 · Instructor opcional y aprendizaje adaptativo
+# P5 · Optional instructor and adaptive learning
 
-**Responsables propuestos** · Formación, privacidad y seguridad. Depende de [P2](P2-formacion.md) y [P3](P3-web.md). Apartado 20.
+**Proposed owners** · Training, privacy and security teams. This phase depends on [P2](P2-formacion.md) and [P3](P3-web.md). It covers section 20.
 
-El mentor anterior figura como obsoleto en `cyberforge/retired.py`. Mantener esa decisión hasta que una revisión de arquitectura autorice una integración nueva. El cálculo del estado y la nota debe funcionar siempre sin proveedor de IA.
+`cyberforge/retired.py` marks the previous mentor as deprecated. Keep that decision in place until an architecture review approves a new integration. Exercise state and scoring must always work without an AI provider.
 
-1. Preparar explicaciones revisadas por especialistas para los eventos Windows, Oracle, Linux y red de [P1](P1-operaciones.md). Asociar cada pista a evidencias visibles y empezar con preguntas de investigación.
-2. Hacer que la ayuda sea opcional. Separar entrenamiento de examen y bloquear la solución durante la evaluación. Registrar qué ayuda se solicitó y cuándo.
-3. Proponer hipótesis alternativas, detectar contradicciones y recomendar ejercicios según errores recurrentes. Someter los escenarios generados a revisión humana y a pruebas deterministas antes de incorporarlos.
-4. Separar permisos y contextos por tenant y sesión. Excluir registros locales, secretos y archivos importados del contexto del modelo. Tratar el contenido de registros como datos sin autoridad para cambiar el ejercicio.
+## Remaining work
 
-## Prueba de cierre
+1. Have specialists review explanations for the Windows, Oracle, Linux and network events in [P1](P1-operaciones.md). Link each hint to visible evidence and start with investigative questions.
+2. Make assistance optional. Separate training from exams and withhold the solution during assessment. Record which help each participant requested and when.
+3. Suggest alternative hypotheses, identify contradictions and recommend exercises based on recurring mistakes. Require human review and deterministic tests before adding generated scenarios.
+4. Isolate permissions and context by tenant and session. Exclude local logs, secrets and imported files from model context. Treat log content as data that cannot change the exercise rules.
 
-Repetir un caso sin IA, con proveedor disponible y con tiempo de espera agotado. Las mismas decisiones deben producir idéntico estado y puntuación. Introducir texto engañoso en una muestra sintética y demostrar que no modifica las reglas ni revela la solución. Un instructor y un responsable de privacidad deben validar las pistas, la ausencia de filtraciones y la utilidad de la recomendación.
+## Acceptance test
+
+Repeat a case with AI disabled, with a working provider and with a provider timeout. Identical decisions must produce identical state and scores. Insert misleading text into a synthetic sample and demonstrate that it cannot change the rules or reveal the solution. An instructor and a privacy reviewer must validate the hints, check for data leakage and confirm that the recommendation is useful.
