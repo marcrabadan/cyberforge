@@ -1,6 +1,21 @@
 # Product website
 
-This static English-language site is independent of the FastAPI application. The demo uses fictional data and no backend, tokens or Kubernetes workloads. Screenshots are generated from the concept demo, not from the application.
+The static site and the installed console share the same training pages. Open **Exercises → Browser-only training** in the console, or use the standalone site without an account. Assessment and guided practice use fictional cases with tab-local progress. The screenshots illustrate the demo.
+
+## Survive the chaos
+
+Serve the site with `python -m http.server 8080 --bind 127.0.0.1 --directory website` and open http://127.0.0.1:8080/chaos.html. Choose **Use example** or import an anonymized CSV such as [the app template](../cyberforge/static/samples/relationships.csv).
+
+```csv
+source_id,target_id
+portal,api
+api,db
+db,volume
+```
+
+The source requires the target. Optional columns are `relation_type` and then `group`. The drill models mandatory depends_on, attached_to and runs_on edges. It reports skipped connects_to and hosts rows and rejects dependency groups, cycles, duplicate edges and invalid rows. Use UTF-8 up to 64 KiB, 50 modeled assets and 200 rows. Choose a service to see its prerequisites. Only the selected dependency chain participates. All failures and checks are simulated.
+
+The chaos page reads the file into memory, disables network connections via Content Security Policy and clears the model when you leave or choose **Clear data**. It has no project or storage integration. Use anonymized identifiers and omit secrets. Ordinary web page requests can still appear in host logs. Regular console imports persist in the project database.
 
 ## Preview locally
 ```sh

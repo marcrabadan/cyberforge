@@ -10,7 +10,8 @@ export CYBERFORGE_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsaf
 # 1. Static runtime properties, with no network.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python "$image" -c '
 import os, re, shutil, ssl, psycopg, cryptography, yaml
-from cyberforge.api import app
+from cyberforge.api import app, TRAINING, TRAINING_ASSETS
+assert all((TRAINING / asset).is_file() for asset in TRAINING_ASSETS)
 assert os.getuid() == 10001
 assert ssl.create_default_context().cert_store_stats()["x509_ca"] > 0
 assert app.title

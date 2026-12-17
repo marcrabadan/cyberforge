@@ -244,3 +244,10 @@ svg text{font-family:system-ui,sans-serif}
   .role-options button { border: 1px solid #223653; border-radius: 7px }
   .role-options button[aria-pressed=true] { background: #0c253b }
 }
+
+.workspace-label { margin-top: 22px }
+.stat .snapshot-label { font-size: 23px }
+.direction { float: right }
+.asset-name { margin: 8px 0 4px }
+.recovery-note { font-size: 13px }
+.nav:hover { color: var(--cyan) }

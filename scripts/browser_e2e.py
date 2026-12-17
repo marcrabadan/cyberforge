@@ -78,6 +78,26 @@ def main():
         # Exercises.
         tab("exercises")
         expect(page.locator("#libraryList")).to_contain_text("Black Horizon")
+        with page.expect_popup() as drill_tab:
+            page.get_by_role("link", name="Survive the chaos").click()
+        drill=drill_tab.value
+        drill.click("#sample")
+        drill.click("#start")
+        drill.get_by_role("button", name="Repair volume").click()
+        drill.click("#verify")
+        expect(drill.locator("#status")).to_have_text("Service verified")
+        assert drill.evaluate("window.opener === null && !sessionStorage.length")
+        drill.close()
+        with page.expect_popup() as demo_tab:
+            page.get_by_role("link", name="Operator assessment").click()
+        demo=demo_tab.value
+        expect(demo.locator("#assessment")).to_contain_text("Network operator")
+        demo.click('[data-view="infra"]')
+        demo.click("#fail")
+        expect(demo.locator("#affected")).to_have_text("0")
+        demo.click('[data-view="incident"]')
+        expect(demo.locator("#task")).to_be_visible()
+        demo.close()
         open_tool("sdkTool")
         spec={"apiVersion":"cyberforge/v1","kind":"IncidentLab","name":"browser-lab","version":"1.0.0","snapshot_id":sid,"target":"db","scenario":{"title":"Browser custom exercise","topic":"Defensive response","initial":"Synthetic alert requires review.","events":["The team receives an evidence update.","The service owner requests verification."],"goal":"Preserve evidence and recover safely.","protect":"Validate recovery prerequisites.","pressure":"Simulated exposure increases."}}
         page.locator("#sdkFile").set_input_files({"name":"lab.json","mimeType":"application/json","buffer":json.dumps(spec).encode()})

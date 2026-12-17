@@ -1,0 +1,38 @@
+.wrap { width: min(91%, 1080px) }
+nav, .privacy, .row, .node { display: flex; align-items: center; flex-wrap: wrap; gap: 14px }
+nav, .node { justify-content: space-between }
+nav { padding: 18px 0; font-size: 14px }
+nav a:hover, summary, strong, .ok { color: var(--cyan) }
+main { padding: clamp(26px, 5vw, 65px) 0 }
+main h1 { font-size: clamp(42px, 7vw, 84px); margin: 16px 0 }
+main h2 { font-size: clamp(23px, 3vw, 30px); letter-spacing: -.035em; margin-top: 12px }
+p, li, small { color: var(--muted); line-height: 1.55 }
+.lead { font-size: 18px; max-width: 720px }
+.privacy { background: #09202e; border-left: 3px solid var(--cyan); padding: 14px 20px; margin: 24px 0 }
+.privacy p { flex: 1 1 500px; margin: 0; font-size: 14px; color: #cadae9 }
+#setup, #mission { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px }
+.pane { background: #091221; border: 1px solid #253750; border-radius: 16px; padding: clamp(16px, 3vw, 32px); overflow-wrap: anywhere }
+#map, #solution { margin-top: 18px }
+fieldset { border: none; padding: 0; margin: 0; min-width: 0 }
+fieldset:disabled { opacity: .58 }
+label { display: block; font-size: 14px; font-weight: 600 }
+select, pre { background: var(--bg); color: var(--text); padding: 12px; border: 1px solid #384b66; border-radius: 8px; width: 100% }
+select { display: block; margin: 6px 0 16px; font: 16px var(--mono) }
+pre { white-space: pre-wrap; font-size: 14px }
+details { margin-top: 26px; font-size: 15px }
+summary { cursor: pointer }
+#error, .fault { color: #ff9398 }
+.blocked { color: #ffce7e }
+.node { border-top: 1px solid var(--line); padding: 14px 0; font: 600 15px var(--mono) }
+.node div { flex: 1 1 45% }
+.node small { display: block; margin-top: 5px; font-weight: 400 }
+.node .btn { padding: 8px 18px; min-height: 38px }
+ol { padding-left: 22px }
+li + li { margin-top: 8px }
+#log { max-height: 220px; overflow-y: auto }
+#log li:first-child { color: var(--text) }
+@media (max-width: 760px) {
+  #setup, #mission { grid-template-columns: minmax(0, 1fr) }
+  .node div { flex-basis: 100% }
+  .node .btn { width: auto }
+}

@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 import shutil
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "_site"
@@ -174,6 +174,78 @@ def check_practice(page, check_layout):
     assert page.locator("#levels a[href='#incident']").inner_text().endswith("Practice complete")
 
 
+def check_chaos(page, check_layout):
+    page.get_by_role("link", name="Survive the chaos", exact=False).click()
+    page.locator("#sample").wait_for()
+    check_layout()
+    requests = []
+    def record(request):
+        requests.append(request.url)
+    page.on("request", record)
+
+    def upload(contents):
+        page.locator("#file").set_input_files({
+            "name": "local-only.csv", "mimeType": "text/csv", "buffer": contents,
+        })
+
+    for content, expected in [
+        (b"source_id,target_id\nsvc,<img>", "Row 2"),
+        (b"source_id,target_id\na,b\nb,a", "Circular"),
+        (b"source_id,target_id,relation_type,group\na,b,runs_on,ha", "groups"),
+        (b"x" * 65537, "64 KiB"),
+    ]:
+        upload(content)
+        expect(page.locator("#error")).to_contain_text(expected)
+        assert page.locator("#start").is_disabled()
+
+    upload(b'\xef\xbb\xbfsource_id,target_id,relation_type\r\n"store-42",api,depends_on\r\n'
+           b'api,db,runs_on\r\napi,net,connects_to\r\n')
+    page.locator("#map").wait_for()
+    assert page.locator("#service").input_value() == "store-42"
+    assert "1 informational" in page.locator("#summary").inner_text()
+    page.select_option("#level", "Mid")
+    page.click("#start")
+    page.get_by_role("button", name="Repair store-42").click()
+    assert "blocked" in page.locator("#log").inner_text()
+    page.get_by_role("button", name="Repair db").click()
+    page.get_by_role("button", name="Repair store-42").click()
+    assert page.locator("#solution").is_hidden()
+    page.click("#verify")
+    assert page.locator("#status").inner_text() == "Service verified"
+    assert "db" in page.locator("#steps li").first.inner_text()
+    check_layout()
+
+    page.click("#retry")
+    page.select_option("#level", "Architect")
+    page.select_option("#standby", "db")
+    page.click("#start")
+    page.get_by_role("button", name="Repair store-42").click()
+    page.click("#verify")
+    assert "2 of 2" in page.locator("#wave").text_content()
+    page.get_by_role("button", name="Repair api").click()
+    page.click("#verify")
+    assert page.locator("#status").inner_text() == "Service verified"
+    check_layout()
+    assert not requests, requests
+    page.remove_listener("request", record)
+    assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    page.click("#clear")
+    assert "store-42" not in page.content()
+    assert page.locator("#file").input_value() == ""
+    page.click("#sample")
+    page.select_option("#level", "Senior")
+    page.click("#start")
+    for _ in range(11):
+        page.click("#verify")
+    assert page.locator("#status").inner_text() == "Recovery incomplete"
+    assert page.locator("#solution").is_visible()
+    page.reload()
+    assert page.locator("#start").is_disabled()
+    assert "orders-db" not in page.content()
+    page.go_back()
+    page.locator("#home").wait_for()
+
+
 def check_journey(browser, width):
     page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
     errors = []
@@ -199,6 +271,7 @@ def check_journey(browser, width):
     page.get_by_role("button", name="Restore database").click()
     assert "4 available" in page.locator("output").inner_text()
 
+    check_chaos(page, check_layout)
     page.get_by_role("link", name="Test your skills", exact=True).click()
     check_assessments(page, check_layout, width)
     page.locator('[data-view="infra"]').click()

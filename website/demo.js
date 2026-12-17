@@ -9,7 +9,17 @@ const labs = [['Broken Update','Architecture','Rollback and compensating control
   ['Broken Settlement','Sector','Financial ledger integrity and reconciliation.'],
   ['DNS Eclipse','Architecture','Practice continuity during a DNS disruption.']];
 const byId = id => document.getElementById(id);
-const navigation = document.querySelectorAll('.nav');
+const navigation = document.querySelectorAll('button.nav');
+if (location.pathname.startsWith('/static/training/')) {
+  const brand = document.querySelector('.brand');
+  brand.href = '#assessment';
+  brand.setAttribute('aria-label', 'CyberForge training');
+}
+byId('open-infra').onclick = () => show('infra');
+byId('fail').onclick = toggleFailure;
+document.querySelectorAll('.filter').forEach(button => {
+  button.onclick = () => filterLabs(button.dataset.category, button);
+});
 
 function renderView() {
   const route = location.hash.slice(1);
