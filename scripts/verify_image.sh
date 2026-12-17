@@ -57,11 +57,17 @@ cleanup() {
 trap cleanup EXIT
 docker network create "$net" >/dev/null
 pg=$(docker run -d --network "$net" --network-alias db --env POSTGRES_USER=cyberforge --env POSTGRES_DB=cyberforge --env POSTGRES_PASSWORD="$password" "$postgres_image")
+# The temporary initialization server accepts socket connections before
+# shutting down. Wait for the final TCP listener used by the app.
 for i in $(seq 1 60); do
-  if docker exec "$pg" pg_isready -U cyberforge -d cyberforge >/dev/null 2>&1; then break; fi
+  if docker exec "$pg" pg_isready -h 127.0.0.1 -p 5432 -U cyberforge -d cyberforge >/dev/null 2>&1; then break; fi
+  if [[ "$i" == 60 ]]; then
+    echo "FAIL: PostgreSQL did not accept TCP connections within 60 probes" >&2
+    docker logs "$pg" >&2 || true
+    exit 1
+  fi
   sleep 1
 done
-docker exec "$pg" pg_isready -U cyberforge -d cyberforge >/dev/null
 export CYBERFORGE_DATABASE_URL="postgresql://cyberforge:$password@db:5432/cyberforge"
 cid=$(docker run -d --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid --publish 127.0.0.1::8000 --env CYBERFORGE_TOKEN --env CYBERFORGE_DATABASE_URL --env CYBERFORGE_LAB_MODE=local "$image")
 address=$(docker port "$cid" 8000/tcp)
