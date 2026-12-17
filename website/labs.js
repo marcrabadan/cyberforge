@@ -49,7 +49,7 @@ function record(label, result, penalty = 0) {
 }
 
 function diagnose(raw) {
-  const command = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+  const command = raw.trim().replace(/\s+/g, ' ');
   const reads = active.lab.reads;
   el('command').value = '';
   if (!Object.hasOwn(reads, command)) {

@@ -237,6 +237,10 @@ def check_operations(browser, width):
             page.click("#retry")
         for button in page.locator("#reads button").all():
             button.click()
+        if case == "network":
+            page.fill("#command", "iptables -S")
+            page.press("#command", "Enter")
+            expect(page.locator("#output")).to_contain_text("HTTPS denied")
         for key in actions:
             control = page.locator(f'[data-action="{key}"]')
             if width <= 390:
