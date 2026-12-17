@@ -298,6 +298,8 @@ def check_journey(browser, width):
     check_counts(0, 0, 6)
     assert page.locator("#impactlist span").all_inner_texts() == ["Available"] * 3
     assert "Available" in portal.text_content()
+    # The native buttons transition between colors. Wait for the rendered state.
+    expect(portal).to_have_css("background-color", "rgb(9, 38, 45)")
     assert portal.evaluate("el => getComputedStyle(el).backgroundColor") != failure_color
     if width <= 390:
         node("orders-db").tap()
@@ -306,7 +308,7 @@ def check_journey(browser, width):
     check_counts(1, 3, 2)
     assert page.locator("#impactlist span").all_inner_texts() == ["Blocked"] * 3
     assert "Blocked" in portal.text_content()
-    assert portal.evaluate("el => getComputedStyle(el).backgroundColor") == failure_color
+    expect(portal).to_have_css("background-color", failure_color)
     node("replica").click()
     check_counts(1, 0, 6)
     assert "Reduced redundancy" in page.locator("#replica-status").inner_text()
