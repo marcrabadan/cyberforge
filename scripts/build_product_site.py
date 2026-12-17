@@ -8,6 +8,100 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "_site"
 
 
+def check_assessments(page, check_layout, width):
+    """Drive the public UI using an independent answer key, including a failed retake."""
+    tracks = {
+        "network": [
+            ("30", 1, [0, 2]), ("25", 2, [1, 3]),
+            (0, "2", [1, 2]), (3, "16", [0, 2]),
+        ],
+        "infrastructure": [
+            (2, 0, [1, 3]), ("0", 3, [0, 2]),
+            ("30", 1, [2, 3]), (2, "9", [0, 3]),
+        ],
+        "soc": [
+            (0, [1, 2], 3), ("7", [0, 3], 1),
+            ("25", 2, [1, 2]), (1, "420", [2, 3]),
+        ],
+    }
+    root = page.locator("#assessment")
+
+    def download(selector):
+        with page.expect_download() as info:
+            root.locator(selector).click()
+        return json.loads(info.value.path().read_text())
+
+    def answer(value):
+        if value is None:
+            root.locator("#skip-answer").click()
+            return
+        if isinstance(value, str):
+            root.get_by_role("textbox").fill(value)
+        else:
+            for index in value if isinstance(value, list) else [value]:
+                root.locator(".choice input").nth(index).check()
+        root.get_by_role("button", name="Lock answer").click()
+
+    def levels():
+        root.get_by_role("link", name="All levels").click()
+        root.locator(".case-list").wait_for()
+
+    root.wait_for()
+    check_layout()
+    for track, cases in tracks.items():
+        root.locator(f'[data-role="{track}"]').click()
+        assert root.locator(".case-list a").count() == 4
+        for level, answers in zip(("junior", "mid", "senior", "architect"), cases):
+            link = root.locator(f'a[href="#assessment/{track}/{level}"]')
+            link.click()
+            root.locator("#knowledge-response").wait_for()
+            check_layout()
+            if track == "network" and level == "junior":
+                answer("abc")
+                assert root.get_by_role("alert").inner_text()
+            answer(answers[0])
+            if track == "network" and level == "junior":
+                page.reload()
+                root.get_by_text("Decision 2 of 3").wait_for()
+            answer(answers[1])
+            answer(answers[2])
+            assert root.locator(".review, #download-case").count() == 0
+            if level == "junior":
+                levels()
+                partial = download("#download-role")
+                assert partial["status"] == "Incomplete" and partial["submitted"] == 0
+                assert partial["cases"][0]["locked"] == 3
+                assert all("review" not in item and "points" not in item for item in partial["cases"])
+                link.click()
+            root.locator("#submit-case").click()
+            assert root.locator(".review article").count() == 3
+            assert root.locator("#decision-title").inner_text() == "3 / 3 correct"
+            check_layout()
+            levels()
+            # Exercise each role at every width, with full coverage on desktop.
+            if width != 1440:
+                break
+        if width == 1440:
+            report = download("#download-role")
+            assert report["status"] == "All cases submitted" and report["submitted"] == 4
+            assert all(case["points"] == 3 and not case["criticalGaps"] for case in report["cases"])
+
+    root.locator('[data-role="network"]').click()
+    root.locator('a[href="#assessment/network/junior"]').click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    root.locator("#retake-case").click()
+    answer("30")
+    answer(None)
+    answer([0, 1, 2])
+    root.locator("#submit-case").click()
+    result = download("#download-case")
+    assert result["points"] == 1 and result["attempt"] == 2
+    assert result["criticalGaps"] == ["Choose a scoped repair"]
+    assert result["review"][1]["response"] == "Skipped"
+    assert result["role"] == "Network operator" and result["level"] == "Junior"
+    levels()
+
+
 def check_practice(page, check_layout):
     def choose(*labels):
         for label in labels:
@@ -105,8 +199,8 @@ def check_journey(browser, width):
     page.get_by_role("button", name="Restore database").click()
     assert "4 available" in page.locator("output").inner_text()
 
-    page.get_by_role("link", name="Explore demo").click()
-    page.locator("#incident").wait_for()
+    page.get_by_role("link", name="Test your skills", exact=True).click()
+    check_assessments(page, check_layout, width)
     page.locator('[data-view="infra"]').click()
     page.locator("#infra").wait_for()
     check_layout()

@@ -15,7 +15,8 @@ function renderView() {
   const route = location.hash.slice(1);
   const scenario = scenarios.find(item => item.id === route);
   const view = scenario ? 'incident' :
-    [...navigation].find(button => button.dataset.view === route)?.dataset.view ?? 'incident';
+    [...navigation].find(button => button.dataset.view === route)?.dataset.view ?? 'assessment';
+  if (view === 'assessment') assessment(route);
   if (view === 'incident') practice.select(scenario);
 
   for (const section of document.querySelectorAll('.view')) {

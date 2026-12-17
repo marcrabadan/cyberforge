@@ -121,12 +121,12 @@ svg text{font-family:system-ui,sans-serif}
 .signal { background: #040c18; border-left: 2px solid #1cbddd; padding: 15px; margin: 16px 0 22px; color: #d3e6fb; font: 14px/1.6 var(--mono); overflow-wrap: anywhere }
 .signal .eyebrow { color: var(--cyan); margin-bottom: 6px; text-transform: uppercase }
 .signal > div + div { margin-block: 4px; white-space: pre-wrap }
-#response fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
-#response legend { font: 700 18px/1.4 var(--display); padding: 0 0 10px }
-.choice, #response input[type=text] { display: flex; gap: 11px; width: 100%; color: var(--text); border: 1px solid #2b415c; border-radius: 7px; background: #101f33; padding: 12px 14px; margin: 6px 0; cursor: pointer; font: 15px/1.5 Inter, sans-serif }
+:is(#response, #knowledge-response) fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+:is(#response, #knowledge-response) legend { font: 700 18px/1.4 var(--display); padding: 0 0 10px }
+.choice, :is(#response, #knowledge-response) input[type=text] { display: flex; gap: 11px; width: 100%; color: var(--text); border: 1px solid #2b415c; border-radius: 7px; background: #101f33; padding: 12px 14px; margin: 6px 0; cursor: pointer; font: 15px/1.5 Inter, sans-serif }
 .choice:has(:checked), .choice:hover { border-color: var(--cyan); background: #103449 }
 .choice input { flex: none; width: 17px; height: 17px; margin: 2px 0; accent-color: var(--cyan) }
-#response input[type=text] { cursor: text; font-size: 16px }
+:is(#response, #knowledge-response) input[type=text] { cursor: text; font-size: 16px }
 #selection-error { color: #ffb79f }
 .controls { display: flex; gap: 12px; margin-top: 14px; flex-wrap: wrap }
 #guide { margin-top: 14px }
@@ -160,3 +160,87 @@ svg text{font-family:system-ui,sans-serif}
 }
 #incident { scroll-margin-top: 240px }
 #task .feedback { overflow-wrap: anywhere }
+
+/* Role-specific knowledge checks */
+#assessment { max-width: 1240px; scroll-margin-top: 340px }
+#assessment .heading { margin-block: 30px }
+#assessment .heading .sub { margin-top: 10px }
+#assessment .panel { padding: clamp(18px, 2vw, 32px) }
+#assessment p { line-height: 1.55; margin: 8px 0 }
+#assessment h2 { font-size: 20px; letter-spacing: -.03em }
+#assessment .note { margin-block: 18px; font-size: 13px }
+.role-options { display: flex; border-bottom: 1px solid #26384d; gap: 24px }
+.role-options button {
+  padding: 14px 6px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  font: 700 17px/1.3 var(--display);
+}
+.role-options button[aria-pressed=true] { border-color: var(--cyan); color: var(--cyan) }
+.role-options button:hover { color: white }
+.case-list { display: grid; gap: 10px; margin: 24px 0 }
+.case-list a {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 150px 1fr auto 108px;
+  gap: 20px;
+  padding: 19px 24px;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #0d203b, #0a1424 44%);
+  border: 1px solid #223653;
+  color: var(--muted);
+  font-size: 14px;
+}
+.case-list a:hover { border-color: var(--cyan); background-color: #11233d }
+.case-list h2 { color: var(--text); margin-bottom: 6px }
+.case-list small { font-size: 13px }
+.case-list strong { justify-self: end; color: var(--cyan); font: 700 16px var(--display) }
+.rank { display: flex; gap: 14px; align-items: center; color: #e7f2ff; font: 700 16px var(--display) }
+.rank i { display: flex; width: 28px; align-items: end; gap: 3px }
+.rank b { background: var(--cyan); width: 4px; height: 7px; border-radius: 1px }
+.rank b:nth-child(2) { height: 12px }
+.rank b:nth-child(3) { height: 17px }
+.rank b:nth-child(4) { height: 22px }
+.rules, .assessment-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; align-items: start }
+.rules { grid-template-columns: 1.55fr 1fr; gap: 38px; font-size: 15px }
+.rules a { margin-top: 8px }
+#assessment .signal { margin-bottom: 0 }
+#assessment .signal > div + div { margin-block: 11px }
+#assessment legend { margin-top: 14px; font-size: 21px }
+#assessment fieldset { margin-block: 16px }
+#assessment .choice { margin-bottom: 10px }
+#assessment [role=alert], #assessment .warn { color: #ffcd8e }
+#assessment .controls { margin-block: 14px }
+#decision-title:focus { outline: none }
+#decision-title { scroll-margin-block: 48px }
+#assessment .locked, .review article { padding-block: 16px; border-top: 1px solid var(--line); line-height: 1.5 }
+#assessment .review article { padding: 18px 0; margin-top: 16px }
+.review h3 { margin-top: 8px }
+.review b { color: var(--text) }
+#assessment .result { margin-bottom: 18px; display: flex; justify-content: space-between; gap: 18px; align-items: center; flex-wrap: wrap }
+#assessment .result h2 { font-size: 34px; margin-top: 8px }
+@media (max-width: 1120px) {
+  .case-list a { grid-template-columns: 124px 1fr 100px; gap: 8px; padding: 16px }
+  .case-list small { grid-column: 2 }
+  .case-list strong { grid-column: 3; grid-row: 1 / 3 }
+  .assessment-grid { grid-template-columns: 100% }
+  .role-options { gap: 14px }
+}
+@media (max-width: 720px) {
+  .role-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px }
+  .role-options button { font-size: 14px; padding: 12px 0; overflow-wrap: anywhere }
+  .case-list a { grid-template-columns: 1fr auto; padding: 17px }
+  .case-list a > div { grid-column: 1 / 3; grid-row: 2 }
+  .case-list strong { grid-row: 1; grid-column: 2; font-size: 14px }
+  .case-list small { grid-column: 1 / 3 }
+  .rules { grid-template-columns: 100%; gap: 16px }
+  #assessment .heading { margin: 24px 0 12px }
+  #assessment .result h2 { font-size: 28px }
+}
+@media (max-width: 410px) {
+  .role-options { grid-template-columns: 1fr; gap: 4px }
+  .role-options button { border: 1px solid #223653; border-radius: 7px }
+  .role-options button[aria-pressed=true] { background: #0c253b }
+}
