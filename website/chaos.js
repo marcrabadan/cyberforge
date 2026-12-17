@@ -196,6 +196,8 @@ $('start').onclick = () => {
   update(beginWave());
 };
 
+$('verify').onclick = () => act();
+
 function act(id) {
   if (!run || run.ended) return;
   let cost = 1, outcome;
