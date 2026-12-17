@@ -78,6 +78,17 @@ def main():
         # Exercises.
         tab("exercises")
         expect(page.locator("#libraryList")).to_contain_text("Black Horizon")
+        with page.expect_popup() as lab_tab:
+            page.get_by_role("link", name="Interactive Labs").click()
+        lab=lab_tab.value
+        lab.locator('#cases a[href="#account"]').click()
+        lab.get_by_role("button", name="tasks ws-025").click()
+        lab.get_by_role("button", name="history jsmith").click()
+        lab.click('[data-action="bind"]')
+        lab.click('[data-action="unlock"]')
+        lab.click("#verify")
+        expect(lab.locator("#verdict")).to_contain_text("Verified")
+        lab.close()
         with page.expect_popup() as drill_tab:
             page.get_by_role("link", name="Survive the chaos").click()
         drill=drill_tab.value

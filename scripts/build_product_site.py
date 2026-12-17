@@ -174,8 +174,96 @@ def check_practice(page, check_layout):
     assert page.locator("#levels a[href='#incident']").inner_text().endswith("Practice complete")
 
 
+def check_operations(browser, width):
+    """Exercise all five static models from the homepage without a server or credentials."""
+    page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce", has_touch=width <= 390)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto((OUT / "index.html").as_uri())
+    page.get_by_role("link", name="Launch interactive labs").click()
+    expect(page.locator("#cases a")).to_have_count(5)
+    page.select_option("#role", "Network Operator")
+    expect(page.locator("#cases a")).to_have_count(1)
+    page.select_option("#difficulty", "Junior")
+    expect(page.locator("#cases")).to_contain_text("No lab")
+    page.click("#reset-filter")
+    page.evaluate("document.fonts.ready")
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    page.locator("#local-file").set_input_files({
+        "name":"demo.log", "mimeType":"text/plain",
+        "buffer": b"linux systemd stop\nOracle ORA-00020 <img src=oops>\npassword=fake-value",
+    })
+    expect(page.locator("#local-count")).to_contain_text("3 matching")
+    assert "fake-value" not in page.content() and not page.locator("#local-results img").count()
+    page.fill("#local-query","ora-")
+    expect(page.locator("#local-count")).to_contain_text("1 matching")
+    page.click("#clear-log")
+    assert "ORA-00020" not in page.locator("#local-results").text_content()
+    assert not requests
+
+    def layout():
+        assert not errors, errors
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, page.url)
+
+    layout()
+    rotation = [op + "-web-" + host for host in ("a","b") for op in ("snapshot","drain","patch","restart","check","join")]
+    paths = {
+        "account": ["bind","unlock"],
+        "patch": rotation,
+        "network":["vlan","arp","route","dns","scope"],
+        "friday":["limit","revert","unlock","reconcile","transaction"],
+        "crisis":["decision-" + str(i) for i in [0,1,1,0,1,1,0,0,1]],
+    }
+    for case, actions in paths.items():
+        page.locator(f'#cases a[href="#{case}"]').click()
+        page.locator("#work").wait_for()
+        layout()
+        page.click("#verify")
+        assert page.locator("#review").is_hidden()
+        if case == "account":
+            page.fill("#query", "4740")
+            assert "4625" not in page.locator("#events").text_content()
+            page.fill("#command","not-a-command")
+            page.press("#command","Enter")
+            expect(page.locator("#output")).to_contain_text("Unsupported")
+            page.fill("#command","history jsmith")
+            page.press("#command","Enter")
+            expect(page.locator("#output")).to_contain_text("v8")
+            page.click('[data-action="unlock"]')
+            expect(page.locator("#outcome")).to_contain_text("locked again")
+            page.click("#give-up")
+            expect(page.locator("#verdict")).to_contain_text("Incomplete")
+            page.click("#retry")
+        for button in page.locator("#reads button").all():
+            button.click()
+        for key in actions:
+            control = page.locator(f'[data-action="{key}"]')
+            if width <= 390:
+                control.tap()
+            else:
+                control.click()
+        page.fill("#notes","Evidence checked")
+        page.click("#verify")
+        expect(page.locator("#verdict")).to_have_text("Verified · 100/100")
+        assert page.locator("#solution li").count() >= 4
+        layout()
+        if width == 1440:
+            with page.expect_download() as downloaded:
+                page.click("#download")
+            report = json.loads(downloaded.value.path().read_text())
+            assert report["status"] == "Verified" and report["notes"] == "Evidence checked"
+            assert report["history"][-1]["label"] == "Verify recovery"
+        page.locator('a[href="#catalog"]').click()
+        page.locator("#catalog").wait_for()
+    assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    assert not errors, errors
+    page.close()
+
+
+
 def check_chaos(page, check_layout):
-    page.get_by_role("link", name="Survive the chaos", exact=False).click()
+    page.locator("#simulation").get_by_role("link", name="Survive the chaos").click()
     page.locator("#sample").wait_for()
     check_layout()
     requests = []
@@ -379,6 +467,7 @@ def main():
         page.screenshot(path=str(media / "social-card.png"))
         page.close()
         for width in (1440, 900, 390, 320):
+            check_operations(browser, width)
             check_journey(browser, width)
         browser.close()
     print("Static site and illustrative assets built in", OUT)

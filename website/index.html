@@ -7,7 +7,7 @@
   <meta name="description" content="Model infrastructure, trace the impact of a failure and rehearse incident response with CyberForge. Try an interactive simulation with fictional data.">
   <link rel="canonical" href="https://marcrabadan.github.io/cyberforge/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="CyberForge — Understand. Simulate. Defend.">
+  <meta property="og:title" content="CyberForge — Build it. Break it. Fix it. Survive it.">
   <meta property="og:description" content="Map dependencies, simulate service failures and train your cyber defense team.">
   <meta property="og:url" content="https://marcrabadan.github.io/cyberforge/">
   <meta property="og:image" content="https://marcrabadan.github.io/cyberforge/media/social-card.png">
@@ -34,7 +34,7 @@
       <div id="links">
         <a href="#capabilities">Platform</a>
         <a href="demo.html#assessment">Assessment</a>
-        <a href="#training">Practice</a>
+        <a href="#interactive">Interactive Labs</a>
         <a href="https://github.com/marcrabadan/cyberforge/tree/main/docs/wiki">Documentation</a>
         <a class="github" href="https://github.com/marcrabadan/cyberforge">
           <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
@@ -50,11 +50,11 @@
       <div class="wrap pair">
         <div class="lead">
           <div class="kicker">Cyber defense workbench</div>
-          <h1>Understand.<br>Simulate.<br><span>Defend.</span></h1>
-          <p>Map your infrastructure, trace the impact of a failure and rehearse incident response without touching production.</p>
+          <h1>Build it.<br>Break it. Fix it.<br><span>Survive it.</span></h1>
+          <p>Investigate logs, patch vulnerable services and recover from cascading outages. Practice on simulated systems before you touch production.</p>
           <div class="actions">
-            <a class="btn" href="demo.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l14-8.5Z"/></svg>Test your skills</a>
-            <a class="btn secondary" href="https://github.com/marcrabadan/cyberforge#quick-start"><svg aria-hidden="true"><use href="#book"/></svg>Quick start</a>
+            <a class="btn" href="labs.html">Launch interactive labs</a>
+            <a class="btn secondary" href="demo.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l14-8.5Z"/></svg>Test your skills</a>
           </div>
         </div>
         <div class="art">
@@ -82,14 +82,28 @@
         </a>
       </div>
     </section>
+    <section id="interactive" class="wrap section">
+      <div class="kicker">Interactive Labs / Learning paths</div>
+      <h2>Take the next shift.</h2>
+      <p>Choose your role and level. Read the evidence, change the simulated system and verify recovery. Every case includes a scored debrief and a worked solution.</p>
+      <div class="lab-links">
+        <a href="labs.html#account"><small>Junior · IT Support</small><h3>The Locked Account</h3><p>Trace Windows events 4625 and 4740 to a task on WS-025.</p><strong>Analyze system logs →</strong></a>
+        <a href="labs.html#patch"><small>Mid · Systems</small><h3>The Critical Security Patch</h3><p>Check a fictional CVE and patch two servers without losing checkout.</p><strong>Plan the rollout →</strong></a>
+        <a href="labs.html#network"><small>Mid · Networks</small><h3>The Broken VLAN</h3><p>Fix the switch, route, ARP cache, DNS and Linux firewall.</p><strong>Restore connectivity →</strong></a>
+        <a href="labs.html#friday"><small>Senior · SRE</small><h3>The Friday Deployment</h3><p>Compare a trace with PostgreSQL and Kubernetes evidence before you act.</p><strong>Investigate an incident →</strong></a>
+        <a href="labs.html#crisis"><small>Architect · Continuity</small><h3>Survive the Chaos</h3><p>Protect two sites through nine events, including Oracle saturation and a network partition.</p><strong>Lead the response →</strong></a>
+        <a href="labs.html#reader"><small>Local log analysis</small><h3>Bring your own logs</h3><p>Filter anonymized text logs in memory. Files stay in this page and out of reports.</p><strong>Open log explorer →</strong></a>
+      </div>
+    </section>
     <section id="simulation" class="wrap pair section">
       <div>
-        <div class="kicker">Impact simulation</div>
+        <div class="kicker">Infrastructure simulator / Chaos engineering</div>
         <h2>What breaks if the database goes down?</h2>
         <p>The portal and billing both rely on the orders API. Simulate a database failure to see which services lose access.</p>
         <p>CyberForge models the consequences of a failure. It can also show where a redundant server keeps a service running with reduced redundancy.</p>
         <a class="btn" href="chaos.html">Survive the chaos →</a>
-        <p>Try your own relationships CSV. This drill runs in memory and never uploads or saves your file.</p>
+        <p><strong>Your infrastructure. Your privacy.</strong> The CSV drill runs in page memory. It never uploads or saves your file. Use anonymous IDs without secrets. Normal project imports in the installed app are saved.</p>
+        <a class="more" href="demo.html#infra">Explore the interactive map →</a>
       </div>
       <div class="model" data-failed="false">
         <div class="meta">Fictional model <span>Orders</span></div>

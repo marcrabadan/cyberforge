@@ -41,6 +41,7 @@ ROOT = Path(__file__).parent / "static"
 # Reuse the public, standalone drills without serving the rest of the site.
 TRAINING = ROOT.parents[1] / "website"
 TRAINING_ASSETS = frozenset({
+    "labs.html", "labs.js", "labs.css", "operations.js",
     "chaos.html", "chaos.css", "chaos.js", "demo.html", "demo.css", "demo.js",
     "practice.js", "scenarios.js", "assessment.js", "assessments.js", "site.css", "mark.svg",
     "fonts/inter.woff2", "fonts/space-grotesk.woff2", "fonts/inter-OFL.txt", "fonts/space-grotesk-OFL.txt",
