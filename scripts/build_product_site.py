@@ -6,6 +6,62 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "_site"
 
+
+def check_journey(browser, width):
+    page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def check_layout():
+        page.evaluate("document.fonts.ready")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, page.url)
+        assert not errors, errors
+
+    page.goto((OUT / "index.html").as_uri())
+    assert "CyberForge" in page.title()
+    page.evaluate("Promise.all(Array.from(document.images, i => i.decode()))")
+    check_layout()
+    if width <= 900:
+        page.get_by_role("button", name="Menu").click()
+        assert page.locator("#links").is_visible()
+        page.keyboard.press("Escape")
+        assert not page.locator("#links").is_visible()
+
+    page.get_by_role("button", name="Simulate failure").click()
+    assert "3 affected" in page.locator("output").inner_text()
+    page.get_by_role("button", name="Restore database").click()
+    assert "4 available" in page.locator("output").inner_text()
+
+    page.get_by_role("link", name="Explore demo").click()
+    page.locator("#infra").wait_for()
+    check_layout()
+    page.locator("#fail").click()
+    assert page.locator("#affected").inner_text() == "0"
+    assert page.locator("#impactlist span").all_inner_texts() == ["Available"] * 3
+    page.locator("#fail").click()
+    assert page.locator("#impactlist span").all_inner_texts() == ["Affected"] * 3
+
+    for view in ("overview", "intel", "labs", "incident"):
+        page.locator(f'[data-view="{view}"]').click()
+        page.locator("#" + view).wait_for()
+        check_layout()
+        if view == "labs":
+            page.get_by_role("button", name="SOC", exact=True).click()
+            assert page.locator(".lab .category").all_text_contents() == ["SOC", "SOC"]
+
+    page.get_by_role("button", name="Restore service").click()
+    assert "blocked" in page.locator("#decisionnote").inner_text()
+    for action in ("Preserve evidence", "Contain affected asset", "Verify recovery", "Restore service"):
+        page.get_by_role("button", name=action).click()
+    assert page.locator("#recovery").inner_text() == "Restored"
+    page.get_by_role("button", name="Restart exercise").click()
+    assert page.locator("#recovery").inner_text() == "Gated"
+    page.get_by_role("link", name="CyberForge home").click()
+    page.locator("#home").wait_for()
+    check_layout()
+    page.close()
+
+
 def main():
     shutil.copytree(ROOT / "website", OUT, dirs_exist_ok=True)
     media = OUT / "media"
@@ -29,14 +85,8 @@ def main():
         page.evaluate("document.fonts.ready")
         page.screenshot(path=str(media / "social-card.png"))
         page.close()
-        for width in (1440, 390):
-            page = browser.new_page(viewport={"width": width, "height": 900})
-            page.goto((OUT / "index.html").as_uri())
-            assert "CyberForge" in page.title()
-            assert page.locator('a[href="demo.html"]').count() >= 1
-            page.evaluate("Promise.all(Array.from(document.images, i => {i.loading = 'eager'; return i.decode()}))")
-            assert page.evaluate("Array.from(document.images).every(i => i.complete && i.naturalWidth > 0)")
-            page.close()
+        for width in (1440, 900, 390, 320):
+            check_journey(browser, width)
         browser.close()
     print("Static site and illustrative assets built in", OUT)
 
