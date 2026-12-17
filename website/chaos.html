@@ -84,7 +84,15 @@ db,volume</pre>
   <section class="pane" id="map" hidden>
     <div class="kicker">Dependency map / selected service</div>
     <h2 id="target"></h2>
-    <p>Repair a fault in 2 minutes. A blocked repair or a service check costs 1 minute. Blocked services recover automatically once all prerequisites are healthy.</p>
+    <div id="explore">
+      <p>Try failures before the drill. Inject a fault on any asset and see which services it blocks. Starting the timed drill clears these practice faults.</p>
+      <div class="row">
+        <strong role="status" id="preview-status"></strong>
+        <button id="restore" class="btn secondary">Restore all</button>
+        <button class="btn" id="start-map">Start timed drill</button>
+      </div>
+    </div>
+    <p id="costs">Repair a fault in 2 minutes. A blocked repair or a service check costs 1 minute. Blocked services recover automatically once all prerequisites are healthy.</p>
     <div id="assets"></div>
   </section>
 </main>

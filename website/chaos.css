@@ -38,3 +38,6 @@ li + li { margin-top: 8px }
   .node div { flex-basis: 100% }
   .node .btn { width: auto }
 }
+
+#explore { margin-bottom: 20px }
+#restore:disabled { opacity: .6; cursor: default }

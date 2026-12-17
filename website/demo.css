@@ -65,9 +65,6 @@ svg text{font-family:system-ui,sans-serif}
 .grid > *, .view, .workspace { min-width: 0 }
 .top, .heading, .entry, .tabs { gap: 14px; flex-wrap: wrap }
 .top, .heading { line-height: 1.6 }
-.diagram { overflow-x: auto; width: 100% }
-.diagram svg { display: block; width: 100%; height: auto; min-width: 610px; stroke: none; fill: initial }
-.diagram svg text { font-family: Inter, sans-serif }
 .pill { color: var(--cyan); border-radius: 6px }
 .nav, .sub, .stat small, .eyebrow, .note, .foot, .bottom { color: var(--muted) }
 .eyebrow { font-family: var(--mono) }
@@ -96,8 +93,6 @@ svg text{font-family:system-ui,sans-serif}
   .labs { grid-template-columns: 1fr }
   .tabs { gap: 7px }
   .panel h2 .tag { display: block; float: none !important; margin: 8px 0 }
-  .diagram { border-right: 1px dashed #386487 }
-  .panel:has(.diagram) h2::after { content: 'Scroll sideways for the full map'; color: var(--muted); font: 13px Inter, sans-serif }
 }
 
 /* Operator practice */
@@ -246,8 +241,73 @@ svg text{font-family:system-ui,sans-serif}
 }
 
 .workspace-label { margin-top: 22px }
-.stat .snapshot-label { font-size: 23px }
-.direction { float: right }
-.asset-name { margin: 8px 0 4px }
-.recovery-note { font-size: 13px }
 .nav:hover { color: var(--cyan) }
+
+/* Interactive infrastructure */
+#infra .panel { min-width: 0 }
+#infra .panel p { margin: 8px 0 16px; font-size: 14px }
+.map-tools { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px }
+.map-tools h2 { margin: 0 }
+#infra .btn:not(.primary):enabled:hover { background: #204459; color: white }
+.topology {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-areas: "fw fw db db backup backup" "api api api pc pc pc" "bill bill bill web web web";
+  gap: 54px 12px;
+  padding: 22px 0;
+  margin: 16px 0;
+  background: radial-gradient(#233950 1px, transparent 1px) center / 16px 16px;
+}
+#connections { position: absolute; width: 100%; height: 100%; inset: 0; pointer-events: none; stroke: #87a7ca }
+.topology button {
+  position: relative;
+  width: 100%;
+  max-width: 170px;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 3px;
+  color: #60e7cf;
+  background: #09262d;
+  border: 1px solid currentColor;
+  border-radius: 11px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+.topology strong { color: white }
+.topology span { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .04em }
+.topology small { padding: 4px 10px; font-size: 12px; color: #e7f2ff; background: #ffffff12; border-radius: 5px }
+.topology button[data-state=Failed] { color: #ff9398; background: #381d2d }
+.topology button[data-state=Blocked] { color: #ffc479; background: #30271f }
+.topology button[data-state=extra] { color: var(--muted); background: #101f33; border-style: dashed }
+.topology button:hover, .topology button:focus-visible { box-shadow: 0 0 18px #65d8ff36; border-color: white }
+.topology button:active { background: #204360 }
+[data-asset=edge-fw] { grid-area: fw }
+[data-asset=orders-db] { grid-area: db }
+[data-asset=replica] { grid-area: backup }
+[data-asset=analyst-pc] { grid-area: pc }
+[data-asset=orders-api] { grid-area: api }
+[data-asset=billing] { grid-area: bill }
+[data-asset=portal] { grid-area: web }
+#impactlist .entry { gap: 6px; font-size: 14px }
+#impactlist small { flex: 1 1 100%; color: var(--muted); line-height: 1.5 }
+.replica-control { display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 44px; font-size: 15px }
+.replica-control input { width: 21px; height: 21px; margin: 0; accent-color: var(--cyan) }
+@media (max-width: 520px) {
+  #infra .panel { padding: 12px }
+  #infra .heading h1 { font-size: 28px }
+  #infra .label { font-size: 11px; letter-spacing: .6px }
+  #infra .stat strong { margin: 3px 0 0 }
+  .topology {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "db backup" "fw api" "pc bill" ". web";
+    gap: 30px 26px;
+    margin: 10px 0;
+    padding: 8px 0;
+  }
+  .topology button { padding: 9px 2px; font-size: 14px; gap: 4px }
+  .topology small { padding: 3px 6px }
+}

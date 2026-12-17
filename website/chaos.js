@@ -61,9 +61,12 @@ function parseCSV(text) {
 }
 
 let model, run, generation = 0;
+const practiceFaults = new Set();
 
 function clearData() {
   generation++;
+  practiceFaults.clear();
+  $('preview-status').textContent = '';
   model = run = undefined;
   $('file').value = '';
   $('level').selectedIndex = 0;
@@ -111,6 +114,7 @@ $('file').onchange = async () => {
 };
 
 function configure() {
+  practiceFaults.clear();
   run = undefined;
   $('setup').hidden = false;
   $('mission').hidden = $('solution').hidden = true;
@@ -138,13 +142,16 @@ function entry(list, text, latest = false) {
   else list.append(item);
 }
 
-function showMap(order) {
+function showMap(order, focusId) {
   const down = new Set();
+  $('explore').hidden = Boolean(run);
+  $('costs').hidden = !run;
+  const faults = run ? run.faults : practiceFaults;
   $('target').textContent = `${$('service').value} · ${order.length} assets in scope`;
   $('assets').replaceChildren();
   for (const id of order) {
     const needs = [...model.graph.get(id)];
-    const fault = run?.faults.has(id);
+    const fault = faults.has(id);
     const blocked = needs.some(dep => down.has(dep));
     if (fault || blocked) down.add(id);
     const row = document.createElement('div');
@@ -158,15 +165,24 @@ function showMap(order) {
     state.className = fault ? 'fault' : blocked ? 'blocked' : 'ok';
     state.textContent = fault ? (blocked ? 'Fault + blocked' : 'Fault') : blocked ? 'Blocked' : 'Healthy';
     row.append(name, state);
-    if (run && !run.ended && (fault || blocked)) {
+    if (!run || (!run.ended && (fault || blocked))) {
       const repair = document.createElement('button');
       repair.className = 'btn secondary';
-      repair.textContent = 'Repair';
-      repair.setAttribute('aria-label', 'Repair ' + id);
-      repair.onclick = () => act(id);
+      repair.textContent = run || fault ? 'Repair' : 'Inject fault';
+      repair.setAttribute('aria-label', repair.textContent + ' ' + id);
+      repair.onclick = () => {
+        if (run) return act(id);
+        if (!practiceFaults.delete(id)) practiceFaults.add(id);
+        showMap(order, id);
+      };
       row.append(repair);
     }
     $('assets').prepend(row);
+    if (id === focusId) row.querySelector('button').focus({preventScroll: true});
+  }
+  if (!run) {
+    $('restore').disabled = !faults.size;
+    $('preview-status').textContent = `${faults.size} direct fault${faults.size === 1 ? '' : 's'} · ${down.size - faults.size} blocked`;
   }
   return down;
 }
@@ -178,7 +194,13 @@ function beginWave() {
   return `Wave ${run.index + 1} hit ${hits.join(', ')}.${saved}`;
 }
 
-$('start').onclick = () => {
+$('restore').onclick = () => {
+  practiceFaults.clear();
+  showMap(model.orders.get($('service').value));
+};
+
+$('start-map').onclick = $('start').onclick = () => {
+  practiceFaults.clear();
   const service = $('service').value, level = $('level').value;
   const order = model.orders.get(service);
   const waves = [level === 'Junior' ? [order[0]] : [order[0], service]];

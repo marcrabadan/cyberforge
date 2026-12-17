@@ -2,6 +2,12 @@
 
 The static site and the installed console share the same training pages. Open **Exercises → Browser-only training** in the console, or use the standalone site without an account. Assessment and guided practice use fictional cases with tab-local progress. The screenshots illustrate the demo.
 
+## Interactive infrastructure
+
+In **Infrastructure**, tap a node to inject or clear a fault. Restore the database, fail the firewall and follow the blocked services. Enable a replica and fail one or both databases. The optional office connection never propagates an outage. **Restore all** clears faults and keeps the selected replica configuration.
+
+**Try your own CSV** opens a fresh, memory-only drill. Import the file, select a service and use the dependency map for untimed fault injection. Changing the service or level clears these faults. Starting the timed drill resets the service to its baseline before applying the first wave.
+
 ## Survive the chaos
 
 Serve the site with `python -m http.server 8080 --bind 127.0.0.1 --directory website` and open http://127.0.0.1:8080/chaos.html. Choose **Use example** or import an anonymized CSV such as [the app template](../cyberforge/static/samples/relationships.csv).

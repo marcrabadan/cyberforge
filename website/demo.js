@@ -16,7 +16,6 @@ if (location.pathname.startsWith('/static/training/')) {
   brand.setAttribute('aria-label', 'CyberForge training');
 }
 byId('open-infra').onclick = () => show('infra');
-byId('fail').onclick = toggleFailure;
 document.querySelectorAll('.filter').forEach(button => {
   button.onclick = () => filterLabs(button.dataset.category, button);
 });
@@ -48,27 +47,131 @@ navigation.forEach(button => button.onclick = () => show(button.dataset.view));
 window.addEventListener('hashchange', renderView);
 renderView();
 
-let active = true;
-function toggleFailure() {
-  active = !active;
-  byId('failed').textContent = active ? '1' : '0';
-  byId('affected').textContent = active ? '3' : '0';
-  byId('simstatus').textContent = active ? 'SIMULATION ACTIVE' : 'BASELINE VIEW';
-  byId('fail').textContent = active ? 'Reset simulation' : 'Simulate database failure';
-  for (const status of byId('impactlist').querySelectorAll('span')) {
-    status.textContent = active ? 'Affected' : 'Available';
-    status.className = active ? 'warn' : 'good';
+// Each group requires one available member. Listed in prerequisite order.
+function infrastructure() {
+  const links = new Map([
+    ['edge-fw', []], ['orders-db', []], ['replica', []], ['analyst-pc', []],
+    ['orders-api', [['edge-fw'], ['orders-db', 'replica']]],
+    ['billing', [['orders-api']]], ['portal', [['billing']]],
+  ]);
+  const nodes = new Map([...document.querySelectorAll('#infra [data-asset]')]
+    .map(button => [button.dataset.asset, button]));
+  const faults = new Set(['orders-db']);
+  const replica = byId('redundancy');
+  const services = [...links.keys()].filter(id => links.get(id).length);
+  const map = document.querySelector('.topology');
+
+  // Draw between actual button edges so links follow the compact phone layout.
+  function draw() {
+    const bounds = map.getBoundingClientRect();
+    if (!bounds.width) return;
+    const paths = byId('paths');
+    paths.replaceChildren();
+    function connect(from, to, optional = false) {
+      const a = nodes.get(from).getBoundingClientRect();
+      const b = nodes.get(to).getBoundingClientRect();
+      const x = a.left + a.width / 2 - bounds.left;
+      const y = a.top + a.height / 2 - bounds.top;
+      const dx = b.left + b.width / 2 - bounds.left - x;
+      const dy = b.top + b.height / 2 - bounds.top - y;
+      const inset = box => 0.5 / Math.max(Math.abs(dx) / box.width, Math.abs(dy) / box.height);
+      const start = inset(a), end = 1 - inset(b);
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M${x + start*dx} ${y + start*dy} L${x + end*dx} ${y + end*dy}`);
+      if (optional) path.setAttribute('stroke-dasharray', '4 5');
+      paths.append(path);
+    }
+    for (const id of services) {
+      for (const dep of links.get(id).flat()) {
+        if (dep !== 'replica' || replica.checked) connect(id, dep);
+      }
+    }
+    connect('analyst-pc', 'orders-api', true);
   }
-  for (const node of document.querySelectorAll('#infra .impact, #dbnode')) {
-    const db = node.id === 'dbnode';
-    const box = node.querySelector('rect');
-    const status = node.querySelector('text:last-child');
-    box.setAttribute('fill', active ? (db ? '#44282e' : '#443324') : '#143838');
-    box.setAttribute('stroke', active ? (db ? '#ff8b89' : '#e6a14e') : '#45cbb9');
-    status.setAttribute('fill', active ? (db ? '#ff8b89' : '#ffc479') : '#8abdb8');
-    status.textContent = active ? (db ? 'FAILED' : 'DEPENDENT') : 'AVAILABLE';
+
+  function render(action) {
+    const blocked = new Map();
+    const enabled = id => id !== 'replica' || replica.checked;
+    const unavailable = id => faults.has(id) || blocked.has(id);
+    byId('impactlist').replaceChildren();
+    for (const [id, groups] of links) {
+      const button = nodes.get(id);
+      const state = document.createElement('span');
+      const name = document.createElement('strong');
+      const hint = document.createElement('small');
+      button.replaceChildren(name, state, hint);
+      if (!enabled(id)) {
+        button.removeAttribute('aria-pressed');
+        button.dataset.state = 'extra';
+        name.textContent = '+ Replica';
+        state.textContent = 'Optional';
+        hint.textContent = 'Add standby';
+        continue;
+      }
+      const missing = groups.map(group => group.filter(enabled)).filter(group => group.every(unavailable)).flat();
+      const failed = faults.has(id);
+      if (!failed && missing.length) blocked.set(id, missing);
+      name.textContent = id;
+      const status = failed ? 'Failed' : missing.length ? 'Blocked' : 'Available';
+      button.dataset.state = status;
+      state.textContent = status;
+      hint.textContent = failed ? 'Repair' : 'Inject fault';
+      button.setAttribute('aria-pressed', String(failed));
+      if (groups.length) {
+        const row = document.createElement('div');
+        row.className = 'entry';
+        const label = document.createElement('span');
+        label.className = failed ? 'bad' : missing.length ? 'warn' : 'good';
+        label.textContent = status;
+        row.append(id, label);
+        if (missing.length) {
+          const note = document.createElement('small');
+          note.textContent = 'Waiting for ' + missing.join(' + ');
+          row.append(note);
+        }
+        byId('impactlist').append(row);
+      }
+    }
+    const total = links.size - Number(!replica.checked);
+    byId('asset-count').textContent = total;
+    byId('failed').textContent = faults.size;
+    byId('affected').textContent = blocked.size;
+    byId('available').textContent = total - faults.size - blocked.size;
+    byId('simstatus').textContent = unavailable('portal') ? 'Portal offline' : 'Portal available';
+    byId('simstatus').className = unavailable('portal') ? 'bad' : 'good';
+    byId('last-action').textContent = `${action} ${faults.size} direct fault${faults.size === 1 ? '' : 's'} · ${blocked.size} blocked.`;
+    byId('fail').disabled = faults.size === 0;
+    const failedCopies = Number(faults.has('orders-db')) + Number(faults.has('replica'));
+    byId('replica-status').textContent = !replica.checked ? 'Try adding a standby while orders-db is down.' :
+      ['Both databases available. Either can serve the API.', 'Reduced redundancy. One database remains available.',
+       'Both databases failed. Repair either one to restore database access.'][failedCopies];
+    draw();
   }
+
+  replica.checked = false;
+  replica.onchange = () => {
+    faults.delete('replica');
+    render(replica.checked ? 'Database replica added.' : 'Database replica removed.');
+  };
+  for (const [id, button] of nodes) {
+    button.onclick = () => {
+      if (id === 'replica' && !replica.checked) {
+        replica.click();
+        return;
+      }
+      const repair = faults.delete(id);
+      if (!repair) faults.add(id);
+      render(id + (repair ? ' fault cleared.' : ' failed.'));
+    };
+  }
+  byId('fail').onclick = () => {
+    faults.clear();
+    render('All faults cleared.');
+  };
+  new ResizeObserver(draw).observe(map);
+  render('orders-db failed.');
 }
+infrastructure();
 
 function filterLabs(category, button) {
   document.querySelectorAll('.filter').forEach(item => {

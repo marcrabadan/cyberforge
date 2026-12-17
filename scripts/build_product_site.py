@@ -203,8 +203,14 @@ def check_chaos(page, check_layout):
     page.locator("#map").wait_for()
     assert page.locator("#service").input_value() == "store-42"
     assert "1 informational" in page.locator("#summary").inner_text()
+    page.get_by_role("button", name="Inject fault db").click()
+    assert "1 direct fault · 2 blocked" in page.locator("#preview-status").inner_text()
+    page.get_by_role("button", name="Repair db").click()
+    assert "0 direct faults · 0 blocked" in page.locator("#preview-status").inner_text()
     page.select_option("#level", "Mid")
-    page.click("#start")
+    page.get_by_role("button", name="Inject fault api").click()
+    page.click("#start-map")
+    assert "Blocked" in page.locator("#assets").inner_text()
     page.get_by_role("button", name="Repair store-42").click()
     assert "blocked" in page.locator("#log").inner_text()
     page.get_by_role("button", name="Repair db").click()
@@ -247,7 +253,7 @@ def check_chaos(page, check_layout):
 
 
 def check_journey(browser, width):
-    page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
+    page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce", has_touch=width <= 390)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
 
@@ -277,21 +283,62 @@ def check_journey(browser, width):
     page.locator('[data-view="infra"]').click()
     page.locator("#infra").wait_for()
     check_layout()
-    # Find the portal by its visible label independently of the simulation selector.
-    portal = page.locator("#infra svg").get_by_text("portal", exact=True).locator("..")
-    node_status = portal.locator("text:last-child")
-    node_box = portal.locator("rect")
-    failure_fill = node_box.get_attribute("fill")
-    page.locator("#fail").click()
-    assert page.locator("#affected").inner_text() == "0"
+    def node(asset):
+        return page.locator(f'#infra [data-asset="{asset}"]')
+
+    def check_counts(failed, blocked, available):
+        assert [int(page.locator("#" + key).inner_text()) for key in ("failed", "affected", "available")] == [failed, blocked, available]
+
+    # Check the portal independently of the failure control and impact summary.
+    portal = page.locator("#infra button").filter(has_text="portal")
+    assert portal.count() == 1
+    failure_color = portal.evaluate("el => getComputedStyle(el).backgroundColor")
+    check_counts(1, 3, 2)
+    page.click("#fail")
+    check_counts(0, 0, 6)
     assert page.locator("#impactlist span").all_inner_texts() == ["Available"] * 3
-    assert node_status.text_content() == "AVAILABLE"
-    assert node_box.get_attribute("fill") != failure_fill
-    page.locator("#fail").click()
-    assert page.locator("#affected").inner_text() == "3"
-    assert page.locator("#impactlist span").all_inner_texts() == ["Affected"] * 3
-    assert node_status.text_content() == "DEPENDENT"
-    assert node_box.get_attribute("fill") == failure_fill
+    assert "Available" in portal.text_content()
+    assert portal.evaluate("el => getComputedStyle(el).backgroundColor") != failure_color
+    if width <= 390:
+        node("orders-db").tap()
+    else:
+        node("orders-db").click()
+    check_counts(1, 3, 2)
+    assert page.locator("#impactlist span").all_inner_texts() == ["Blocked"] * 3
+    assert "Blocked" in portal.text_content()
+    assert portal.evaluate("el => getComputedStyle(el).backgroundColor") == failure_color
+    node("replica").click()
+    check_counts(1, 0, 6)
+    assert "Reduced redundancy" in page.locator("#replica-status").inner_text()
+    node("replica").click()
+    check_counts(2, 3, 2)
+    node("edge-fw").press("Space")
+    check_counts(3, 3, 1)
+    node("orders-db").press("Enter")
+    check_counts(2, 3, 2)
+    assert "Waiting for edge-fw" in page.locator("#impactlist").inner_text()
+    page.uncheck("#redundancy")
+    check_counts(1, 3, 2)
+    node("edge-fw").click()
+    node("analyst-pc").click()
+    check_counts(1, 0, 5)
+    node("billing").click()
+    check_counts(2, 1, 3)
+    portal.click()
+    check_counts(3, 0, 3)
+    portal.click()
+    check_counts(2, 1, 3)
+    node("orders-api").click()
+    check_counts(3, 1, 2)
+    page.click("#fail")
+    check_counts(0, 0, 6)
+    assert page.locator("#paths path").count() == 5
+    assert page.locator("#infra").evaluate("el => el.scrollWidth <= el.clientWidth")
+    check_layout()
+    page.get_by_role("link", name="Try your own CSV").click()
+    page.locator("#browse").wait_for()
+    page.go_back()
+    page.locator("#infra").wait_for()
 
     for view in ("overview", "intel", "labs", "incident"):
         page.locator(f'[data-view="{view}"]').click()
