@@ -35,11 +35,21 @@ def check_journey(browser, width):
     page.get_by_role("link", name="Explore demo").click()
     page.locator("#infra").wait_for()
     check_layout()
+    # Find the portal by its visible label independently of the simulation selector.
+    portal = page.locator("#infra svg").get_by_text("portal", exact=True).locator("..")
+    node_status = portal.locator("text:last-child")
+    node_box = portal.locator("rect")
+    failure_fill = node_box.get_attribute("fill")
     page.locator("#fail").click()
     assert page.locator("#affected").inner_text() == "0"
     assert page.locator("#impactlist span").all_inner_texts() == ["Available"] * 3
+    assert node_status.text_content() == "AVAILABLE"
+    assert node_box.get_attribute("fill") != failure_fill
     page.locator("#fail").click()
+    assert page.locator("#affected").inner_text() == "3"
     assert page.locator("#impactlist span").all_inner_texts() == ["Affected"] * 3
+    assert node_status.text_content() == "DEPENDENT"
+    assert node_box.get_attribute("fill") == failure_fill
 
     for view in ("overview", "intel", "labs", "incident"):
         page.locator(f'[data-view="{view}"]').click()
