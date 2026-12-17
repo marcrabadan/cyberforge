@@ -99,3 +99,64 @@ svg text{font-family:system-ui,sans-serif}
   .diagram { border-right: 1px dashed #386487 }
   .panel:has(.diagram) h2::after { content: 'Scroll sideways for the full map'; color: var(--muted); font: 13px Inter, sans-serif }
 }
+
+/* Operator practice */
+#levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
+#levels a { display: grid; gap: 5px; background: #0a1424; border: 1px solid #273851; border-radius: 10px; padding: 16px }
+#levels a:hover, #levels a[aria-current] { border-color: var(--cyan); background: linear-gradient(120deg, #0d3148, #08172e) }
+#levels span { color: var(--cyan); font: 700 12px var(--mono); letter-spacing: 1px; text-transform: uppercase }
+#levels strong { font: 700 21px/1.2 var(--display); letter-spacing: -.5px }
+#levels small, #solution small { color: var(--muted); font-size: 13px }
+#brief { margin: 20px 0; color: #b6c8de; line-height: 1.6 }
+#brief strong { color: white }
+#brief progress { display: block; width: 100%; height: 7px; margin-top: 12px; accent-color: var(--cyan) }
+.exercise-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(275px, 1fr); align-items: start; gap: 16px }
+#incident .panel { padding: clamp(16px, 1.65vw, 26px) }
+#incident h2 { font-size: 21px; letter-spacing: -.5px }
+#decision { scroll-margin-block: 20px }
+#decision:focus { outline: none }
+#task { scroll-margin-block: 12px }
+#task p, #solution p { line-height: 1.6; margin: 7px 0 12px }
+#task .feedback { font-size: 15px; line-height: 1.5; margin: 12px 0 }
+.signal { background: #040c18; border-left: 2px solid #1cbddd; padding: 15px; margin: 16px 0 22px; color: #d3e6fb; font: 14px/1.6 var(--mono); overflow-wrap: anywhere }
+.signal .eyebrow { color: var(--cyan); margin-bottom: 6px; text-transform: uppercase }
+.signal > div + div { margin-block: 4px; white-space: pre-wrap }
+#response fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+#response legend { font: 700 18px/1.4 var(--display); padding: 0 0 10px }
+.choice, #response input[type=text] { display: flex; gap: 11px; width: 100%; color: var(--text); border: 1px solid #2b415c; border-radius: 7px; background: #101f33; padding: 12px 14px; margin: 6px 0; cursor: pointer; font: 15px/1.5 Inter, sans-serif }
+.choice:has(:checked), .choice:hover { border-color: var(--cyan); background: #103449 }
+.choice input { flex: none; width: 17px; height: 17px; margin: 2px 0; accent-color: var(--cyan) }
+#response input[type=text] { cursor: text; font-size: 16px }
+#selection-error { color: #ffb79f }
+.controls { display: flex; gap: 12px; margin-top: 14px; flex-wrap: wrap }
+#guide { margin-top: 14px }
+#guide summary { color: var(--cyan); cursor: pointer; font: 700 17px var(--display) }
+#solution { padding-left: 24px; line-height: 1.5 }
+#solution li { padding: 14px 0; border-top: 1px solid var(--line) }
+#solution li::marker { color: var(--cyan) }
+#run-stats { font-size: 14px; color: var(--muted) }
+#run-stats b { color: var(--text) }
+#incident .note { font-size: 13px; line-height: 1.55 }
+#timeline { margin-block: 24px; max-height: 295px; overflow: auto; line-height: 1.5 }
+#timeline .time small { color: var(--cyan); font-family: var(--mono); font-size: 12px }
+#timeline .time::before { left: -14px; width: 5px; height: 5px }
+#export { width: 100% }
+.lab .btn { font-size: 14px }
+@media (max-width: 1040px) {
+  .exercise-grid { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 700px) {
+  #levels { grid-template-columns: 1fr; gap: 7px }
+  #levels a { padding: 10px 12px; grid-template-columns: 1fr auto; align-items: center }
+  #levels span { font-size: 12px }
+  #levels strong { font-size: 16px; grid-column: 1 }
+  #levels small { grid-row: 1 / 3; grid-column: 2; max-width: 100px; line-height: 1.4 }
+  #incident .heading { gap: 8px }
+  #incident .heading h1 { font-size: 25px }
+  #task .signal { font-size: 13px; padding: 10px; line-height: 1.5 }
+  #task .signal > div { margin-block: 7px }
+  #task .controls { gap: 7px }
+  #task .btn { font-size: 14px; padding: 10px }
+}
+#incident { scroll-margin-top: 240px }
+#task .feedback { overflow-wrap: anywhere }

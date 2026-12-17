@@ -3,7 +3,7 @@
   <button class="nav" data-view="overview">◈ &nbsp; Overview</button>
   <button class="nav" data-view="intel">◎ &nbsp; Intelligence</button>
   <button class="nav" data-view="infra">⌘ &nbsp; Infrastructure</button>
-  <button class="nav" data-view="incident">▣ &nbsp; Incident command</button>
+  <button class="nav" data-view="incident">▣ &nbsp; Simulations</button>
   <button class="nav" data-view="labs">▦ &nbsp; Labs</button><div class="bottom"><div class="line"></div><b>RELEASE CANDIDATE</b><br>Simulated decisions<br>No production access</div></aside><main class="workspace"><div class="top"><div class="eyebrow">OPERATIONS CENTER &nbsp; / &nbsp; EXAMPLE ENTERPRISE</div><span class="pill">ILLUSTRATIVE DEMO · FICTIONAL DATA</span></div>
 
 <section id="overview" class="view"><div class="heading"><div><div class="eyebrow">MISSION READINESS</div><h1>Understand. Simulate. Defend.</h1><div class="sub">A defensive workspace for infrastructure analysis and incident readiness.</div></div></div>
@@ -11,7 +11,7 @@
     <div class="stat"><div class="label">Modeled assets</div><strong>6</strong><small>Fictional infrastructure</small></div>
     <div class="stat"><div class="label">Dependencies</div><strong>5</strong><small>Relationships (incl. non-mandatory)</small></div>
     <div class="stat"><div class="label">Candidate findings</div><strong>2</strong><small>Require verification</small></div>
-    <div class="stat"><div class="label">Active exercises</div><strong id="running">1</strong><small>Training only</small></div></div>
+    <div class="stat"><div class="label">Active exercises</div><strong id="running">0</strong><small>Training only</small></div></div>
   <div class="grid">
   <div class="panel"><h2>Explore the workflow</h2><p class="sub">Import a model, evaluate exposure, simulate a dependency failure and practice recovery decisions.</p>
   <button class="btn primary" onclick="show('infra')">Explore infrastructure</button></div>
@@ -42,24 +42,31 @@
 </section>
 
 
-<section id="incident" class="view"><div class="heading"><div><div class="eyebrow">LABS / INCIDENT COMMAND CENTER</div><h1>Black Horizon</h1><div class="sub">Fictional defensive exercise · decisions and outcomes are simulated</div></div><span role="status" id="exercise-status" class="pill">EXERCISE IN PROGRESS</span></div>
-  <div class="stats">
-    <div class="stat"><div class="label">Simulated exposure</div><strong id="exposure" class="warn">Elevated</strong><small>Exercise indicator</small></div>
-    <div class="stat"><div class="label">Evidence</div><strong id="evidence">Pending</strong><small>Preservation required</small></div>
-    <div class="stat"><div class="label">Containment</div><strong id="contain" class="warn">Pending</strong><small>Decision required</small></div>
-    <div class="stat"><div class="label">Recovery</div><strong id="recovery">Gated</strong><small>Verify before restoring</small></div></div>
-  <div class="grid">
-  <div class="panel"><h2>Situation brief</h2><p class="sub">An alert signals suspicious activity on a critical service. The team must preserve evidence, contain the affected asset and verify recovery prerequisites.</p><div class="line"></div><h2>Decision workspace</h2>
-  <button class="btn action" onclick="decide('evidence')">01 &nbsp; Preserve evidence</button>
-  <button class="btn action" onclick="decide('contain')">02 &nbsp; Contain affected asset</button>
-  <button class="btn action" onclick="decide('verify')">03 &nbsp; Verify recovery prerequisites</button>
-  <button class="btn primary action" onclick="decide('recover')">04 &nbsp; Restore service</button><p class="note" role="status" id="decisionnote">Select a defensive decision to see an illustrative outcome.</p>
-  <button class="btn" id="replay" hidden>Restart exercise</button></div>
-  <div class="panel"><h2>Exercise timeline</h2><div class="timeline" id="timeline"><div class="time"><small>INITIAL EVENT</small>Suspicious activity reported by a fictional alert.</div><div class="time"><small>BUSINESS CONTEXT</small>Critical service continuity at risk.</div><div class="time"><small>DECISION POINT</small>Choose evidence preservation and containment.</div></div></div></div>
+<section id="incident" class="view">
+  <div class="heading">
+    <div><div class="eyebrow">Incident command</div><h1>Operator simulations</h1></div>
+    <button class="btn" id="restart">Restart level</button>
+  </div>
+  <div id="levels" aria-label="Choose a level" role="group"></div>
+  <div id="brief"></div>
+  <div class="exercise-grid">
+    <div>
+      <section id="task" class="panel" aria-label="Decision workspace"></section>
+      <details class="panel" id="guide">
+        <summary>Step-by-step solution</summary>
+        <ol id="solution"></ol>
+      </details>
+    </div>
+    <aside class="panel run-log">
+      <h2>Operator log</h2>
+      <div id="run-stats"></div>
+      <div id="timeline" class="timeline"></div>
+      <button id="export" class="btn">Download practice log</button>
+      <p class="note" id="storage-note">Progress stays in this browser tab. Each level has a separate log.</p>
+    </aside>
+  </div>
 </section>
-
-
-<section id="labs" class="view"><div class="heading"><div><div class="eyebrow">DEFENSIVE TRAINING / CATALOG</div><h1>Practice before it matters.</h1><div class="sub">Selected scenarios from the release candidate catalog.</div></div><span class="pill">FICTIONAL SCENARIOS</span></div><div class="tabs">
+<section id="labs" class="view"><div class="heading"><div><div class="eyebrow">DEFENSIVE TRAINING / CATALOG</div><h1>Practice before it matters.</h1><div class="sub">Play the three browser simulations or explore the other scenario summaries.</div></div><span class="pill">FICTIONAL SCENARIOS</span></div><div class="tabs">
   <button class="filter active" onclick="filterLabs('All',this)">All scenarios</button>
   <button class="filter" onclick="filterLabs('Architecture',this)">Architecture</button>
   <button class="filter" onclick="filterLabs('SOC',this)">SOC</button>
@@ -67,6 +74,8 @@
 </section>
 
 </main></div>
+<script src="scenarios.js"></script>
+<script src="practice.js"></script>
 <script src="demo.js"></script>
 </body>
 </html>

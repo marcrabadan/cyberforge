@@ -1,5 +1,6 @@
 const labs = [['Broken Update','Architecture','Rollback and compensating controls.'],
   ['Zero Trust Migration','Architecture','Least-privilege continuity and architecture choices.'],
+  ['Black Horizon','SOC','Investigate an endpoint alert and restore checkout safely.'],
   ['Ghost Process','SOC','Investigate suspicious activity and choose defensive actions.'],
   ['The Human Factor','SOC','Review social engineering and response decisions.'],
   ['Critical Grid','Sector','Electric utility continuity and restoration authorization.'],
@@ -11,8 +12,12 @@ const byId = id => document.getElementById(id);
 const navigation = document.querySelectorAll('.nav');
 
 function renderView() {
-  const view = [...navigation].find(button => button.dataset.view === location.hash.slice(1))
-    ?.dataset.view ?? 'infra';
+  const route = location.hash.slice(1);
+  const scenario = scenarios.find(item => item.id === route);
+  const view = scenario ? 'incident' :
+    [...navigation].find(button => button.dataset.view === route)?.dataset.view ?? 'incident';
+  if (view === 'incident') practice.select(scenario);
+
   for (const section of document.querySelectorAll('.view')) {
     section.classList.toggle('active', section.id === view);
   }
@@ -25,7 +30,7 @@ function renderView() {
 }
 
 function show(view) {
-  location.hash = view;
+  location.hash = view === 'incident' ? practice.currentId() : view;
 }
 
 navigation.forEach(button => button.onclick = () => show(button.dataset.view));
@@ -54,50 +59,6 @@ function toggleFailure() {
   }
 }
 
-const initialIncident = byId('incident').cloneNode(true);
-const actions = new Set();
-
-byId('incident').addEventListener('click', event => {
-  if (event.target.id !== 'replay') return;
-  actions.clear();
-  byId('incident').replaceChildren(...initialIncident.cloneNode(true).children);
-  byId('running').textContent = '1';
-  document.querySelector('#incident .action').focus();
-});
-function decide(action) {
-  let message;
-  if (actions.has('recover')) return;
-  if (action === 'evidence') {
-    byId('evidence').textContent = 'Preserved';
-    message = 'Evidence preservation recorded.';
-  } else if (action === 'contain') {
-    byId('contain').textContent = 'Contained';
-    byId('exposure').textContent = 'Reduced';
-    message = 'Containment reduces simulated exposure.';
-  } else if (action === 'verify' && actions.has('evidence') && actions.has('contain')) {
-    byId('recovery').textContent = 'Verified';
-    message = 'Recovery prerequisites verified.';
-  } else if (action === 'recover' && actions.has('verify')) {
-    byId('recovery').textContent = 'Restored';
-    byId('exercise-status').textContent = 'SIMULATION COMPLETE';
-    byId('running').textContent = '0';
-    byId('replay').hidden = false;
-    message = 'Illustrative service recovery recorded.';
-    document.querySelectorAll('#incident .action').forEach(button => button.disabled = true);
-  }
-  if (message) actions.add(action);
-  else message = action === 'verify'
-    ? 'Preserve evidence and contain before verification.'
-    : 'Recovery blocked. Verify prerequisites first.';
-  byId('decisionnote').textContent = message;
-  const entry = document.createElement('div');
-  entry.className = 'time';
-  const label = document.createElement('small');
-  label.textContent = 'OPERATOR DECISION';
-  entry.append(label, message);
-  byId('timeline').prepend(entry);
-}
-
 function filterLabs(category, button) {
   document.querySelectorAll('.filter').forEach(item => {
     item.classList.toggle('active', item === button);
@@ -109,7 +70,7 @@ function filterLabs(category, button) {
       <div class="panel lab">
         <span class="category">${group}</span>
         <h2>${name}</h2><p>${description}</p>
-        <span class="tag">Defensive scenario</span>
+        ${practice.link(name)}
       </div>`).join('');
 }
 filterLabs('All', document.querySelector('.filter'));

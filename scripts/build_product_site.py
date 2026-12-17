@@ -1,10 +1,83 @@
 """Build the static product site and generate illustrative assets from its demo."""
+import json
 from pathlib import Path
 import shutil
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "_site"
+
+
+def check_practice(page, check_layout):
+    def choose(*labels):
+        for label in labels:
+            page.get_by_label(label).check()
+        page.get_by_role("button", name="Submit decision").click()
+        check_layout()
+
+    def enter(value):
+        page.get_by_role("textbox").fill(value)
+        choose()
+
+    def download():
+        with page.expect_download() as info:
+            page.locator("#export").click()
+        return json.loads(info.value.path().read_text())
+
+    def completed(name, count):
+        assert page.locator("#decision").inner_text() == "Practice complete"
+        assert page.locator("#solution li").count() == count
+        assert page.locator("#solution").is_visible()
+        report = download()
+        assert report["scenario"] == name and report["status"] == "Practice complete"
+        assert report["completedSteps"] == report["totalSteps"] == count
+        return report
+
+    page.locator("#hint").click()
+    choose("api-03")
+    assert "Held for review" in page.locator("#task").inner_text()
+    choose("api-02")
+    report = download()
+    assert report["completedSteps"] == 1 and report["status"] == "In progress"
+    assert report["guidanceUsed"] and report["retries"] == 1
+    page.reload()
+    page.get_by_label("Archive the snapshot").wait_for()
+    choose("Archive the snapshot")
+    choose("Drain api-02", "Move requests")
+    choose("Send a small share")
+    assert completed("Black Horizon", 4)["simulatedMinutes"] == 11
+
+    page.get_by_role("link", name="Next level").click()
+    for _ in range(6):
+        enter("wrong-revision")
+    assert download()["status"] == "Update required"
+    page.locator("#escalate").click()
+    enter("r42")
+    choose("Pause the rollout", "Capture r42")
+    choose("Route traffic back")
+    choose("Keep monitoring")
+    choose("Record recovery evidence")
+    report = completed("Broken Update", 5)
+    assert not report["guidanceUsed"] and report["retries"] == 6
+    assert "wrong-revision" not in json.dumps(report)
+
+    page.get_by_role("link", name="Next level").click()
+    choose("Hold B17", "Preserve the journal")
+    enter("T82")
+    page.locator("#levels a[href='#incident']").click()
+    page.locator("#replay").wait_for()
+    page.locator("#levels a[href='#broken-settlement']").click()
+    page.get_by_label("Whole euros").wait_for()
+    enter("250")
+    choose("Keep the hold")
+    choose("Record the receipt", "Verify four unique IDs")
+    choose("Quarantine the stale retry")
+    report = completed("Broken Settlement", 6)
+    assert report["retries"] == 0 and len(report["decisions"]) == 6
+    page.locator("#replay").click()
+    assert page.locator("#export").is_disabled()
+    assert page.locator("#response").is_visible()
+    assert page.locator("#levels a[href='#incident']").inner_text().endswith("Practice complete")
 
 
 def check_journey(browser, width):
@@ -33,6 +106,8 @@ def check_journey(browser, width):
     assert "4 available" in page.locator("output").inner_text()
 
     page.get_by_role("link", name="Explore demo").click()
+    page.locator("#incident").wait_for()
+    page.locator('[data-view="infra"]').click()
     page.locator("#infra").wait_for()
     check_layout()
     # Find the portal by its visible label independently of the simulation selector.
@@ -57,15 +132,9 @@ def check_journey(browser, width):
         check_layout()
         if view == "labs":
             page.get_by_role("button", name="SOC", exact=True).click()
-            assert page.locator(".lab .category").all_text_contents() == ["SOC", "SOC"]
+            assert page.locator(".lab .category").all_text_contents() == ["SOC"] * 3
 
-    page.get_by_role("button", name="Restore service").click()
-    assert "blocked" in page.locator("#decisionnote").inner_text()
-    for action in ("Preserve evidence", "Contain affected asset", "Verify recovery", "Restore service"):
-        page.get_by_role("button", name=action).click()
-    assert page.locator("#recovery").inner_text() == "Restored"
-    page.get_by_role("button", name="Restart exercise").click()
-    assert page.locator("#recovery").inner_text() == "Gated"
+    check_practice(page, check_layout)
     page.get_by_role("link", name="CyberForge home").click()
     page.locator("#home").wait_for()
     check_layout()
@@ -85,8 +154,6 @@ def main():
             page.goto((OUT / "demo.html").as_uri() + "#" + key)
             page.evaluate("document.fonts.ready")
             assert page.locator("#" + key).is_visible(), key
-            if key == "incident":
-                page.evaluate("decide('evidence');decide('contain')")
             assert not errors, errors
             page.screenshot(path=str(media / (name + ".png")))
             page.close()
