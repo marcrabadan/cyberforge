@@ -1,10 +1,453 @@
 """Build the static product site and generate illustrative assets from its demo."""
+import json
 from pathlib import Path
 import shutil
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "_site"
+
+
+def check_assessments(page, check_layout, width):
+    """Drive the public UI using an independent answer key, including a failed retake."""
+    tracks = {
+        "network": [
+            ("30", 1, [0, 2]), ("25", 2, [1, 3]),
+            (0, "2", [1, 2]), (3, "16", [0, 2]),
+        ],
+        "infrastructure": [
+            (2, 0, [1, 3]), ("0", 3, [0, 2]),
+            ("30", 1, [2, 3]), (2, "9", [0, 3]),
+        ],
+        "soc": [
+            (0, [1, 2], 3), ("7", [0, 3], 1),
+            ("25", 2, [1, 2]), (1, "420", [2, 3]),
+        ],
+    }
+    root = page.locator("#assessment")
+
+    def download(selector):
+        with page.expect_download() as info:
+            root.locator(selector).click()
+        return json.loads(info.value.path().read_text())
+
+    def answer(value):
+        if value is None:
+            root.locator("#skip-answer").click()
+            return
+        if isinstance(value, str):
+            root.get_by_role("textbox").fill(value)
+        else:
+            for index in value if isinstance(value, list) else [value]:
+                root.locator(".choice input").nth(index).check()
+        root.get_by_role("button", name="Lock answer").click()
+
+    def levels():
+        root.get_by_role("link", name="All levels").click()
+        root.locator(".case-list").wait_for()
+
+    root.wait_for()
+    check_layout()
+    for track, cases in tracks.items():
+        root.locator(f'[data-role="{track}"]').click()
+        assert root.locator(".case-list a").count() == 4
+        for level, answers in zip(("junior", "mid", "senior", "architect"), cases):
+            link = root.locator(f'a[href="#assessment/{track}/{level}"]')
+            link.click()
+            root.locator("#knowledge-response").wait_for()
+            check_layout()
+            if track == "network" and level == "junior":
+                answer("abc")
+                assert root.get_by_role("alert").inner_text()
+            answer(answers[0])
+            if track == "network" and level == "junior":
+                page.reload()
+                root.get_by_text("Decision 2 of 3").wait_for()
+            answer(answers[1])
+            answer(answers[2])
+            assert root.locator(".review, #download-case").count() == 0
+            if level == "junior":
+                levels()
+                partial = download("#download-role")
+                assert partial["status"] == "Incomplete" and partial["submitted"] == 0
+                assert partial["cases"][0]["locked"] == 3
+                assert all("review" not in item and "points" not in item for item in partial["cases"])
+                link.click()
+            root.locator("#submit-case").click()
+            assert root.locator(".review article").count() == 3
+            assert root.locator("#decision-title").inner_text() == "3 / 3 correct"
+            check_layout()
+            levels()
+            # Exercise each role at every width, with full coverage on desktop.
+            if width != 1440:
+                break
+        if width == 1440:
+            report = download("#download-role")
+            assert report["status"] == "All cases submitted" and report["submitted"] == 4
+            assert all(case["points"] == 3 and not case["criticalGaps"] for case in report["cases"])
+
+    root.locator('[data-role="network"]').click()
+    root.locator('a[href="#assessment/network/junior"]').click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    root.locator("#retake-case").click()
+    answer("30")
+    answer(None)
+    answer([0, 1, 2])
+    root.locator("#submit-case").click()
+    result = download("#download-case")
+    assert result["points"] == 1 and result["attempt"] == 2
+    assert result["criticalGaps"] == ["Choose a scoped repair"]
+    assert result["review"][1]["response"] == "Skipped"
+    assert result["role"] == "Network operator" and result["level"] == "Junior"
+    levels()
+
+
+def check_practice(page, check_layout):
+    def choose(*labels):
+        for label in labels:
+            page.get_by_label(label).check()
+        page.get_by_role("button", name="Submit decision").click()
+        check_layout()
+
+    def enter(value):
+        page.get_by_role("textbox").fill(value)
+        choose()
+
+    def download():
+        with page.expect_download() as info:
+            page.locator("#export").click()
+        return json.loads(info.value.path().read_text())
+
+    def completed(name, count):
+        assert page.locator("#decision").inner_text() == "Practice complete"
+        assert page.locator("#solution li").count() == count
+        assert page.locator("#solution").is_visible()
+        report = download()
+        assert report["scenario"] == name and report["status"] == "Practice complete"
+        assert report["completedSteps"] == report["totalSteps"] == count
+        return report
+
+    page.locator("#hint").click()
+    choose("api-03")
+    assert "Held for review" in page.locator("#task").inner_text()
+    choose("api-02")
+    report = download()
+    assert report["completedSteps"] == 1 and report["status"] == "In progress"
+    assert report["guidanceUsed"] and report["retries"] == 1
+    page.reload()
+    page.get_by_label("Archive the snapshot").wait_for()
+    choose("Archive the snapshot")
+    choose("Drain api-02", "Move requests")
+    choose("Send a small share")
+    assert completed("Black Horizon", 4)["simulatedMinutes"] == 11
+
+    page.get_by_role("link", name="Next level").click()
+    for _ in range(6):
+        enter("wrong-revision")
+    assert download()["status"] == "Update required"
+    page.locator("#escalate").click()
+    enter("r42")
+    choose("Pause the rollout", "Capture r42")
+    choose("Route traffic back")
+    choose("Keep monitoring")
+    choose("Record recovery evidence")
+    report = completed("Broken Update", 5)
+    assert not report["guidanceUsed"] and report["retries"] == 6
+    assert "wrong-revision" not in json.dumps(report)
+
+    page.get_by_role("link", name="Next level").click()
+    choose("Hold B17", "Preserve the journal")
+    enter("T82")
+    page.locator("#levels a[href='#incident']").click()
+    page.locator("#replay").wait_for()
+    page.locator("#levels a[href='#broken-settlement']").click()
+    page.get_by_label("Whole euros").wait_for()
+    enter("250")
+    choose("Keep the hold")
+    choose("Record the receipt", "Verify four unique IDs")
+    choose("Quarantine the stale retry")
+    report = completed("Broken Settlement", 6)
+    assert report["retries"] == 0 and len(report["decisions"]) == 6
+    page.locator("#replay").click()
+    assert page.locator("#export").is_disabled()
+    assert page.locator("#response").is_visible()
+    assert page.locator("#levels a[href='#incident']").inner_text().endswith("Practice complete")
+
+
+def check_operations(browser, width):
+    """Exercise all five static models from the homepage without a server or credentials."""
+    page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce", has_touch=width <= 390)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto((OUT / "index.html").as_uri())
+    page.get_by_role("link", name="Launch interactive labs").click()
+    expect(page.locator("#cases a")).to_have_count(5)
+    page.select_option("#role", "Network Operator")
+    expect(page.locator("#cases a")).to_have_count(1)
+    page.select_option("#difficulty", "Junior")
+    expect(page.locator("#cases")).to_contain_text("No lab")
+    page.click("#reset-filter")
+    page.evaluate("document.fonts.ready")
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    page.locator("#local-file").set_input_files({
+        "name":"demo.log", "mimeType":"text/plain",
+        "buffer": b"linux systemd stop\nOracle ORA-00020 <img src=oops>\npassword=fake-value",
+    })
+    expect(page.locator("#local-count")).to_contain_text("3 matching")
+    assert "fake-value" not in page.content() and not page.locator("#local-results img").count()
+    page.fill("#local-query","ora-")
+    expect(page.locator("#local-count")).to_contain_text("1 matching")
+    page.click("#clear-log")
+    assert "ORA-00020" not in page.locator("#local-results").text_content()
+    assert not requests
+
+    def layout():
+        assert not errors, errors
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, page.url)
+
+    layout()
+    rotation = [op + "-web-" + host for host in ("a","b") for op in ("snapshot","drain","patch","restart","check","join")]
+    paths = {
+        "account": ["bind","unlock"],
+        "patch": rotation,
+        "network":["vlan","arp","route","dns","scope"],
+        "friday":["limit","revert","unlock","reconcile","transaction"],
+        "crisis":["decision-" + str(i) for i in [0,1,1,0,1,1,0,0,1]],
+    }
+    for case, actions in paths.items():
+        page.locator(f'#cases a[href="#{case}"]').click()
+        page.locator("#work").wait_for()
+        layout()
+        page.click("#verify")
+        assert page.locator("#review").is_hidden()
+        if case == "account":
+            page.fill("#query", "4740")
+            assert "4625" not in page.locator("#events").text_content()
+            page.fill("#command","not-a-command")
+            page.press("#command","Enter")
+            expect(page.locator("#output")).to_contain_text("Unsupported")
+            page.fill("#command","history jsmith")
+            page.press("#command","Enter")
+            expect(page.locator("#output")).to_contain_text("v8")
+            page.click('[data-action="unlock"]')
+            expect(page.locator("#outcome")).to_contain_text("locked again")
+            page.click("#give-up")
+            expect(page.locator("#verdict")).to_contain_text("Incomplete")
+            page.click("#retry")
+        for button in page.locator("#reads button").all():
+            button.click()
+        if case == "network":
+            page.fill("#command", "iptables -S")
+            page.press("#command", "Enter")
+            expect(page.locator("#output")).to_contain_text("HTTPS denied")
+        for key in actions:
+            control = page.locator(f'[data-action="{key}"]')
+            if width <= 390:
+                control.tap()
+            else:
+                control.click()
+        page.fill("#notes","Evidence checked")
+        page.click("#verify")
+        expect(page.locator("#verdict")).to_have_text("Verified · 100/100")
+        assert page.locator("#solution li").count() >= 4
+        layout()
+        if width == 1440:
+            with page.expect_download() as downloaded:
+                page.click("#download")
+            report = json.loads(downloaded.value.path().read_text())
+            assert report["status"] == "Verified" and report["notes"] == "Evidence checked"
+            assert report["history"][-1]["label"] == "Verify recovery"
+        page.locator('a[href="#catalog"]').click()
+        page.locator("#catalog").wait_for()
+    assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    assert not errors, errors
+    page.close()
+
+
+
+def check_chaos(page, check_layout):
+    page.locator("#simulation").get_by_role("link", name="Survive the chaos").click()
+    page.locator("#sample").wait_for()
+    check_layout()
+    requests = []
+    def record(request):
+        requests.append(request.url)
+    page.on("request", record)
+
+    def upload(contents):
+        page.locator("#file").set_input_files({
+            "name": "local-only.csv", "mimeType": "text/csv", "buffer": contents,
+        })
+
+    for content, expected in [
+        (b"source_id,target_id\nsvc,<img>", "Row 2"),
+        (b"source_id,target_id\na,b\nb,a", "Circular"),
+        (b"source_id,target_id,relation_type,group\na,b,runs_on,ha", "groups"),
+        (b"x" * 65537, "64 KiB"),
+    ]:
+        upload(content)
+        expect(page.locator("#error")).to_contain_text(expected)
+        assert page.locator("#start").is_disabled()
+
+    upload(b'\xef\xbb\xbfsource_id,target_id,relation_type\r\n"store-42",api,depends_on\r\n'
+           b'api,db,runs_on\r\napi,net,connects_to\r\n')
+    page.locator("#map").wait_for()
+    assert page.locator("#service").input_value() == "store-42"
+    assert "1 informational" in page.locator("#summary").inner_text()
+    page.get_by_role("button", name="Inject fault db").click()
+    assert "1 direct fault · 2 blocked" in page.locator("#preview-status").inner_text()
+    page.get_by_role("button", name="Repair db").click()
+    assert "0 direct faults · 0 blocked" in page.locator("#preview-status").inner_text()
+    page.select_option("#level", "Mid")
+    page.get_by_role("button", name="Inject fault api").click()
+    page.click("#start-map")
+    assert "Blocked" in page.locator("#assets").inner_text()
+    page.get_by_role("button", name="Repair store-42").click()
+    assert "blocked" in page.locator("#log").inner_text()
+    page.get_by_role("button", name="Repair db").click()
+    page.get_by_role("button", name="Repair store-42").click()
+    assert page.locator("#solution").is_hidden()
+    page.click("#verify")
+    assert page.locator("#status").inner_text() == "Service verified"
+    assert "db" in page.locator("#steps li").first.inner_text()
+    check_layout()
+
+    page.click("#retry")
+    page.select_option("#level", "Architect")
+    page.select_option("#standby", "db")
+    page.click("#start")
+    page.get_by_role("button", name="Repair store-42").click()
+    page.click("#verify")
+    assert "2 of 2" in page.locator("#wave").text_content()
+    page.get_by_role("button", name="Repair api").click()
+    page.click("#verify")
+    assert page.locator("#status").inner_text() == "Service verified"
+    check_layout()
+    assert not requests, requests
+    page.remove_listener("request", record)
+    assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    page.click("#clear")
+    assert "store-42" not in page.content()
+    assert page.locator("#file").input_value() == ""
+    page.click("#sample")
+    page.select_option("#level", "Senior")
+    page.click("#start")
+    for _ in range(11):
+        page.click("#verify")
+    assert page.locator("#status").inner_text() == "Recovery incomplete"
+    assert page.locator("#solution").is_visible()
+    page.reload()
+    assert page.locator("#start").is_disabled()
+    assert "orders-db" not in page.content()
+    page.go_back()
+    page.locator("#home").wait_for()
+
+
+def check_journey(browser, width):
+    page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce", has_touch=width <= 390)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def check_layout():
+        page.evaluate("document.fonts.ready")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, page.url)
+        assert not errors, errors
+
+    page.goto((OUT / "index.html").as_uri())
+    assert "CyberForge" in page.title()
+    page.evaluate("Promise.all(Array.from(document.images, i => i.decode()))")
+    check_layout()
+    if width <= 900:
+        page.get_by_role("button", name="Menu").click()
+        assert page.locator("#links").is_visible()
+        page.keyboard.press("Escape")
+        assert not page.locator("#links").is_visible()
+
+    page.get_by_role("button", name="Simulate failure").click()
+    assert "3 affected" in page.locator("output").inner_text()
+    page.get_by_role("button", name="Restore database").click()
+    assert "4 available" in page.locator("output").inner_text()
+
+    check_chaos(page, check_layout)
+    page.get_by_role("link", name="Test your skills", exact=True).click()
+    check_assessments(page, check_layout, width)
+    page.locator('[data-view="infra"]').click()
+    page.locator("#infra").wait_for()
+    check_layout()
+    def node(asset):
+        return page.locator(f'#infra [data-asset="{asset}"]')
+
+    def check_counts(failed, blocked, available):
+        assert [int(page.locator("#" + key).inner_text()) for key in ("failed", "affected", "available")] == [failed, blocked, available]
+
+    # Check the portal independently of the failure control and impact summary.
+    portal = page.locator("#infra button").filter(has_text="portal")
+    assert portal.count() == 1
+    failure_color = portal.evaluate("el => getComputedStyle(el).backgroundColor")
+    check_counts(1, 3, 2)
+    page.click("#fail")
+    check_counts(0, 0, 6)
+    assert page.locator("#impactlist span").all_inner_texts() == ["Available"] * 3
+    assert "Available" in portal.text_content()
+    # The native buttons transition between colors. Wait for the rendered state.
+    expect(portal).to_have_css("background-color", "rgb(9, 38, 45)")
+    assert portal.evaluate("el => getComputedStyle(el).backgroundColor") != failure_color
+    if width <= 390:
+        node("orders-db").tap()
+    else:
+        node("orders-db").click()
+    check_counts(1, 3, 2)
+    assert page.locator("#impactlist span").all_inner_texts() == ["Blocked"] * 3
+    assert "Blocked" in portal.text_content()
+    expect(portal).to_have_css("background-color", failure_color)
+    node("replica").click()
+    check_counts(1, 0, 6)
+    assert "Reduced redundancy" in page.locator("#replica-status").inner_text()
+    node("replica").click()
+    check_counts(2, 3, 2)
+    node("edge-fw").press("Space")
+    check_counts(3, 3, 1)
+    node("orders-db").press("Enter")
+    check_counts(2, 3, 2)
+    assert "Waiting for edge-fw" in page.locator("#impactlist").inner_text()
+    page.uncheck("#redundancy")
+    check_counts(1, 3, 2)
+    node("edge-fw").click()
+    node("analyst-pc").click()
+    check_counts(1, 0, 5)
+    node("billing").click()
+    check_counts(2, 1, 3)
+    portal.click()
+    check_counts(3, 0, 3)
+    portal.click()
+    check_counts(2, 1, 3)
+    node("orders-api").click()
+    check_counts(3, 1, 2)
+    page.click("#fail")
+    check_counts(0, 0, 6)
+    assert page.locator("#paths path").count() == 5
+    assert page.locator("#infra").evaluate("el => el.scrollWidth <= el.clientWidth")
+    check_layout()
+    page.get_by_role("link", name="Try your own CSV").click()
+    page.locator("#browse").wait_for()
+    page.go_back()
+    page.locator("#infra").wait_for()
+
+    for view in ("overview", "intel", "labs", "incident"):
+        page.locator(f'[data-view="{view}"]').click()
+        page.locator("#" + view).wait_for()
+        check_layout()
+        if view == "labs":
+            page.get_by_role("button", name="SOC", exact=True).click()
+            assert page.locator(".lab .category").all_text_contents() == ["SOC"] * 3
+
+    check_practice(page, check_layout)
+    page.get_by_role("link", name="CyberForge home").click()
+    page.locator("#home").wait_for()
+    check_layout()
+    page.close()
+
 
 def main():
     shutil.copytree(ROOT / "website", OUT, dirs_exist_ok=True)
@@ -19,8 +462,6 @@ def main():
             page.goto((OUT / "demo.html").as_uri() + "#" + key)
             page.evaluate("document.fonts.ready")
             assert page.locator("#" + key).is_visible(), key
-            if key == "incident":
-                page.evaluate("decide('evidence');decide('contain')")
             assert not errors, errors
             page.screenshot(path=str(media / (name + ".png")))
             page.close()
@@ -29,14 +470,9 @@ def main():
         page.evaluate("document.fonts.ready")
         page.screenshot(path=str(media / "social-card.png"))
         page.close()
-        for width in (1440, 390):
-            page = browser.new_page(viewport={"width": width, "height": 900})
-            page.goto((OUT / "index.html").as_uri())
-            assert "CyberForge" in page.title()
-            assert page.locator('a[href="demo.html"]').count() >= 1
-            page.evaluate("Promise.all(Array.from(document.images, i => {i.loading = 'eager'; return i.decode()}))")
-            assert page.evaluate("Array.from(document.images).every(i => i.complete && i.naturalWidth > 0)")
-            page.close()
+        for width in (1440, 900, 390, 320):
+            check_operations(browser, width)
+            check_journey(browser, width)
         browser.close()
     print("Static site and illustrative assets built in", OUT)
 

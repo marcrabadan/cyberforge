@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Interactive Labs | CyberForge</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="labs.css">
+  <script defer src="operations.js"></script>
+  <script defer src="labs.js"></script>
+</head>
+<body>
+<header><nav class="wrap">
+  <a class="brand" id="home-link" href="index.html"><img width="30" height="34" src="mark.svg" alt="">CyberForge</a>
+  <a href="demo.html#infra">Infrastructure</a>
+  <a href="chaos.html">Import CSV</a>
+  <a href="demo.html#assessment">Assessment</a>
+</nav></header>
+<main class="wrap">
+  <section id="catalog">
+    <div class="kicker">Hands-on training / 01–05</div>
+    <h1 tabindex="-1" id="catalog-title">Interactive <span>Labs.</span></h1>
+    <p>Investigate an alert, make a change and prove the service recovered. All systems and logs are simulated. No account or installation required.</p>
+    <div class="row filters">
+      <label>Professional role<select id="role"><option value="">All roles</option></select></label>
+      <label>Difficulty<select id="difficulty"><option value="">All levels</option></select></label>
+      <button class="btn secondary" id="reset-filter">Show all</button>
+    </div>
+    <div id="cases"></div>
+    <section class="pane" id="reader">
+      <div class="kicker">Log analysis / Local file</div>
+      <h2>Explore your own logs</h2>
+      <p>Use anonymized UTF-8 .log or .txt files up to 256 KiB. Remove secrets first. Basic masking cannot detect every secret. This viewer never uploads or saves your file. Clear or leave the page to discard it. Files stay separate from scores and reports.</p>
+      <div class="row">
+        <input type="file" id="local-file" accept=".log,.txt" aria-label="Local text log" autocomplete="off">
+        <button class="btn secondary" id="clear-log">Clear log</button>
+      </div>
+      <label>Search lines<input id="local-query" type="search" autocomplete="off" spellcheck="false" placeholder="Hostname, error message or event ID"></label>
+      <p role="status" id="local-count"></p>
+      <pre id="local-results" hidden tabindex="0"></pre>
+    </section>
+  </section>
+  <section id="session" hidden>
+    <div class="row bar-tools">
+      <a href="#catalog">← All labs</a>
+      <button class="tool" id="restart">Restart</button>
+      <button class="tool" id="give-up">End &amp; show solution</button>
+    </div>
+    <div class="kicker" id="badge"></div>
+    <h1 tabindex="-1" id="case-title"></h1>
+    <p id="objective"></p>
+    <div id="stats"></div>
+    <div id="work">
+      <div class="row" id="notice">
+        <strong role="status" id="outcome"></strong>
+        <button class="btn" id="verify">Verify recovery</button>
+      </div>
+      <div class="workspace-grid">
+        <section class="pane">
+          <div class="kicker">01 / Investigate</div>
+          <h2>Log explorer</h2>
+          <input type="search" id="query" aria-label="Filter simulated events" placeholder="Search events, IDs or services" autocomplete="off">
+          <pre id="events" tabindex="0"></pre>
+          <h2>Simulation terminal</h2>
+          <p>Choose a command or type one from the list. Only these simulated reads are supported.</p>
+          <div class="row" id="reads"></div>
+          <div class="row">
+            <input id="command" aria-label="Simulated command" autocomplete="off" spellcheck="false" placeholder="help">
+            <button class="tool" id="execute">Run</button>
+          </div>
+          <pre id="output" role="status" tabindex="0">Ready. Type help to see available commands.</pre>
+        </section>
+        <section class="pane">
+          <div class="kicker">02 / Respond</div>
+          <h2 id="prompt"></h2>
+          <p id="action-result"></p>
+          <div id="choices"></div>
+          <label>Handover notes<textarea id="notes" rows="3" maxlength="1200" autocomplete="off" spellcheck="false" placeholder="Hypothesis, evidence and residual risk. No secrets."></textarea></label>
+          <p>Notes are included in your local report. This page discards your run when you leave.</p>
+        </section>
+      </div>
+    </div>
+    <section id="review" class="pane" hidden>
+      <div class="kicker">After-action review / Self-assessment</div>
+      <h2 id="verdict" tabindex="-1"></h2>
+      <p id="reason"></p>
+      <p id="grade"></p>
+      <p id="comparison"></p>
+      <h3>Reference solution</h3>
+      <ol id="solution"></ol>
+      <p id="handover"></p>
+      <div class="row">
+        <button class="btn" id="retry">Try again</button>
+        <button class="btn secondary" id="download">Export JSON</button>
+        <button class="btn secondary" id="print">Print / Save PDF</button>
+      </div>
+    </section>
+    <section class="pane" id="journal">
+      <h2>Action history</h2>
+      <p>Each distinct diagnostic read earns a share of 30 points. Recovery requires verification for 50 points. Make a change to earn up to 20 safety points. Deductions are shown below. Scores describe this practice run only.</p>
+      <ol id="history"></ol>
+    </section>
+  </section>
+</main>
+</body></html>

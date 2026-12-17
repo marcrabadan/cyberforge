@@ -1,0 +1,313 @@
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#e8eff9;font:16px Inter, sans-serif}
+button{font:inherit;cursor:pointer}
+.shell{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+.side{background:#070e1c;border-right:1px solid #25364a;padding:25px 18px;display:flex;flex-direction:column;gap:12px}
+.brand{font-size:23px;font-weight:800;letter-spacing:-.8px;display:flex;align-items:center;gap:10px}
+.eyebrow{font-size:12px;letter-spacing:1.9px;color:#8da2bb;font-weight:700}
+.nav{border:0;background:transparent;color:#9eb0c8;padding:12px;text-align:left;border-radius:8px}
+.nav.active{background:#0d2b45;color:var(--cyan);font-weight:700}
+.bottom{margin-top:auto;color:#8da2bb;font-size:12px;line-height:1.6}
+.workspace{padding:24px 32px}
+.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #25364a;padding-bottom:15px}
+.pill{font-size:12px;color:var(--cyan);border:1px solid #1d5171;background:#09233a;border-radius:20px;padding:5px 10px;font-weight:650}
+.sub{color:#9eb0c8;line-height:1.5}
+.heading{display:flex;justify-content:space-between;align-items:center;margin:20px 0 16px}
+.heading h1{font-size:34px;margin:5px 0;letter-spacing:-1px}
+.btn{border:1px solid #2b4959;background:#152b38;border-radius:8px;color:#b8f8ed;padding:10px 14px;font-weight:600}
+.btn.primary{background:var(--cyan);color:#082323;border-color:var(--cyan)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat,.panel{background:#0a1424;border:1px solid #26384d;border-radius:12px;padding:16px}
+.stat strong{font-size:29px;display:block;margin:7px 0 3px}
+.stat small{color:#9eb0c8}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.panel h3{font-size:16px;margin:0 0 6px}
+.label{font-size:12px;color:#9eb0c8;text-transform:uppercase;letter-spacing:1.2px;font-weight:600}
+.tag{border-radius:5px;background:#20354b;color:#b7cde3;padding:4px 8px;font-size:12px}
+.warn{color:#ffc479}
+.good{color:var(--cyan)}
+.bad{color:#ff8b89}
+.line{height:1px;background:#27384b;margin:14px 0}
+.entry{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #25364a}
+.entry:last-child{border:0}
+.foot{font-size:12px;color:#8296ac;margin-top:12px}
+.labs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.lab{min-height:162px}
+.lab .category{color:var(--cyan);font-size:12px;letter-spacing:1px;text-transform:uppercase}
+.lab h2{font-size:21px;margin:12px 0 5px}
+.lab p{font-size:14px;color:#a6bad1;line-height:1.5;min-height:40px}
+.tabs{display:flex;gap:8px;margin-bottom:15px}
+.filter{color:#a7bbd0;background:#142133;border:1px solid #2b3c52;border-radius:6px;padding:7px 12px;font-size:12px}
+.filter.active{color:var(--cyan);border-color:#1d8da9}
+.hidden{display:none!important}
+.bar{height:7px;background:#24374a;border-radius:9px;overflow:hidden;margin:6px 0 10px}
+.bar div{height:100%;background:var(--cyan)}
+.action{display:block;width:100%;margin:8px 0;text-align:left}
+.timeline{border-left:2px solid #375167;margin-left:5px;padding-left:14px}
+.time{margin:0 0 18px;position:relative;font-size:14px}
+.time:before{content:'';position:absolute;left:-20px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--cyan)}
+.time small{color:#7d95ae;display:block;margin-bottom:4px}
+svg text{font-family:system-ui,sans-serif}
+.view{display:none}
+.view.active{display:block}
+.note{font-size:12px;color:#8da2bb}
+.btn:disabled { opacity: .6; cursor: default }
+.shell .brand { margin: 0 0 10px }
+.btn { min-height: 43px; padding: 10px 15px }
+.btn.primary:hover { background: #9af4ff }
+.btn.action { display: block }
+.filter:hover, .nav:hover { color: white; background: #14324c }
+.filter { min-height: 42px; font-size: 14px }
+.stats { grid-template-columns: repeat(4, minmax(0,1fr)) }
+.stat strong { font: 700 clamp(21px, 2.2vw, 29px)/1.3 var(--display); letter-spacing: -.04em }
+.grid { grid-template-columns: minmax(0, 2fr) minmax(255px, 1fr) }
+.grid > *, .view, .workspace { min-width: 0 }
+.top, .heading, .entry, .tabs { gap: 14px; flex-wrap: wrap }
+.top, .heading { line-height: 1.6 }
+.pill { color: var(--cyan); border-radius: 6px }
+.nav, .sub, .stat small, .eyebrow, .note, .foot, .bottom { color: var(--muted) }
+.eyebrow { font-family: var(--mono) }
+.heading .eyebrow { color: var(--cyan) }
+.panel h2, .label { letter-spacing: .01em }
+.heading h1 { font-size: clamp(29px, 3vw, 42px); letter-spacing: -.05em; line-height: 1.1 }
+.action { line-height: 1.5 }
+@media (max-width: 1150px) {
+  .grid { grid-template-columns: 1fr }
+  .labs, .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 900px) {
+  .shell { display: block }
+  .side { flex-direction: row; flex-wrap: wrap; padding: 15px 20px; border-bottom: 1px solid var(--line); gap: 4px }
+  .brand { flex: 0 0 100% }
+  .bottom, .side > .eyebrow, .top .eyebrow { display: none }
+  .workspace { padding: 20px }
+  .nav { font-size: 14px; padding: 11px 9px }
+  .entry { gap: 8px }
+}
+@media (max-width: 600px) {
+  .workspace { padding: 16px }
+  .side { padding: 12px }
+  .stats { gap: 8px }
+  .stat { padding: 12px 10px; overflow-wrap: anywhere }
+  .labs { grid-template-columns: 1fr }
+  .tabs { gap: 7px }
+  .panel h2 .tag { display: block; float: none !important; margin: 8px 0 }
+}
+
+/* Operator practice */
+#levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
+#levels a { display: grid; gap: 5px; background: #0a1424; border: 1px solid #273851; border-radius: 10px; padding: 16px }
+#levels a:hover, #levels a[aria-current] { border-color: var(--cyan); background: linear-gradient(120deg, #0d3148, #08172e) }
+#levels span { color: var(--cyan); font: 700 12px var(--mono); letter-spacing: 1px; text-transform: uppercase }
+#levels strong { font: 700 21px/1.2 var(--display); letter-spacing: -.5px }
+#levels small, #solution small { color: var(--muted); font-size: 13px }
+#brief { margin: 20px 0; color: #b6c8de; line-height: 1.6 }
+#brief strong { color: white }
+#brief progress { display: block; width: 100%; height: 7px; margin-top: 12px; accent-color: var(--cyan) }
+.exercise-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(275px, 1fr); align-items: start; gap: 16px }
+#incident .panel { padding: clamp(16px, 1.65vw, 26px) }
+#incident h2 { font-size: 21px; letter-spacing: -.5px }
+#decision { scroll-margin-block: 20px }
+#decision:focus { outline: none }
+#task { scroll-margin-block: 12px }
+#task p, #solution p { line-height: 1.6; margin: 7px 0 12px }
+#task .feedback { font-size: 15px; line-height: 1.5; margin: 12px 0 }
+.signal { background: #040c18; border-left: 2px solid #1cbddd; padding: 15px; margin: 16px 0 22px; color: #d3e6fb; font: 14px/1.6 var(--mono); overflow-wrap: anywhere }
+.signal .eyebrow { color: var(--cyan); margin-bottom: 6px; text-transform: uppercase }
+.signal > div + div { margin-block: 4px; white-space: pre-wrap }
+:is(#response, #knowledge-response) fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+:is(#response, #knowledge-response) legend { font: 700 18px/1.4 var(--display); padding: 0 0 10px }
+.choice, :is(#response, #knowledge-response) input[type=text] { display: flex; gap: 11px; width: 100%; color: var(--text); border: 1px solid #2b415c; border-radius: 7px; background: #101f33; padding: 12px 14px; margin: 6px 0; cursor: pointer; font: 15px/1.5 Inter, sans-serif }
+.choice:has(:checked), .choice:hover { border-color: var(--cyan); background: #103449 }
+.choice input { flex: none; width: 17px; height: 17px; margin: 2px 0; accent-color: var(--cyan) }
+:is(#response, #knowledge-response) input[type=text] { cursor: text; font-size: 16px }
+#selection-error { color: #ffb79f }
+.controls { display: flex; gap: 12px; margin-top: 14px; flex-wrap: wrap }
+#guide { margin-top: 14px }
+#guide summary { color: var(--cyan); cursor: pointer; font: 700 17px var(--display) }
+#solution { padding-left: 24px; line-height: 1.5 }
+#solution li { padding: 14px 0; border-top: 1px solid var(--line) }
+#solution li::marker { color: var(--cyan) }
+#run-stats { font-size: 14px; color: var(--muted) }
+#run-stats b { color: var(--text) }
+#incident .note { font-size: 13px; line-height: 1.55 }
+#timeline { margin-block: 24px; max-height: 295px; overflow: auto; line-height: 1.5 }
+#timeline .time small { color: var(--cyan); font-family: var(--mono); font-size: 12px }
+#timeline .time::before { left: -14px; width: 5px; height: 5px }
+#export { width: 100% }
+.lab .btn { font-size: 14px }
+@media (max-width: 1040px) {
+  .exercise-grid { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 700px) {
+  #levels { grid-template-columns: 1fr; gap: 7px }
+  #levels a { padding: 10px 12px; grid-template-columns: 1fr auto; align-items: center }
+  #levels span { font-size: 12px }
+  #levels strong { font-size: 16px; grid-column: 1 }
+  #levels small { grid-row: 1 / 3; grid-column: 2; max-width: 100px; line-height: 1.4 }
+  #incident .heading { gap: 8px }
+  #incident .heading h1 { font-size: 25px }
+  #task .signal { font-size: 13px; padding: 10px; line-height: 1.5 }
+  #task .signal > div { margin-block: 7px }
+  #task .controls { gap: 7px }
+  #task .btn { font-size: 14px; padding: 10px }
+}
+#incident { scroll-margin-top: 240px }
+#task .feedback { overflow-wrap: anywhere }
+
+/* Role-specific knowledge checks */
+#assessment { max-width: 1240px; scroll-margin-top: 340px }
+#assessment .heading { margin-block: 30px }
+#assessment .heading .sub { margin-top: 10px }
+#assessment .panel { padding: clamp(18px, 2vw, 32px) }
+#assessment p { line-height: 1.55; margin: 8px 0 }
+#assessment h2 { font-size: 20px; letter-spacing: -.03em }
+#assessment .note { margin-block: 18px; font-size: 13px }
+.role-options { display: flex; border-bottom: 1px solid #26384d; gap: 24px }
+.role-options button {
+  padding: 14px 6px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  font: 700 17px/1.3 var(--display);
+}
+.role-options button[aria-pressed=true] { border-color: var(--cyan); color: var(--cyan) }
+.role-options button:hover { color: white }
+.case-list { display: grid; gap: 10px; margin: 24px 0 }
+.case-list a {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 150px 1fr auto 108px;
+  gap: 20px;
+  padding: 19px 24px;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #0d203b, #0a1424 44%);
+  border: 1px solid #223653;
+  color: var(--muted);
+  font-size: 14px;
+}
+.case-list a:hover { border-color: var(--cyan); background-color: #11233d }
+.case-list h2 { color: var(--text); margin-bottom: 6px }
+.case-list small { font-size: 13px }
+.case-list strong { justify-self: end; color: var(--cyan); font: 700 16px var(--display) }
+.rank { display: flex; gap: 14px; align-items: center; color: #e7f2ff; font: 700 16px var(--display) }
+.rank i { display: flex; width: 28px; align-items: end; gap: 3px }
+.rank b { background: var(--cyan); width: 4px; height: 7px; border-radius: 1px }
+.rank b:nth-child(2) { height: 12px }
+.rank b:nth-child(3) { height: 17px }
+.rank b:nth-child(4) { height: 22px }
+.rules, .assessment-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; align-items: start }
+.rules { grid-template-columns: 1.55fr 1fr; gap: 38px; font-size: 15px }
+.rules a { margin-top: 8px }
+#assessment .signal { margin-bottom: 0 }
+#assessment .signal > div + div { margin-block: 11px }
+#assessment legend { margin-top: 14px; font-size: 21px }
+#assessment fieldset { margin-block: 16px }
+#assessment .choice { margin-bottom: 10px }
+#assessment [role=alert], #assessment .warn { color: #ffcd8e }
+#assessment .controls { margin-block: 14px }
+#decision-title:focus { outline: none }
+#decision-title { scroll-margin-block: 48px }
+#assessment .locked, .review article { padding-block: 16px; border-top: 1px solid var(--line); line-height: 1.5 }
+#assessment .review article { padding: 18px 0; margin-top: 16px }
+.review h3 { margin-top: 8px }
+.review b { color: var(--text) }
+#assessment .result { margin-bottom: 18px; display: flex; justify-content: space-between; gap: 18px; align-items: center; flex-wrap: wrap }
+#assessment .result h2 { font-size: 34px; margin-top: 8px }
+@media (max-width: 1120px) {
+  .case-list a { grid-template-columns: 124px 1fr 100px; gap: 8px; padding: 16px }
+  .case-list small { grid-column: 2 }
+  .case-list strong { grid-column: 3; grid-row: 1 / 3 }
+  .assessment-grid { grid-template-columns: 100% }
+  .role-options { gap: 14px }
+}
+@media (max-width: 720px) {
+  .role-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px }
+  .role-options button { font-size: 14px; padding: 12px 0; overflow-wrap: anywhere }
+  .case-list a { grid-template-columns: 1fr auto; padding: 17px }
+  .case-list a > div { grid-column: 1 / 3; grid-row: 2 }
+  .case-list strong { grid-row: 1; grid-column: 2; font-size: 14px }
+  .case-list small { grid-column: 1 / 3 }
+  .rules { grid-template-columns: 100%; gap: 16px }
+  #assessment .heading { margin: 24px 0 12px }
+  #assessment .result h2 { font-size: 28px }
+}
+@media (max-width: 410px) {
+  .role-options { grid-template-columns: 1fr; gap: 4px }
+  .role-options button { border: 1px solid #223653; border-radius: 7px }
+  .role-options button[aria-pressed=true] { background: #0c253b }
+}
+
+.workspace-label { margin-top: 22px }
+.nav:hover { color: var(--cyan) }
+
+/* Interactive infrastructure */
+#infra .panel { min-width: 0 }
+#infra .panel p { margin: 8px 0 16px; font-size: 14px }
+.map-tools { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px }
+.map-tools h2 { margin: 0 }
+#infra .btn:not(.primary):enabled:hover { background: #204459; color: white }
+.topology {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-areas: "fw fw db db backup backup" "api api api pc pc pc" "bill bill bill web web web";
+  gap: 54px 12px;
+  padding: 22px 0;
+  margin: 16px 0;
+  background: radial-gradient(#233950 1px, transparent 1px) center / 16px 16px;
+}
+#connections { position: absolute; width: 100%; height: 100%; inset: 0; pointer-events: none; stroke: #87a7ca }
+.topology button {
+  position: relative;
+  width: 100%;
+  max-width: 170px;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 3px;
+  color: #60e7cf;
+  background: #09262d;
+  border: 1px solid currentColor;
+  border-radius: 11px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+.topology strong { color: white }
+.topology span { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .04em }
+.topology small { padding: 4px 10px; font-size: 12px; color: #e7f2ff; background: #ffffff12; border-radius: 5px }
+.topology button[data-state=Failed] { color: #ff9398; background: #381d2d }
+.topology button[data-state=Blocked] { color: #ffc479; background: #30271f }
+.topology button[data-state=extra] { color: var(--muted); background: #101f33; border-style: dashed }
+.topology button:hover, .topology button:focus-visible { box-shadow: 0 0 18px #65d8ff36; border-color: white }
+.topology button:active { background: #204360 }
+[data-asset=edge-fw] { grid-area: fw }
+[data-asset=orders-db] { grid-area: db }
+[data-asset=replica] { grid-area: backup }
+[data-asset=analyst-pc] { grid-area: pc }
+[data-asset=orders-api] { grid-area: api }
+[data-asset=billing] { grid-area: bill }
+[data-asset=portal] { grid-area: web }
+#impactlist .entry { gap: 6px; font-size: 14px }
+#impactlist small { flex: 1 1 100%; color: var(--muted); line-height: 1.5 }
+.replica-control { display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 44px; font-size: 15px }
+.replica-control input { width: 21px; height: 21px; margin: 0; accent-color: var(--cyan) }
+@media (max-width: 520px) {
+  #infra .panel { padding: 12px }
+  #infra .heading h1 { font-size: 28px }
+  #infra .label { font-size: 11px; letter-spacing: .6px }
+  #infra .stat strong { margin: 3px 0 0 }
+  .topology {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "db backup" "fw api" "pc bill" ". web";
+    gap: 30px 26px;
+    margin: 10px 0;
+    padding: 8px 0;
+  }
+  .topology button { padding: 9px 2px; font-size: 14px; gap: 4px }
+  .topology small { padding: 3px 6px }
+}

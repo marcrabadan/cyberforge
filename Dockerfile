@@ -10,6 +10,7 @@ WORKDIR /app
 COPY requirements.txt requirements-constraints.txt ./
 RUN pip install --no-cache-dir --only-binary=:all: -r requirements.txt && pip check
 COPY cyberforge cyberforge
+COPY website website
 RUN addgroup -S -g 10001 app && adduser -S -D -u 10001 -G app app && mkdir -p /data && chown 10001:10001 /data
 USER 10001
 # No database default: CYBERFORGE_DATABASE_URL (PostgreSQL) is required at runtime.

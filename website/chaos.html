@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Survive the chaos | CyberForge</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="chaos.css">
+  <script defer src="chaos.js"></script>
+</head>
+<body>
+<header>
+  <nav class="wrap">
+    <a class="brand" href="demo.html"><img width="30" height="34" src="mark.svg" alt="">CyberForge</a>
+    <a href="demo.html#assessment">Operator assessment ↗</a>
+  </nav>
+</header>
+<main class="wrap">
+  <div class="kicker">Recovery drill / Simulation</div>
+  <h1>Survive the <span>chaos.</span></h1>
+  <p class="lead">An outage hits your infrastructure. Trace the failures, repair dependencies and verify your service before time runs out. Only your actions advance the clock.</p>
+  <div class="privacy">
+    <p id="privacy"><strong>In memory only.</strong> This drill never uploads or saves your CSV or results. Clear, reload or leave this page to discard them. Use anonymous IDs without secrets. Regular project imports in the installed app are saved.</p>
+    <button class="btn secondary" id="clear" hidden>Clear data</button>
+  </div>
+  <section id="setup">
+    <div class="pane">
+      <div class="kicker">01 / Topology</div>
+      <h2>Bring your own infrastructure</h2>
+      <p>Choose a relationships CSV or try the fictional orders platform.</p>
+      <div class="row">
+        <button class="btn" id="sample">Use example</button>
+        <button class="btn secondary" id="browse" aria-describedby="privacy">Import CSV</button>
+        <input hidden id="file" type="file" accept=".csv,text/csv" autocomplete="off">
+      </div>
+      <p role="alert" id="error"></p>
+      <details>
+        <summary>CSV format and limits</summary>
+        <pre>source_id,target_id
+portal,api
+api,db
+db,volume</pre>
+        <p>Each source requires its target. Use UTF-8, up to 64 KiB, 50 assets and 200 rows. IDs start with a letter or digit and use up to 48 letters, digits, dots, underscores or hyphens.</p>
+        <p>Optional columns in order are <code>relation_type</code> and <code>group</code>. Use depends_on, runs_on or attached_to. The drill skips hosts and connects_to. Leave groups empty. Use the full app for redundancy or cycles.</p>
+      </details>
+    </div>
+    <div class="pane" id="config">
+      <div class="kicker">02 / Mission</div>
+      <h2>Protect a service</h2>
+      <p id="summary" role="status">Load a model to select a service.</p>
+      <fieldset disabled id="options">
+        <label>Service to recover<select id="service" autocomplete="off"></select></label>
+        <label>Operator level<select id="level" autocomplete="off">
+          <option>Junior</option><option>Mid</option><option>Senior</option><option>Architect</option>
+        </select></label>
+        <label id="design" hidden>Standby for<select id="standby" autocomplete="off"></select></label>
+        <p id="brief"></p>
+        <button class="btn" id="start">Start chaos</button>
+      </fieldset>
+    </div>
+  </section>
+  <section id="mission" hidden>
+    <div class="pane">
+      <div class="kicker" id="wave"></div>
+      <h2 id="status" tabindex="-1" aria-live="polite"></h2>
+      <p id="message" role="status"></p>
+      <div class="row">
+        <button class="btn" id="verify">Verify service</button>
+        <button class="btn secondary" id="retry">Change mission</button>
+      </div>
+    </div>
+    <div class="pane">
+      <h2>Incident log</h2>
+      <ol id="log" reversed></ol>
+    </div>
+  </section>
+  <section class="pane" id="solution" hidden>
+    <div class="kicker">Debrief</div>
+    <h2>Step-by-step recovery</h2>
+    <ol id="steps"></ol>
+  </section>
+  <section class="pane" id="map" hidden>
+    <div class="kicker">Dependency map / selected service</div>
+    <h2 id="target"></h2>
+    <div id="explore">
+      <p>Try failures before the drill. Inject a fault on any asset and see which services it blocks. Starting the timed drill clears these practice faults.</p>
+      <div class="row">
+        <strong role="status" id="preview-status"></strong>
+        <button id="restore" class="btn secondary">Restore all</button>
+        <button class="btn" id="start-map">Start timed drill</button>
+      </div>
+    </div>
+    <p id="costs">Repair a fault in 2 minutes. A blocked repair or a service check costs 1 minute. Blocked services recover automatically once all prerequisites are healthy.</p>
+    <div id="assets"></div>
+  </section>
+</main>
+</body>
+</html>

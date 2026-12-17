@@ -10,7 +10,8 @@ export CYBERFORGE_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsaf
 # 1. Static runtime properties, with no network.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python "$image" -c '
 import os, re, shutil, ssl, psycopg, cryptography, yaml
-from cyberforge.api import app
+from cyberforge.api import app, TRAINING, TRAINING_ASSETS
+assert all((TRAINING / asset).is_file() for asset in TRAINING_ASSETS)
 assert os.getuid() == 10001
 assert ssl.create_default_context().cert_store_stats()["x509_ca"] > 0
 assert app.title
@@ -56,11 +57,17 @@ cleanup() {
 trap cleanup EXIT
 docker network create "$net" >/dev/null
 pg=$(docker run -d --network "$net" --network-alias db --env POSTGRES_USER=cyberforge --env POSTGRES_DB=cyberforge --env POSTGRES_PASSWORD="$password" "$postgres_image")
+# The temporary initialization server accepts socket connections before
+# shutting down. Wait for the final TCP listener used by the app.
 for i in $(seq 1 60); do
-  if docker exec "$pg" pg_isready -U cyberforge -d cyberforge >/dev/null 2>&1; then break; fi
+  if docker exec "$pg" pg_isready -h 127.0.0.1 -p 5432 -U cyberforge -d cyberforge >/dev/null 2>&1; then break; fi
+  if [[ "$i" == 60 ]]; then
+    echo "FAIL: PostgreSQL did not accept TCP connections within 60 probes" >&2
+    docker logs "$pg" >&2 || true
+    exit 1
+  fi
   sleep 1
 done
-docker exec "$pg" pg_isready -U cyberforge -d cyberforge >/dev/null
 export CYBERFORGE_DATABASE_URL="postgresql://cyberforge:$password@db:5432/cyberforge"
 cid=$(docker run -d --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid --publish 127.0.0.1::8000 --env CYBERFORGE_TOKEN --env CYBERFORGE_DATABASE_URL --env CYBERFORGE_LAB_MODE=local "$image")
 address=$(docker port "$cid" 8000/tcp)

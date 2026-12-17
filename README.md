@@ -65,6 +65,16 @@ uvicorn cyberforge.api:app --host 127.0.0.1 --port 8000
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000), paste the generated token into the operator token field and connect. Keep the token private. The development profile is for loopback or a trusted local environment only.
 
+### Interactive Labs
+
+Choose **Exercises → Interactive Labs** or run the [standalone website](docs/product-website.md). Investigate a Windows lockout, patch two servers, fix a network path, diagnose a checkout regression or coordinate a two-site incident. Each simulation includes a practice score, replay and a worked solution. See the [training coverage and remaining phases](docs/roadmap/operaciones/README.md).
+
+### Try a private recovery drill
+
+Open **Exercises → Survive the chaos** or [run the standalone drill](docs/product-website.md). Choose the example or load a small, anonymized [relationships CSV](cyberforge/static/samples/relationships.csv). Pick a service and a level from Junior to Architect. Restore prerequisites first and verify the service after every wave. Review the solution when the run ends.
+
+The drill uses only page memory. It never uploads or saves the CSV or results. Clear, reload or leave to discard them. Regular project imports and project exercises are saved. **Operator assessment** and **Guided practice** keep separate progress in their browser tab and offer local downloads. None of these browser drills contributes to governance reports.
+
 ### Try your first exercise
 
 1. Sign in and create a project. Home shows a five-step path and the next step to take.

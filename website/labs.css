@@ -1,0 +1,62 @@
+html { scroll-behavior: auto }
+.wrap { width: min(91%, 1170px) }
+nav, .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
+nav { padding: 18px 0; gap: 12px 24px; font-size: 14px }
+nav .brand { margin-right: auto }
+nav a:hover, .bar-tools a, h1 span, #cases strong, .read, #grade { color: var(--cyan) }
+main { padding: clamp(24px, 4vw, 56px) 0 }
+main h1 { font-size: clamp(36px, 5.3vw, 74px); line-height: 1.06; margin: 18px 0 }
+main h2 { font-size: clamp(21px, 2.4vw, 30px); letter-spacing: -.035em; margin: 12px 0 }
+main h3 { font-size: 20px; margin-top: 20px }
+main h1:focus, #verdict:focus { outline: none }
+p, li { color: #b6c6d9; margin: 8px 0 16px; max-width: 80ch }
+small, #cases b { color: var(--cyan); font: 600 13px/1.5 var(--mono); letter-spacing: .04em }
+small { text-transform: uppercase }
+.filters { margin: 26px 0; align-items: end }
+.filters label, .row input { flex: 1 1 210px; min-width: 0 }
+label { display: block; color: #c8d6ed; font-size: 14px; font-weight: 600 }
+input, select, textarea, .tool { background: #060e1e; color: var(--text); font: 15px/1.4 Inter, sans-serif; border: 1px solid #354c69; padding: 11px 12px; border-radius: 8px; width: 100%; min-height: 46px }
+label input, label select, textarea { margin-top: 6px; font-size: 16px }
+.btn { min-height: 46px; text-align: center }
+.tool { width: auto; text-align: left; background: #11233d; font-weight: 550; overflow-wrap: anywhere }
+.tool:hover, .tool.read { border-color: var(--cyan); background: #0c303f }
+#cases, .workspace-grid, #stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+.pane, #stats div { background: #091424; border: 1px solid #243955; padding: clamp(15px,2vw,28px); border-radius: 14px; overflow-wrap: anywhere; min-width: 0 }
+#cases a { display: flex; flex-direction: column; background: linear-gradient(120deg, #0d1d35, #081222) }
+#cases a:hover { border-color: var(--cyan) }
+#cases b { color: #c5d5ef }
+#cases strong { margin-top: auto }
+#reader, #journal, #reader label, #review .row, #notes { margin-top: 20px }
+.bar-tools { margin-bottom: 24px }
+.bar-tools a { margin-right: auto }
+#stats { grid-template-columns: repeat(auto-fit,minmax(min(185px,100%),1fr)); gap: 10px; margin: 20px 0 14px }
+#stats div { padding: 12px 16px }
+#stats strong { display: block; margin-top: 4px }
+#notice { justify-content: space-between; background: #0c2636; border-left: 3px solid var(--cyan); padding: 12px 16px; margin-bottom: 16px }
+#notice strong { flex: 1 1 300px; font-size: 15px }
+#reads, #choices { gap: 8px; margin: 16px 0 }
+#reads button { font: 14px/1.25 var(--mono); color: #c1e9ff; padding: 8px 10px }
+#reads .read::before { content: '✓ '; color: var(--cyan) }
+#choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(182px, 100%),1fr)) }
+#session[data-case=crisis] #choices { grid-template-columns: 1fr }
+#choices button:active { background: #186c87 }
+pre { background: #040a14; padding: 15px; color: #a7f5de; font: 14px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 260px; border-radius: 8px }
+#events { max-height: 180px }
+#history strong { color: #ffb387 }
+#history b { color: var(--text) }
+#history div, #handover { white-space: pre-wrap }
+ol { padding-left: 23px }
+@media (max-width: 800px) {
+  #cases, .workspace-grid { grid-template-columns: minmax(0,1fr) }
+  #stats { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  #stats div { padding: 10px; font-size: 14px }
+  nav .brand { width: 100% }
+  .bar-tools a { width: 100% }
+  .tool, .bar-tools { font-size: 14px }
+}
+@media print {
+  header, #work, .bar-tools, #review .row { display: none }
+  body, .pane, #stats div { background: white; color: black }
+  main * { color: black !important }
+  li { break-inside: avoid }
+}
