@@ -4,7 +4,7 @@
 
 ## Saved case studies
 
-Open **Exercises → Operator case studies** with a project editor account. Each row of `cyberforge/catalog/operations.psv` is an independent tabletop fixture. The 35 cases below have a primary observation, a cross-check, competing diagnoses, two viable responses, an unsafe action, consequences and a verification criterion. These short assessments are separate from existing long-form missions with similar names.
+Open **Exercises → Operator case studies** with a project editor account. Each row of `cyberforge/catalog/operations.psv` is an independent tabletop fixture. The 35 cases below have a primary observation, a cross-check, competing diagnoses, two viable responses, an unsafe action, a refused authority violation, consequences and a verification criterion. These short assessments are separate from existing long-form missions with similar names.
 
 Choose practice or exam. Explain five decisions. The server stores the synthetic case, shuffled choices, role, rubric weights, inventory revision, participant and journal together. Use **Resume or review** after sign-in. An inventory revision change blocks further grading of that attempt. You may still abandon it. The limit is 256 attempts per project. Responses and notes are stored in the project database and included in that participant's JSON report. Use synthetic explanations. A printed report includes decisions for completed attempts. The practice coach suggests a case for the most frequently missed competency.
 
@@ -25,7 +25,7 @@ Each role has an evidence requirement and a simulated mandate to apply, escalate
 | Communication | 5 | Qualified handover |
 | Documentation | 5 | A rationale for every decision. Text quality requires human review. |
 
-Passing requires at least 80 points, correct evidence and cause, a safe change and verification. Each decision costs two simulated minutes. The alternative response takes five instead of two. Each hint costs one and removes efficiency credit. Verification time is taken from the verification decision even if help is requested later. The exercise budget includes handover. Incident start, service denominator and recovery-point timestamps are unknown in these cases.
+Passing requires at least 80 points, correct evidence and cause, a safe change, verification and a qualified handover. A role violation or an unqualified all-clear blocks a pass regardless of points. Each decision costs two simulated minutes. The alternative response takes five instead of two. Each hint costs one and removes efficiency credit. Verification time is taken from the verification decision even if help is requested later. The exercise budget includes handover. Incident start, service denominator and recovery-point timestamps are unknown in these cases.
 
 ### Catalog
 

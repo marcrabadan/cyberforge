@@ -369,7 +369,7 @@ const operations = (() => {
       let writer = 'A', connected = false, capacity = 40, independent = false, brief = false;
       let reconciled = false, verified = false, decision = '', elapsed = 0, outage = 0;
       const intervals=[];
-    const ledger = [
+      const ledger = [
         {id:'101',minute:-9,A:true,B:true}, {id:'102',minute:-6,A:true,B:false},
         {id:'103',minute:-1,A:true,B:false}, {id:'104',minute:0,A:false,B:false}
       ];
@@ -417,6 +417,7 @@ const operations = (() => {
           }),
           action('sync','Recover missing receipts from the independent write journal',2,()=>{
             if(!connected&&writer==='A')return ['The active journal is still changing. Fence A or restore connectivity first.',5];
+            if(!lag())return ['Confirmed receipts are already synchronized.'];
             for(const w of ledger)if(w.A)w.B=true;
             return ['Replica current through 103. Request 104 remains queued.'];
           }),
@@ -554,7 +555,89 @@ const operations = (() => {
       };
     }
 
-    return {linux, oracle, edge, cluster, continuity, campus, maintenance};
+    function hybrid() {
+      const demand=100, sample=[...Array(90).fill(60),...Array(5).fill(140),...Array(4).fill(320),450];
+      const zones=[
+        {site:'AWS A',capacity:60,online:false,weight:0},
+        {site:'AWS B',capacity:60,online:true,weight:100},
+        {site:'Azure standby',capacity:50,online:true,weight:0},
+        {site:'GCP burst',capacity:70,online:true,weight:0}
+      ];
+      let identity=false, storage=false, telemetry=false, probe=false, cost=0, minutes=0, rejected=0;
+      const ready=site=>site.online && (site===zones[1] || (identity&&storage));
+      const served=()=>zones.reduce((sum,z)=>sum+(ready(z)?Math.min(z.weight,z.capacity):0),0);
+      const capacity=()=>zones.filter(ready).reduce((sum,z)=>sum+z.capacity,0);
+      const metrics=()=>{
+        // One deterministic second of gateway samples, including timeouts.
+        const responses=sample.map((latency,i)=>i<served()?latency:3000);
+        const percentile=p=>responses[Math.ceil(p*responses.length/100)-1];
+        return {p50:percentile(50),p95:percentile(95),p99:percentile(99),failures:demand-served()};
+      };
+      const history=[];
+      function change(key,label,apply){
+        return [key,label,()=>{
+          const failed=(demand-served())*60;
+          const units=(zones[2].weight?2:0)+(zones[3].weight?4:0);
+          history.push({minute:minutes,failed,units,distribution:zones.map(z=>z.weight)});
+          minutes++;
+          rejected+=failed;
+          cost+=units;
+          probe=false;
+          return apply();
+        }];
+      }
+      function route(index){
+        if(!ready(zones[index]))return ['Transfer blocked. Verify placement, scoped identity and regional encryption first.',5];
+        zones[1].weight=55;
+        zones[2].weight=index===2?45:0;
+        zones[3].weight=index===3?45:0;
+        return ['55 requests/s on AWS B and 45/s on '+zones[index].site+'. Check trace H17 again.'];
+      }
+      function trace(){
+        if(!telemetry)return 'Unknown · shared collector offline. Check independently.';
+        const m=metrics();
+        return 'H17 · gateway → orders pod → encrypted ledger · '+served()+'/s committed · p50 '+m.p50+' ms · p95 '+m.p95+' ms · p99 '+m.p99+' ms';
+      }
+      return {
+        title:'The Global Outage',role:'Cloud Architect',level:'Architect',duration:'15 min',
+        objective:'Recover 100 requests/s after zone loss. Preserve regional key custody. Confirm p95 under 500 ms with an external probe. Limit rejected requests to 12,000.',
+        logs:['T+0 · AWS A unavailable · AWS B saturated','H17 · standby pods cannot open the encrypted ledger','Collector shares the failed identity path. Independent probes are available.'],
+        reads:{
+          'show zones':()=>zones.map(z=>z.site+' · '+(z.online?'online':'offline')+' · capacity '+z.capacity+'/s · assigned '+z.weight+'/s').join('\n'),
+          'show identity':()=>identity?'Approved workload grant restored':'Standby workloads use an expired trust binding',
+          'show storage':()=>storage?'Regional key and snapshot hash verified':'Ledger replica present · key service depends on failed zone',
+          'show trace H17':trace,
+          'show budget':()=>rejected+' rejected · '+(12000-rejected)+' remaining · '+cost+' capacity units spent · active routing · Azure 2/min · GCP 4/min'
+        },
+        stats:()=>({'Usable capacity':capacity()+'/s',Delivery:telemetry?served()+'/'+demand:'Unknown',
+          'Rejected requests':rejected, 'External check':probe?'Passed':'Pending'}),
+        actions:()=>[
+          change('grant','Restore scoped workload identity',()=>{identity=true;return ['Trust verified for orders only.'];}),
+          change('keys','Verify replica and restore regional key access',()=>{
+            if(!identity)return ['No authorized identity to verify the copy.'];
+            storage=true;return ['Replica hash and regional key custody verified.'];
+          }),
+          change('azure','Route spare load to Azure',()=>route(2)),
+          change('gcp','Route spare load to GCP',()=>route(3)),
+          change('collect','Restore the independent collector',()=>{telemetry=true;return [trace()];}),
+          change('test','Run external traffic and ledger check',()=>{
+            probe=telemetry&&served()===demand&&metrics().p95<500;
+            return [probe?'All receipts present. '+trace():'Delivery incomplete or trace missing. Recheck routing and collection.'];
+          })
+        ],
+        verify:seen=>!probe?'Verify delivery with telemetry and an external probe.':
+          !seen.has('show trace H17')||!seen.has('show zones')?'Attach the trace and zone inventory.':
+          rejected>12000?'Error budget exhausted. Retry with a faster recovery.':'',
+        evidence:()=>({zones,history,metrics:telemetry?metrics():null,rejected,capacityUnits:cost,verified:probe}),
+        success:'Regional access verified, full demand served and p95 within target. The original zone remains down.',
+        solution:['Compare zone capacity with demand. AWS B alone rejects 40 requests/s.',
+          'Restore the scoped workload identity. Check the regional key and verify the replica hash.',
+          'Move 45 requests/s to either healthy standby. Capacity without a traffic shift cannot restore delivery.',
+          'Restore independent collection. Follow H17 and test delivery and the ledger externally.']
+      };
+    }
+
+    return {linux, oracle, edge, cluster, continuity, campus, maintenance, hybrid};
   }
   return {account, patch, network, friday, crisis, ...additionalCases()};
 })();

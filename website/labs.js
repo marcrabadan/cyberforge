@@ -279,7 +279,7 @@ function clearFile() {
 function sanitize(text) {
   if (/password|passwd|secret|authorization|bearer|token|api[_-]?key|private key|cookie|credential|%[a-f0-9]{2}|[a-z0-9+/_-]{32}/i.test(text))
     return '[Sensitive line hidden]';
-  return text.replace(/[\w.+-]+@[\w.-]+/g,'[email]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[address]');
+  return text.replace(/[\w.+-]{1,128}@[\w.-]+/g,'[email]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[address]');
 }
 
 function decodeLogs(text, ext) {

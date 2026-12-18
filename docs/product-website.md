@@ -4,7 +4,7 @@ The static site and the installed console share the same training pages. Open **
 
 ## Interactive Labs
 
-Open **Launch interactive labs** from the homepage or **Exercises → Interactive Labs** in the installed app. Twelve self-contained examples use synthetic data. Filter by role and original difficulty. **Play at** changes the challenge independently. Junior offers guided practice, Mid requires every diagnostic source, Senior adds telemetry loss and an independent final reading, and Architect adds a verified handover. The higher patch levels introduce a compatibility check. Choose a command or type its exact text. The terminal normalizes whitespace and respects case. Enter `help` for the current list. It never runs a shell or contacts infrastructure.
+Open **Launch interactive labs** from the homepage or **Exercises → Interactive Labs** in the installed app. Thirteen self-contained examples use synthetic data. Filter by role and original difficulty. **Play at** changes the challenge independently. Junior offers guided practice, Mid requires every diagnostic source, Senior adds telemetry loss and an independent final reading, and Architect adds a verified handover. The higher patch levels introduce a compatibility check. Choose a command or type its exact text. The terminal normalizes whitespace and respects case. Enter `help` for the current list. It never runs a shell or contacts infrastructure.
 
 | Fragment | Scenario | Supported simulated reads |
 |---|---|---|
@@ -19,6 +19,7 @@ Open **Launch interactive labs** from the homepage or **Exercises → Interactiv
 | `labs.html#cluster` | Kubernetes collapse | `show rollout`, `kubectl get pods`, `show limits`, `show pvc`, `show voters`, `show receipts` |
 | `labs.html#continuity` | Two-site recovery | `show ledger`, `show writers`, `show capacity`, `show impact` |
 | `labs.html#campus` | Dual-stack VPN | `show interfaces trunk`, `show spanning-tree`, `show lacp`, `ip -6 neigh`, `show aaa`, `show ipv6 route`, `show translations`, `show tunnel`, `show queues`, `show proxy`, `check dual stack` |
+| `labs.html#hybrid` | Cross-cloud zone loss | `show zones`, `show identity`, `show storage`, `show trace H17`, `show budget` |
 | `labs.html#maintenance` | Layered upgrade | `show manifest`, `show compatibility`, `show inventory`, `show availability` |
 
 Readings are free. Changes advance the simulated clock by their modeled cost. The layered upgrade closes after 40 simulated minutes. Friday estimates sales impact from the pre-change error rate and €1,000 per degraded minute. These numbers illustrate a scenario. They are not measurements. Recovery verification earns 50 points, distinct reads earn up to 30 and changes earn up to 20 after deductions. Ending early records an incomplete run. Reports include notes and can be downloaded as JSON or printed using the browser’s PDF option. Compare the first changed decision, score and recovery results with the last attempt per scenario and variant while the page remains open. Browser hints carry no penalty. Saved operator case studies use a [separate assessment rubric](roadmap/operaciones/P2-formacion.md).

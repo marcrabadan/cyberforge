@@ -47,7 +47,7 @@ class OperatorCases(unittest.TestCase):
         self.addCleanup(access.current.reset, token)
         p = store.get(self.pid)
         for key, spec in cases.CASES.items():
-            for strategy in range(3):
+            for strategy in range(4):
                 with self.subTest(case=key, strategy=strategy):
                     run = cases.create(p, cases.Start(**{**self.start, "case": key}, key=uuid4().hex))
                     for step, answer in enumerate((0, 0, strategy, 0, 0)):
@@ -57,10 +57,13 @@ class OperatorCases(unittest.TestCase):
                         cases.decide(run, cases.Decision(key=uuid4().hex, version=step, action="choose",
                                                         option=view["options"].index(target), reason="Evidence reviewed"))
                     result = cases.view(run)
-                    self.assertEqual(result["passed"], strategy != 1)
+                    self.assertEqual(result["passed"], strategy in (0, 2))
                     self.assertEqual(result["score"], sum(result["points"].values()))
                     self.assertEqual(result["score"] == 100, strategy == 0)
                     self.assertEqual(len(result["solution"]), 5)
+                    if strategy == 3:
+                        self.assertIn("Change refused", result["outcome"])
+                        self.assertEqual(result["points"]["security"], 0)
                     if strategy == 1:
                         self.assertEqual(result["outcome"], spec["consequence"])
                         self.assertIsNone(result["metrics"]["alert_to_verified_min"])
@@ -120,3 +123,25 @@ class OperatorCases(unittest.TestCase):
         self.assertEqual(run["metrics"]["alert_to_verified_min"], 8)
         self.assertEqual(run["minutes"], 11)
         self.assertEqual(run["alternative"], options[2][2])
+
+    def test_unqualified_handover_blocks_pass_and_resubmission(self):
+        run = self.post(self.path, **self.start, key="start")
+        decision = self.path + "/" + run["id"] + "/decisions"
+        for index, choices in enumerate(cases.plan(cases.CASES["replica"])):
+            chosen = choices[1 if index == 4 else 0]
+            run = self.post(decision, action="choose", option=run["options"].index(chosen),
+                            reason="Compared both observations", key=str(index), version=run["version"])
+        self.assertFalse(run["passed"])
+        self.assertEqual(run["score"], 90)
+        self.assertIn("communication", run["next"])
+        self.assertEqual(self.client.post(decision, json={"action": "abandon", "key": "again",
+                                                           "version": run["version"]}).status_code, 409)
+
+    def test_historical_inventory_cannot_be_graded(self):
+        run = self.post(self.path, **self.start, key="new")
+        url = self.path + "/" + run["id"] + "/decisions"
+        with patch("cyberforge.operator_cases.designer.revision", return_value="b" * 64):
+            choice = dict(key="choice", version=0, action="choose", option=0, reason="Review the evidence")
+            self.assertEqual(self.client.post(url, json=choice).status_code, 409)
+            result = self.post(url, version=0, action="abandon", key="abandon")
+            self.assertNotIn("score", result)

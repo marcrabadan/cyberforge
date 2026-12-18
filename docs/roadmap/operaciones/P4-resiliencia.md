@@ -12,6 +12,8 @@ Open `labs.html#continuity`. Read all four diagnostics before acting. Rehearse b
 2. Restart. Brief leadership, reserve capacity, fence A, recover the journal, promote B, fail back and audit. The expected outage is seven minutes. Promotion before fencing or without capacity or replication evidence must fail.
 3. Compare the JSON reports. Both plans end with A as sole writer and four reconciled receipts. Costs assume €1,000 per unavailable minute. Loss stays unknown until reconciliation. The model assumes buffered writes during failback. It does not measure a real database.
 
+Open `labs.html#hybrid` for a zone outage. Route 45 requests/s to either standby after restoring scoped identity and regional key access. Check trace H17, restore collection and verify externally. The model samples 100 synthetic requests per second with a 3,000 ms timeout. It uses nearest-rank percentiles. Each action accounts for one minute at the prior traffic split. Only a standby receiving traffic accrues modeled capacity units. The 12,000 rejection budget and 500 ms p95 target belong to this fictional service. They provide no CyberForge capacity evidence.
+
 Use `labs.html#cluster` to reproduce image, memory, volume and quorum faults. A probe change alone cannot validate integrity. The synthetic dependency and telemetry cases in the console use shorter decision trees. The following table retains the wider targets, including cloud and observability work beyond these examples.
 
 | Deliverable | Target scope | Required outcome |

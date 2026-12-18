@@ -181,7 +181,7 @@ def check_operations(browser, width):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto((OUT / "index.html").as_uri())
     page.get_by_role("link", name="Launch interactive labs").click()
-    expect(page.locator("#cases a")).to_have_count(12)
+    expect(page.locator("#cases a")).to_have_count(13)
     page.select_option("#role", "Network Operator")
     expect(page.locator("#cases a")).to_have_count(1)
     page.select_option("#difficulty", "Junior")
@@ -230,6 +230,24 @@ def check_operations(browser, width):
         page.click("#clear-log")
         assert "offline" not in page.locator("#reader").inner_text()
         assert not page.locator("#local-hypothesis").input_value()
+        # An interrupted file read must not repopulate the viewer after Clear.
+        page.evaluate("""() => {
+          const read = File.prototype.arrayBuffer;
+          File.prototype.arrayBuffer = function() {
+            File.prototype.arrayBuffer = read;
+            return new Promise(resolve => { window.completeRead = () => resolve(read.call(this)); });
+          };
+        }""")
+        local.set_input_files({"name":"late.log","mimeType":"text/plain","buffer":b"late-record"})
+        page.click("#clear-log")
+        page.evaluate("async () => { await window.completeRead(); await new Promise(requestAnimationFrame); }")
+        assert "late-record" not in page.content()
+        local.set_input_files({"name":"test.log","mimeType":"text/plain",
+                               "buffer":b"secret: |\n  masked-value\n  second-line\nuser@example.org\nallowed-row"})
+        expect(page.locator("#local-results")).to_contain_text("allowed-row")
+        assert all(t not in page.content() for t in ["masked-value","second-line","user@example.org"])
+        page.click("#clear-log")
+        assert page.evaluate("async () => !(await indexedDB.databases()).length && !(await caches.keys()).length")
     assert not requests
 
     def layout():
@@ -240,6 +258,7 @@ def check_operations(browser, width):
     rotation = ["window"] + [op + "-web-" + host for host in ("a","b") for op in ("snapshot","drain","patch","restart","check","join")]
     layer = ["prepare","install","activate","validate","rotate"]
     paths = {
+        "hybrid": ["grant","keys","azure","collect","test"],
         "campus": ["trunk","stp","bundle","neighbor","wifi","route6","nat","mtu","qos","policy"],
         "maintenance": ["contain"]+layer*3+layer[:-1]+["rollback","compat"]+layer*2,
         "linux": ["retain","prune","restart","replay"],
@@ -324,6 +343,34 @@ def check_operations(browser, width):
             expect(page.locator("#review")).to_be_visible()
             expect(page.locator("#comparison")).to_contain_text("Hints requested · 1")
             page.locator('a[href="#catalog"]').click()
+        # Check all level combinations against the same recovery paths used by the UI.
+        page.evaluate("""paths => {
+          for (const [id, actions] of Object.entries(paths)) {
+            for (const level of ['Junior','Mid','Senior','Architect']) {
+              const lab = variant(id, level);
+              const seen = new Set(Object.keys(lab.reads));
+              const apply = key => {
+                lab.beforeChange?.();
+                const control = lab.actions().find(([name]) => name === key);
+                if (!control) throw Error(id + ' missing ' + key);
+                control[2](seen);
+              };
+              const high = level === 'Senior' || level === 'Architect';
+              if (high && id === 'patch') apply('adapter');
+              actions.forEach(apply);
+              if (high) {
+                if (!lab.verify(seen)) throw Error(id + ' accepted missing telemetry');
+                lab.reads['check independently']();
+              }
+              if (level === 'Architect') {
+                if (!lab.verify(seen)) throw Error(id + ' accepted missing handover');
+                apply('brief-owner');
+              }
+              const error = lab.verify(seen);
+              if (error) throw Error(id + ' ' + level + ' ' + error);
+            }
+          }
+        }""", paths)
     assert page.evaluate("!localStorage.length && !sessionStorage.length")
     assert not errors, errors
     page.close()

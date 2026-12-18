@@ -102,3 +102,11 @@ assert.equal(exercise('campus',dual.filter(x=>x!=='nat')).status.IPv6,'Reachable
 const overrun=exercise('maintenance',[...Array(40).fill('contain'),'prepare']);
 assert.match(overrun.error,/expired/);
 assert.equal(overrun.status.Serving,'2/2');
+
+const reroute=['grant','keys','azure','collect','test'];
+assert.equal(exercise('hybrid',reroute).error,'');
+assert.equal(exercise('hybrid',['grant','keys','gcp','collect','test']).error,'');
+assert.equal(exercise('hybrid',['grant','keys','azure','test']).status.Delivery,'Unknown');
+assert.equal(exercise('hybrid',['azure','collect','test']).status.Delivery,'60/100');
+assert.equal(exercise('hybrid',['grant','keys','collect','test']).status['External check'],'Pending');
+assert.match(exercise('hybrid',['test','test','test',...reroute]).error,/budget/);

@@ -71,7 +71,7 @@ For saved practice, open **Exercises → PostgreSQL flow interruption**. Choose 
 
 For an assessed exercise, open **Exercises → Operator case studies** in a project. Choose a level, a case and practice or exam mode. Record your evidence, diagnosis, change, verification and handover. Use **Resume or review** to continue a saved attempt. The 35 cases use synthetic observations and 20 simulated roles. The console saves decisions and rationales in the project database. Only your own attempts appear in your reports. [Read the rubric](docs/roadmap/operaciones/P2-formacion.md) before interpreting scores.
 
-Choose **Exercises → Interactive Labs** or run the [standalone website](docs/product-website.md). Try any of 12 scenarios at four levels. Investigate Windows or Oracle events, patch a redundant stack, trace a dual-stack network path or compare recovery plans after a partition. Each simulation includes a practice score, replay and a worked solution. See the [training coverage and remaining phases](docs/roadmap/operaciones/README.md).
+Choose **Exercises → Interactive Labs** or run the [standalone website](docs/product-website.md). Try any of 13 scenarios at four levels. Investigate Windows or Oracle events, patch a redundant stack, trace a dual-stack network path or compare recovery plans after a partition. Each simulation includes a practice score, replay and a worked solution. See the [training coverage and remaining phases](docs/roadmap/operaciones/README.md).
 
 ### Try a private recovery drill
 

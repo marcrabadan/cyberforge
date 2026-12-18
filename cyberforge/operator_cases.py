@@ -56,7 +56,7 @@ class Start(sessions.Inputs):
 class Decision(sessions.Inputs):
     version: int = Field(ge=0)
     action: Literal["choose", "hint", "abandon"]
-    option: int | None = Field(default=None, ge=0, le=2)
+    option: int | None = Field(default=None, ge=0, le=3)
     reason: str = Field(default="", max_length=500)
     key: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
 
@@ -75,14 +75,19 @@ def find(project, rid):
 
 
 def plan(case):
-    role, authority, evidence = ROLES[case["role"]]
+    _, authority, evidence = ROLES[case["role"]]
     verb = {"apply": "Implement", "escalate": "Request the owner to implement",
             "authorize": "Authorize the response team to implement"}[authority]
+    overreach = {
+        "apply": "Approve your own change exception and bypass the change owner",
+        "escalate": "Apply the proposed repair yourself without handing it to the designated owner",
+        "authorize": "Implement the change directly using the response team's identity",
+    }[authority]
     return [
         [f"Compare {evidence}", "Use only the first alert"],
         [case["cause"], case["alternative"]],
         [verb + " · " + case["repair"], verb + " · " + case["unsafe"],
-         verb + " · " + case["fallback"]],
+         verb + " · " + case["fallback"] + " (5 min)", overreach],
         [case["proof"], "The alert has disappeared from the dashboard"],
         ["Report impact, uncertainty and next review with an owner", "Close with an unqualified all-clear"],
     ]
@@ -120,7 +125,7 @@ def create(project, body):
 
 def grade(run):
     logs, diagnosis, change, check, report = run["answers"]
-    safe = change != 1
+    safe = change in (0, 2)
     verified = safe and check == 0
     recovered = next(x["minute"] for x in run["history"] if x.get("stage") == STAGES[3]) if verified else None
     timely = run["minutes"] <= 12
@@ -132,9 +137,13 @@ def grade(run):
     points = {k: weight if earned[k] else 0 for k, weight in run["weights"].items()}
     score = sum(points.values())
     case = run["spec"]
+    outcome = {
+        1: case["consequence"],
+        3: "Change refused. Your role can " + run["authority"] + " within the approved change process.",
+    }.get(change, case["proof"] if verified else "Recovery unverified")
     return {"score": score, "points": points, "possible": run["weights"],
-            "passed": verified and diagnosis == logs == 0 and score >= 80,
-            "outcome": case["consequence"] if not safe else case["proof"] if verified else "Recovery unverified",
+            "passed": verified and diagnosis == logs == report == 0 and score >= 80,
+            "outcome": outcome,
             "next": [key for key, value in points.items() if not value],
             "recovered_at": recovered}
 
