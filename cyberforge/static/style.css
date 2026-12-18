@@ -412,3 +412,13 @@ svg .edge.faint{opacity:.12}
 .vuln-list li{padding:6px 0;border-bottom:1px solid var(--line)}
 .vuln-list .badge{margin-left:4px}
 #invSoftwareSection h3{margin-top:14px}
+
+/* Saved flow exercise */
+#flowReason{display:block;width:100%;margin-top:5px}
+#flowPanel .fields>label{min-width:0;max-width:100%}
+#flowPanel input[type=number]{width:9rem}
+#flowPanel .metric strong{font-size:19px;overflow-wrap:anywhere}
+#flowPanel .metric{min-width:0}
+#flowPanel .metrics{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+#flowPanel .flow-path{overflow-wrap:anywhere;font-weight:600}
+#flowMessage:empty{display:none}

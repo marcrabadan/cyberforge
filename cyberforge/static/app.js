@@ -151,6 +151,7 @@ bind("connect",async()=>{if(typeof clearBrowserSession==="function")clearBrowser
 $("signinForm").addEventListener("submit",e=>{e.preventDefault();$("connect").click()});
 $("signOut").addEventListener("click",()=>{if(!$("sessionLogout").hidden){$("sessionLogout").click();return}token="";location.replace(location.origin+"/")});
 function resetProjectView(){
+  flowRefresh(null);
   lastImpact=null;queueCache=null;incidentRunsCache=[];$("failedAsset2").value="";
   for(const input of document.querySelectorAll('#app input[type="file"]'))input.value="";
   for(const id of ["question","labResult","missionStage","recoveryStage","patchTable","exposureSummary","impactResult","nodeDetail","assetsResult","relationsResult","componentsResult","intelResult","correlationResult","architectureResults","reportView","graph","inventoryMap"])$(id).replaceChildren();

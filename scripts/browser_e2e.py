@@ -307,6 +307,45 @@ def main():
         tab("impact");page.locator("#failedAsset").select_option("web-01");page.locator("#failedAsset2").select_option("");click("simulate");done()
         expect(page.locator("#impactResult")).to_contain_text("Running on reduced redundancy")
 
+        # Persistent temporal exercise. Resume after sign-in and fork before the failure.
+        flow_project=page.locator("#projects").input_value()
+        tab("exercises")
+        def decision(control, reason, version):
+            fill("flowReason", reason)
+            click(control)
+            expect(page.locator("#flowMessage")).to_have_text(f"Saved checkpoint {version}.")
+        decision("flowStart","Observe automatic rollback",0)
+        decision("flowStep","Confirm the scheduled block",1)
+        expect(page.locator("#flowStatus")).to_contain_text("DEGRADED")
+        original=page.locator("#flowRuns").input_value()
+        reopen(flow_project)
+        tab("exercises")
+        expect(page.locator("#flowRuns")).to_have_value(original)
+        click("flowOpen")
+        expect(page.locator("#flowEvidence")).to_contain_text("Confirm the scheduled block")
+        decision("flowFinish","Wait for the queue to drain",2)
+        expect(page.locator("#flowStatus")).to_contain_text("Modeled recovery complete")
+        page.select_option("#flowCheckpoint","1")
+        decision("flowBranch","Try a shorter interruption",1)
+        decision("flowRestore","Restore after the first deny",2)
+        decision("flowFinish","Verify reconnection",3)
+        click("flowReplay")
+        expect(page.locator("#flowMessage")).to_contain_text("Replay matched")
+        click("flowCompare")
+        expect(page.locator("#flowMessage")).to_contain_text("First difference after 2 shared events")
+        expect(page.locator("#flowDiff")).to_contain_text("Restore early")
+        decision("flowStart","Interrupt this attempt",0)
+        decision("flowCancel","Hold for review",1)
+        data=export()
+        assert [x["state"] for x in data["flow_runs"]]==["completed","completed","cancelled"]
+        assert data["flow_runs"][1]["parent"]["id"]==original
+        assert data["flow_runs"][2]["aggregate"]=="INCOMPLETE"
+        expect(page.locator("#reportView")).to_contain_text("2 completed, 1 incomplete")
+        reopen(session_id)
+        tab("exercises")
+        expect(page.locator("#flowOpen")).to_be_disabled()
+        expect(page.locator("#flowStage")).to_be_hidden()
+
         if errors: raise AssertionError(errors)
         browser.close()
 

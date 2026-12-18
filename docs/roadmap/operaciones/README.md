@@ -17,10 +17,11 @@ A shared scenario title alone does not establish that the existing exercise meet
 
 ## Coverage and evidence
 
-Section numbers refer to the training specification. Code and test paths are relative to the repository root. Each phase links to the remaining tasks, dependencies and acceptance criteria.
+Section numbers refer to the training specification. Code and test paths are relative to the repository root. Each phase describes its implementation status, dependencies and acceptance criteria.
 
 | Sections | Status and scope | Evidence and limits | Phase |
 |---|---|---|---|
+| 5, 14 | Complete · Saved PostgreSQL flow exercise | `cyberforge/temporal/flow.py`, `cyberforge/temporal/sessions.py`, `tests/test_inc1_flow_sessions.py` and `scripts/browser_e2e.py`. Private checkpoints, retries, branch comparison and replay on one declared dependency. | [P0](P0-estado.md) |
 | 5, 14 | Partial · Infrastructure model and failure propagation | `cyberforge/model/`, `cyberforge/designer.py`, `cyberforge/core.py` and `cyberforge/temporal/kernel.py`. `tests/test_inc1_temporal.py` covers seeds, resume, failures and firmware. The static labs maintain their own state. | [P0](P0-estado.md) |
 | 6 | Partial · CVEs and maintenance | `cyberforge/intelligence.py`, `cyberforge/sbom.py`, `tests/test_vulnerability.py` and `tests/test_inc1_software.py` distinguish installed and running software. The two-server patch lab uses a fictional advisory. | [P1](P1-operaciones.md) |
 | 7 | Partial · Networking | `cyberforge/twin/engines/l2.py`, `cyberforge/twin/engines/l3.py` and `tests/test_p31_network_and_simulation.py` cover specific VLAN and flow analysis cases. The web lab models five configuration changes. | [P1](P1-operaciones.md) |

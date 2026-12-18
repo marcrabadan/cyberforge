@@ -22,7 +22,7 @@ CyberForge connects infrastructure intelligence with defensive training. Teams c
 | **Infrastructure** | Layered inventory (network, compute, platform and data, applications, endpoints) with placement ("runs on"), network attachment, dependencies and redundancy; structured editor, placement tree, data-quality checks, layered topology, CSV import and export, offline IaC import |
 | **Exposure** | Remediation queue showing each candidate's blast radius, known-exploited flag and fix; advisory import; NVD / CISA KEV / EPSS / OSV lookups |
 | **Impact** | Outage simulation drawn on the dependency map with failure paths, redundancy groups and reduced-redundancy warnings, single-point-of-failure assessment, architecture review with common-mode checks, design comparison, regression checks |
-| **Exercises** | One library for incident command, recovery labs and decision missions. Rehearse on a saved model, investigate evidence and use scenario authoring and SDK |
+| **Exercises** | Saved PostgreSQL flow practice with checkpoints and replay, plus a library for incident command, recovery labs and decision missions. Rehearse on a saved model, investigate evidence and use scenario authoring and SDK |
 | **Readiness and Governance** | Competency and learning paths, printable readiness report, project access and retention, JSON exports |
 | **Platform** | FastAPI, SQLite or PostgreSQL, tenant RBAC, audit records, Helm deployment and an independent Kubernetes lab controller |
 
@@ -66,6 +66,8 @@ uvicorn cyberforge.api:app --host 127.0.0.1 --port 8000
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000), paste the generated token into the operator token field and connect. Keep the token private. The development profile is for loopback or a trusted local environment only.
 
 ### Interactive Labs
+
+For saved practice, open **Exercises → PostgreSQL flow interruption**. Choose the sample, enter a rationale and select **Schedule new run**. Use **Next event** to block the path and **Run remaining events** to observe the outage and automatic rollback. Restore checkpoint 1 as a new branch, restore the flow early and compare the two runs. Give a reason for each decision. Your history is private to your project identity and appears in your own report. See [exercise state and replay](docs/roadmap/operaciones/P0-estado.md) for project inputs and verification.
 
 Choose **Exercises → Interactive Labs** or run the [standalone website](docs/product-website.md). Investigate a Windows lockout, patch two servers, fix a network path, diagnose a checkout regression or coordinate a two-site incident. Each simulation includes a practice score, replay and a worked solution. See the [training coverage and remaining phases](docs/roadmap/operaciones/README.md).
 
