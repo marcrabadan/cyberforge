@@ -6,7 +6,7 @@ P7: deterministic modeled secondary disruption of mandatory dependents after del
 
 P8: snapshot resilience assessment fails every asset of the snapshot once, highest criticality first. Availability is reported as a ratio of criticality-weighted assets still up, with its numerator, denominator and unit; control coverage is reported per control with explicit yes/no/unknown counts. Increment 0 removed the earlier composite that averaged these two different quantities (ADR-0013, audit A13); they are never combined. No vulnerability probability or production measurements. Recommendations are explainable architecture heuristics.
 
-P9: incident-scoped searchable synthetic events, filters, asset/category grouping, event IDs, attributed append-only conclusions. Membership and platform RBAC govern access. No external log ingestion, SIEM or actual indicators.
+P9: incident-scoped searchable synthetic events, filters, asset/category grouping, event IDs, attributed append-only conclusions. Membership and platform RBAC govern access. Operators can [import normalized JSONL evidence](validation.md) into an incident. Imported records remain unverified. There is no live SIEM feed.
 
 P10: compare saved baseline and candidate snapshots using identical failure IDs. Optional disjoint candidate alternate groups model any-one prerequisite availability; all other edges remain mandatory. Differences in asset universe or weights make availability deltas noncomparable. Declared controls are compared separately; no actual capacity, budget, traffic, failover latency or compliance verification.
 

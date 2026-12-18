@@ -12,7 +12,7 @@ Run `python -m unittest discover -s tests -p test_inc1_operator_cases.py`. The s
 
 ## Optional post-practice review
 
-The deprecated mentor remains hidden. A separate question selector is disabled by default. Keep `CYBERFORGE_CASE_COACH` unset until the architecture and privacy reviewers approve the configured endpoint. In an isolated test environment, configure an explicitly tenant-allowed entry in `CYBERFORGE_AI_PROVIDERS_JSON` and set `CYBERFORGE_CASE_COACH=1`. Submit a practice case. Check the displayed competency, choose a provider, give one-time consent and select **Choose a reflection question**. Unset the flag and restart to remove the control.
+A separate question selector is disabled by default. Keep `CYBERFORGE_CASE_COACH` unset until the architecture and privacy reviewers approve the configured endpoint. In an isolated test environment, configure an explicitly tenant-allowed entry in `CYBERFORGE_AI_PROVIDERS_JSON` and set `CYBERFORGE_CASE_COACH=1`. Submit a practice case. Check the displayed competency, choose a provider, give one-time consent and select **Choose a reflection question**. Unset the flag and restart to remove the control.
 
 The request contains one allowlisted competency and two predefined questions. The provider may return only a question identifier. No free text, identifiers, inventory, scores or answers are included. Invalid output, busy providers and timeouts select the local question. The selection is shown transiently and never changes the journal or assessment. Exams, abandoned runs, active runs and other users are denied. Provider operators can still observe the competency and request metadata. Verify their retention policy before enabling.
 

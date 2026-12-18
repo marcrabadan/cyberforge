@@ -287,7 +287,6 @@ async function invSaveDesign(change){
   if(d.assets.length>1000)throw Error("The inventory editor handles up to 1,000 assets; use CSV import for larger inventories");
   if(d.relationships.length>5000)throw Error("The model is limited to 5,000 relationships");
   const saved=await api(base+"/design","PUT",d);
-  if(typeof markModelChanged==="function")markModelChanged();
   return pid===owner?saved:null;
 }
 function invGuard(d,id){if(invBaseline&&invState(d,id)!==invBaseline){const e=Error(invName(id)+" was changed by someone else since you opened it. The latest version is now loaded; reapply your edits and save again.");e.conflict=true;throw e}}

@@ -110,7 +110,7 @@ See [product strategy](docs/product-strategy.md) for the product assessment, pos
 | | Service Continuity |
 | | Connected Enterprise Range |
 
-The [catalog](cyberforge/catalog) contains three missions and eight recovery scenarios. Use **Finish and score** for recovery. **Stop lab** abandons the assessment. Checkpoints restore desired failure states. Quick drills, the standalone mentor, triage and framework views are deprecated and hidden under ADR-0013. Their compatibility routes and [data export](cyberforge/retired.py) remain for this candidate.
+The [catalog](cyberforge/catalog) contains three missions and eight recovery scenarios. Use **Finish and score** for recovery. **Stop lab** abandons the assessment. Checkpoints restore desired failure states. The console no longer includes quick drills, the standalone mentor, file and email triage or framework views. This candidate retains their [deprecated API routes and data export](cyberforge/retired.py) for existing clients.
 
 In controller mode, recovery exercises can create one benign Deployment per scenario asset. Simulated failures change desired replica counts and the UI reports observed readiness. These are synthetic workloads, not full service-protocol emulation.
 
@@ -201,7 +201,7 @@ Keep `labMode: local` until the dedicated lab namespace, admission controls, net
 | CYBERFORGE_DATABASE_URL | PostgreSQL DSN; required by the container image and the Helm chart; verified TLS in production |
 | CYBERFORGE_OIDC_ISSUER / AUDIENCE / JWKS_URL | OIDC configuration; each name uses the CYBERFORGE_OIDC_ prefix |
 | CYBERFORGE_LAB_MODE | local, kubernetes (development), or controller |
-| CYBERFORGE_OLLAMA_MODEL | Optional local mentor model; disabled in production |
+| CYBERFORGE_OLLAMA_MODEL | Local Ollama fallback for [scenario drafting](docs/providers.md) in development |
 
 ### CSV formats
 
