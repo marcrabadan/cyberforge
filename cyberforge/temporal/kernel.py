@@ -224,7 +224,8 @@ class Kernel:
         return canon({"engines": self.sc["engines"], "manifest_id": self.sc.get("manifest_id"), "scenario": self.identity(),
                       "queue": self.queue, "overlay": self.overlay, "log": self.log, "intervals": self.intervals,
                       "current": sorted(self.current.items()), "seq": self.seq, "processed": self.processed,
-                      "status": self.status, "parent": self.parent})
+                      "status": self.status, "parent": self.parent,
+                      **({"coverage": self.coverage} if self.coverage is not None else {})})
 
     @classmethod
     def restore(cls, scenario, entities, blob, *, registry=None):
@@ -238,6 +239,7 @@ class Kernel:
             raise ReplayRefused("scenario differs from the checkpoint")
         k.queue, k.overlay, k.log, k.intervals = cp["queue"], cp["overlay"], cp["log"], cp["intervals"]
         k.current, k.seq, k.processed, k.parent = dict(cp["current"]), cp["seq"], cp["processed"], cp["parent"]
+        k.coverage = cp.get("coverage")
         k.status = "RUNNING" if cp["status"] in ("RUNNING", "CANCELLED") else cp["status"]
         return k
 

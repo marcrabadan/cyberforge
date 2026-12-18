@@ -4,8 +4,8 @@
    endpoints and only shows numbers computed from project data. */
 let incidentRunsCache=[], queueCache=null, queueTotal=0, queueOwner="", queueSort="score", queueLimit=50;
 
-const KIND_LABEL={incident:"Incident command",recovery:"Recovery lab",mission:"Decision mission",drill:"Quick drill"};
-const RUNNER={incident:"incidentRunner",recovery:"recoveryRunner",mission:"missionRunner",drill:"drillRunner"};
+const KIND_LABEL={flow:"Flow practice",incident:"Incident command",recovery:"Recovery lab",mission:"Decision mission",drill:"Quick drill"};
+const RUNNER={flow:"flowPanel",incident:"incidentRunner",recovery:"recoveryRunner",mission:"missionRunner",drill:"drillRunner"};
 
 function exerciseCount(p){return [...(p.missions||[]),...(p.recovery||[]),...incidentRunsCache].filter(r=>r.state==="completed").length}
 function kevAdvisories(p){return new Set((p.advisories||[]).filter(a=>a.known_exploited).map(a=>a.id))}
@@ -31,7 +31,7 @@ function renderMetrics(p){
     ["Dependencies",p.relationships.filter(r=>r.relation_type==="depends_on").length,p.relationships.length+" relationships in total"],
     ["Exposure candidates",p.findings.length,"On "+new Set(p.findings.map(f=>f.asset_id)).size+" assets"],
     ["Known exploited",known,known?"Listed as exploited by the source":"None among candidates",known>0],
-    ["Completed exercises",exerciseCount(p),(p.snapshots.length)+" snapshot"+(p.snapshots.length===1?"":"s")+" saved"],
+    ["Completed exercises",exerciseCount(p)+(p.my_flows||[]).filter(r=>r.state==="completed").length,(p.snapshots.length)+" snapshot"+(p.snapshots.length===1?"":"s")+" saved"],
   ];
   for(const [name,value,detail,alert] of rows){const m=el("div",null,"metric"+(alert?" alert":""));m.append(el("strong",value),el("span",name,"metric-name"),el("small",detail));root.append(m)}
 }
@@ -55,12 +55,13 @@ function renderActivity(p){
   const root=$("homeActivity");root.replaceChildren();
   if(!p){root.append(el("p","No project selected.","summary-line"));return}
   const items=[
+    ...(p.my_flows||[]).map(r=>({kind:"flow",id:r.id,title:r.title,state:r.state})),
     ...incidentRunsCache.map(r=>({kind:"incident",id:r.id,title:r.title,state:r.state})),
     ...(p.recovery||[]).map(r=>({kind:"recovery",id:r.id,title:r.spec?.title||r.template,state:r.state})),
     ...(p.missions||[]).map(r=>({kind:"mission",id:r.id,title:trainingCatalog.missions.find(m=>m.id===r.template)?.title||r.template,state:r.state})),
   ];
   if(!items.length){root.append(el("p","No exercises yet. Start with one that uses your own model.","summary-line"),button("Browse exercises","",async()=>go("exercises","libraryTitle")));return}
-  const groups={incident:[],recovery:[],mission:[],drill:[]};for(const x of items)groups[x.kind].push(x);
+  const groups={flow:[],incident:[],recovery:[],mission:[],drill:[]};for(const x of items)groups[x.kind].push(x);
   const recent=Object.values(groups).flatMap(g=>g.slice(-3).reverse()).slice(0,8);
   const ul=el("ul",null,"library");
   for(const x of recent){const li=el("li"),text=el("div");text.append(el("div",x.title,"title"));const meta=el("div",null,"detail");meta.append(badge(KIND_LABEL[x.kind]),badge(x.state,x.state==="completed"?"ok":["failed","stopped","expired"].includes(x.state)?"warn":""));text.append(meta);li.append(text,button("Open","",async()=>openRun(x)));ul.append(li)}
@@ -68,7 +69,7 @@ function renderActivity(p){
 }
 function openRun(x){
   go("exercises",RUNNER[x.kind]);
-  const map={incident:["incidentRuns","incidentResume"],recovery:["recoveryRuns","recoveryRefresh"],mission:["missionRuns","missionResume"],drill:["runs","refreshLab"]}[x.kind];
+  const map={flow:["flowRuns","flowOpen"],incident:["incidentRuns","incidentResume"],recovery:["recoveryRuns","recoveryRefresh"],mission:["missionRuns","missionResume"],drill:["runs","refreshLab"]}[x.kind];
   $(map[0]).value=x.id;$(map[1]).click();
 }
 function renderHomeExposure(){
@@ -288,7 +289,7 @@ bind("reportBuild",async()=>{
   const summary=rep.exercise_summary;
   x.append(el("p",summary.completed+" completed, "+summary.incomplete+" incomplete. "+summary.scope));
   const rows=[];
-  for(const [kind,runs] of [["incident",rep.incidents],["mission",rep.missions],["recovery",rep.recovery]]){
+  for(const [kind,runs] of [["incident",rep.incidents],["mission",rep.missions],["recovery",rep.recovery],["flow",rep.flow_runs||[]]]){
     for(const run of runs){
       const row={exercise:run.title||run.spec?.title||run.template,session:run.id.slice(0,8),
         format:KIND_LABEL[kind]+(run.assessment_scope?" ("+run.assessment_scope+")":""),
@@ -317,6 +318,7 @@ $("reportPrint").addEventListener("click",()=>window.print());
 /* ---------- Hooks called by app.js and advanced.js ---------- */
 function visibleTab(){return document.querySelector(".tab:not([hidden])")?.id||"home"}
 function consoleRefresh(p){
+  flowRefresh(p);
   if(!p)incidentRunsCache=[];
   queueCache=null;queueLimit=50;
   renderMetrics(p);renderChecklist(p);renderActivity(p);renderHomeExposure();renderQueue();

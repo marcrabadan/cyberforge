@@ -13,6 +13,7 @@
 <script defer src="/static/governance.js"></script>
 <script defer src="/static/inventory.js"></script>
 <script defer src="/static/console.js"></script>
+<script defer src="/static/flows.js"></script>
 <script defer src="/static/browser-auth.js"></script>
 </head>
 <body>
@@ -521,6 +522,53 @@
       <a href="/static/training/demo.html#incident" target="_blank" rel="noopener noreferrer">Guided practice ↗</a>
     </div>
     <p class="hint">Training opens in a new tab. Assessment and practice keep progress in that tab. These activities do not count toward project reports.</p>
+  </article>
+
+  <article class="panel" id="flowPanel" aria-labelledby="flowTitle">
+    <div class="panel-head"><h2 id="flowTitle">PostgreSQL flow interruption</h2><span class="badge">Saved practice</span></div>
+    <p>A scheduled firewall rule cuts off the application. Can you restore access before the pool runs out? Compare your response with the scheduled rollback.</p>
+    <p class="hint">Only you can open your runs in this project. The server saves decisions and reasons in your report. All events are simulated. No device or inventory is changed.</p>
+    <div class="fields">
+      <label>Scenario inputs <select id="flowSource"><option value="sample">Sample checkout service</option><option value="project">Project inventory</option></select></label>
+      <label>Seed <input type="number" id="flowSeed" min="0" max="2147483647" value="1"></label>
+      <label>Block after (s) <input type="number" id="flowDelay" min="1" max="3600" value="1"></label>
+      <label>Block duration (s) <input type="number" id="flowDuration" min="7" max="3600" value="10"></label>
+    </div>
+    <div id="flowSelection" hidden>
+      <p class="hint">Select a mandatory app → database dependency. This exercise assumes PostgreSQL over TCP 5432 via the selected firewall. Missing or grouped dependencies leave the outcome unknown.</p>
+      <div class="fields">
+        <label>Application <select id="flowApp"></select></label>
+        <label>Database <select id="flowDB"></select></label>
+        <label>Firewall <select id="flowFW"></select></label>
+      </div>
+    </div>
+    <label>Decision rationale <input id="flowReason" maxlength="500" required placeholder="What are you testing or responding to?"></label>
+    <div class="fields">
+      <button type="button" id="flowStart">Schedule new run</button>
+      <label>My saved runs <select id="flowRuns"></select></label>
+      <button type="button" id="flowOpen">Open saved run</button>
+    </div>
+    <p id="flowMessage" role="status"></p>
+    <div id="flowStage" class="stage" hidden>
+      <div id="flowStatus" aria-live="polite"></div>
+      <div class="actions" id="flowActions">
+        <button type="button" class="primary" id="flowStep">Next event</button>
+        <button type="button" id="flowRestore">Restore flow early</button>
+        <button type="button" id="flowFinish">Run remaining events</button>
+        <button type="button" id="flowCancel">Cancel run</button>
+      </div>
+      <div class="fields">
+        <label>Restore checkpoint <select id="flowCheckpoint"></select></label>
+        <button type="button" id="flowBranch">Restore as new branch</button>
+        <button type="button" id="flowReplay">Verify replay</button>
+      </div>
+      <div class="fields">
+        <label>Compare with <select id="flowOther"></select></label>
+        <button type="button" id="flowCompare">Compare runs</button>
+      </div>
+      <div id="flowDiff" aria-live="polite"></div>
+      <div id="flowEvidence"></div>
+    </div>
   </article>
 
   <article class="panel" aria-labelledby="libraryTitle">
