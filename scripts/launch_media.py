@@ -1,6 +1,7 @@
 """Generate public launch media from the built site and fictional fixtures only."""
 from pathlib import Path
 import subprocess
+import os
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,12 +21,12 @@ def shot(name, anchor=None):
 
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch()
+    browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
     page = browser.new_page(viewport={"width": 1270, "height": 760}, reduced_motion="reduce")
     page.goto(SITE + "/index.html")
     page.evaluate("""() => {
       const icon = document.createElement('img');
-      icon.src = 'mark.svg';
+      icon.src = 'wolf.png';
       icon.style = 'width:174px;height:190px';
       document.body.replaceChildren(icon);
       document.body.style = 'display:grid;place-items:center;width:240px;height:240px;min-height:0;margin:0';
@@ -61,7 +62,7 @@ with sync_playwright() as pw:
 
 # Five gallery captures plus intermediate states. Hold each frame for reading.
 captions = [
-    "CyberForge   /   Practice before production",
+    "Vargr Labs   /   Practice before production",
     "Two servers need a patch. Can checkout stay online?",
     "Check the evidence and available capacity.",
     "Take one server out of rotation.",
@@ -70,7 +71,7 @@ captions = [
     "Both servers are back. Is checkout healthy?",
     "Verify recovery and review your decisions.",
     "Explore how infrastructure failures spread.",
-    "Try a free lab at marcrabadan.github.io/cyberforge",
+    "Try a free lab at vargr-labs.pages.dev",
 ]
 frames = shots + [shots[0]]
 durations = [5,7,7,5,6,5,5,8,6,6]
@@ -82,5 +83,5 @@ for caption,duration in zip(captions,durations):
     filters.append(f"drawtext=text='{caption}':fontcolor=0x41e7ff:fontsize=31:x=(w-text_w)/2:y=785:enable='between(t,{start},{start+duration-0.01})'")
     start += duration
 common = ["ffmpeg","-v","error","-y","-f","concat","-i","slides.txt"]
-subprocess.run(common + ["-vf",",".join(filters),"-t","60","-pix_fmt","yuv420p","-c:v","libx264","-movflags","+faststart","cyberforge.mp4"],cwd=OUT,check=True)
-subprocess.run(["ffmpeg","-v","error","-y","-ss","17","-i","cyberforge.mp4","-t","28","-vf","setpts=PTS/4,fps=4,scale=640:-1","-loop","0","patch.gif"],cwd=OUT,check=True)
+subprocess.run(common + ["-vf",",".join(filters),"-t","60","-pix_fmt","yuv420p","-c:v","libx264","-movflags","+faststart","vargr-labs.mp4"],cwd=OUT,check=True)
+subprocess.run(["ffmpeg","-v","error","-y","-ss","17","-i","vargr-labs.mp4","-t","28","-vf","setpts=PTS/4,fps=4,scale=640:-1","-loop","0","patch.gif"],cwd=OUT,check=True)
