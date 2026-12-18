@@ -138,6 +138,7 @@ async function refresh(){
 }
 async function connectSession(){
   await loadProjects();
+  await operatorCatalog();
   // Quick drills are retired (ADR-0013); the catalogue may already be gone (410).
   templates=await api("/lab-templates").catch(()=>({}));
   options("templates",Object.entries(templates),r=>r[1].title,r=>r[0]);
@@ -152,6 +153,7 @@ $("signinForm").addEventListener("submit",e=>{e.preventDefault();$("connect").cl
 $("signOut").addEventListener("click",()=>{if(!$("sessionLogout").hidden){$("sessionLogout").click();return}token="";location.replace(location.origin+"/")});
 function resetProjectView(){
   flowRefresh(null);
+  operatorRefresh(null);
   lastImpact=null;queueCache=null;incidentRunsCache=[];$("failedAsset2").value="";
   for(const input of document.querySelectorAll('#app input[type="file"]'))input.value="";
   for(const id of ["question","labResult","missionStage","recoveryStage","patchTable","exposureSummary","impactResult","nodeDetail","assetsResult","relationsResult","componentsResult","intelResult","correlationResult","architectureResults","reportView","graph","inventoryMap"])$(id).replaceChildren();

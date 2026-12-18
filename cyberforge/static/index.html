@@ -14,6 +14,7 @@
 <script defer src="/static/inventory.js"></script>
 <script defer src="/static/console.js"></script>
 <script defer src="/static/flows.js"></script>
+<script defer src="/static/operator-cases.js"></script>
 <script defer src="/static/browser-auth.js"></script>
 </head>
 <body>
@@ -522,6 +523,35 @@
       <a href="/static/training/demo.html#incident" target="_blank" rel="noopener noreferrer">Guided practice ↗</a>
     </div>
     <p class="hint">Training opens in a new tab. Assessment and practice keep progress in that tab. These activities do not count toward project reports.</p>
+  </article>
+
+  <article class="panel" aria-labelledby="operatorTitle" id="operatorPanel">
+    <div class="panel-head"><h2 id="operatorTitle">Operator case studies</h2><span class="badge">Private assessment</span></div>
+    <p>Investigate two observations, identify a cause, choose a response and prove recovery. Each decision takes two simulated minutes. An extended action takes five. Each hint costs one minute and forfeits efficiency credit. Your incident budget is 12 minutes.</p>
+    <div class="fields">
+      <label>Operator level<select id="operatorLevel"><option>Junior</option><option>Mid</option><option>Senior</option><option>Architect</option></select></label>
+      <label>Case and role<select id="operatorCase"></select></label>
+      <label>Mode<select id="operatorMode"><option value="practice">Practice with optional hints</option><option value="exam">Exam without hints</option></select></label>
+      <button id="operatorStart" type="button" class="primary">Start case</button>
+    </div>
+    <details id="estatePractice">
+      <summary>Rehearse a patch on an infrastructure model</summary>
+      <p>Use the level and mode above. Predict restart impact on the synthetic estate or load eligible candidates from this project. The exercise only changes a private simulation. Inventory findings stay open.</p>
+      <div class="fields">
+        <button id="estateLoad" type="button">Load project candidates</button>
+        <label>Rehearsal target<select id="estateTarget"><option value="">Synthetic estate</option></select></label>
+        <button id="estateStart" type="button" class="primary">Start patch rehearsal</button>
+      </div>
+      <p class="hint" id="estateStatus" role="status"></p>
+    </details>
+    <p class="hint">Your project saves decisions and rationales. Never include secrets. Exams withhold feedback until submission. Passing requires 80 points, correct evidence and cause, an authorized safe response, specific verification and a qualified handover. Abandoned attempts remain incomplete.</p>
+    <div class="fields">
+      <label>My case studies<select id="operatorAttempts"></select></label>
+      <button type="button" id="operatorOpen">Resume or review</button>
+    </div>
+    <div id="operatorProgress"></div>
+    <p id="operatorMessage" role="status"></p>
+    <div id="operatorStage" class="stage"></div>
   </article>
 
   <article class="panel" id="flowPanel" aria-labelledby="flowTitle">

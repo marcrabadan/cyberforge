@@ -25,16 +25,16 @@ assert.equal(account.error, '');
 assert.equal(account.penalty, 10);
 
 const rotation = host => ['snapshot','drain','patch','restart','check','join'].map(key => key + '-web-' + host);
-const patch = exercise('patch', [...rotation('b'), ...rotation('a')]);
+const patch = exercise('patch', ['window', ...rotation('b'), ...rotation('a')]);
 assert.equal(patch.error, '');
 assert.equal(patch.penalty, 0);
 assert.ok(patch.events.every(item => item.status.Checkout === 'HTTP 200'));
-assert.equal(exercise('patch', ['patch-web-a','patch-web-b']).status.Checkout, 'HTTP 503');
-assert.ok(exercise('patch', [...rotation('a'), ...rotation('b'), 'restore-web-a']).error);
+assert.equal(exercise('patch', ['window','snapshot-web-a','snapshot-web-b','patch-web-a','patch-web-b']).status.Checkout, 'HTTP 503');
+assert.match(exercise('patch', ['snapshot-web-a','patch-web-a']).events.at(-1).result,/frozen/);
 
-const network = exercise('network', ['arp','vlan','arp','dns','route','open','scope']);
+const network = exercise('network', ['arp','vlan','arp','dns','route','return','open','scope']);
 assert.match(network.events[0].result, /absent/);
-assert.match(network.events[5].error, /isolation/);
+assert.match(network.events[6].error, /isolation/);
 assert.equal(network.error, '');
 assert.equal(network.penalty, 20);
 
@@ -57,3 +57,56 @@ for (const unsafe of [0,1,3,4,7,8]) {
   assert.ok(exercise('crisis',alternative).error);
 }
 console.log('PASS · five simulation models, alternate recoveries, replay and unsafe paths');
+
+const noBackup = exercise('patch',['window','drain-web-a','patch-web-a']);
+assert.match(noBackup.events.at(-1).result,/Snapshot/);
+assert.match(exercise('patch',['window','snapshot-web-a','drain-web-a','patch-web-a']).status.Exposure,/Affected/);
+assert.match(exercise('patch',['window',...rotation('a'), ...rotation('b'),'restore-web-a']).status.Exposure,/Affected/);
+const recovery=operations.patch({incompatible:true});
+const operate=key=>recovery.actions().find(a=>a[0]===key)[2](new Set(Object.keys(recovery.reads)));
+for(const key of ['window',...rotation('a').slice(0,4)])operate(key);
+assert.match(operate('check-web-a')[0],/incompatible/);
+operate('restore-web-a');
+operate('adapter');
+for(const key of [...rotation('a'),...rotation('b')])operate(key);
+assert.equal(recovery.verify(new Set(Object.keys(recovery.reads))),'');
+const forward=['vlan','arp','route','dns','scope'];
+assert.equal(exercise('network',forward).status.Checkout,'Unknown');
+assert.equal(exercise('network',[...forward,'backup']).status.Checkout,'Asymmetric drop');
+assert.ok(exercise('network',[...forward,'return','move']).error);
+assert.ok(exercise('linux',['expand','restart']).error);
+assert.ok(exercise('edge',['dns','acl','time','lease']).error);
+assert.ok(exercise('oracle',['listen','capacity','identity']).error);
+assert.ok(exercise('cluster',['probe','audit']).error);
+const dr=['brief','reserve','fence','sync','promote','return','audit'];
+const local=['brief','local','sync','audit'];
+for(const actions of [dr,local]){
+  const trial=exercise('continuity',actions);
+  assert.equal(trial.error,'');
+  assert.equal(trial.status.Writer,'A');
+  assert.deepEqual(trial,exercise('continuity',actions));
+}
+assert.equal(exercise('continuity',['promote']).status.Writer,'A');
+assert.equal(exercise('continuity',['reserve','fence','promote']).status.Writer,'None');
+assert.notEqual(exercise('continuity',dr).status.Downtime,exercise('continuity',local).status.Downtime);
+console.log('PASS · rollback, asymmetric routing, independent faults, fencing and failback');
+const step=['prepare','install','activate','validate','rotate'];
+const layers=Array(3).fill(step).flat();
+const incompatible=['contain',...layers,...step.slice(0,-1)];
+assert.ok(exercise('maintenance',[...incompatible,'rotate']).error);
+assert.equal(exercise('maintenance',[...incompatible,'rollback','compat',...step,...step]).error,'');
+const dual=['trunk','stp','bundle','neighbor','wifi','route6','nat','mtu','qos','policy'];
+assert.equal(exercise('campus',dual).error,'');
+assert.equal(exercise('campus',dual.filter(x=>x!=='nat')).status.IPv4,'Blocked');
+assert.equal(exercise('campus',dual.filter(x=>x!=='nat')).status.IPv6,'Reachable');
+const overrun=exercise('maintenance',[...Array(40).fill('contain'),'prepare']);
+assert.match(overrun.error,/expired/);
+assert.equal(overrun.status.Serving,'2/2');
+
+const reroute=['grant','keys','azure','collect','test'];
+assert.equal(exercise('hybrid',reroute).error,'');
+assert.equal(exercise('hybrid',['grant','keys','gcp','collect','test']).error,'');
+assert.equal(exercise('hybrid',['grant','keys','azure','test']).status.Delivery,'Unknown');
+assert.equal(exercise('hybrid',['azure','collect','test']).status.Delivery,'60/100');
+assert.equal(exercise('hybrid',['grant','keys','collect','test']).status['External check'],'Pending');
+assert.match(exercise('hybrid',['test','test','test',...reroute]).error,/budget/);

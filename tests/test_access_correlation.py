@@ -12,6 +12,22 @@ def record(user,tenant,role,token):
     return {"user":user,"tenant":tenant,"role":role,"sha256":hashlib.sha256(token.encode()).hexdigest()}
 
 class AccessTest(unittest.TestCase):
+    def test_development_principal_rotation_and_invalid_tail(self):
+        from cyberforge import access
+        original=record("alice","a","editor","a"*32)
+        rotated=record("alice","b","viewer","b"*32)
+        header="Bearer "+"a"*32
+        with patch.dict(os.environ, CYBERFORGE_ENV="development", CYBERFORGE_OIDC_ISSUER="",
+                        CYBERFORGE_PRINCIPALS_JSON=json.dumps([original])):
+            self.assertEqual(access.authenticate(header),access.Principal("alice","a","editor"))
+            self.assertIsNone(access.authenticate("Bearer "+"b"*32))
+            os.environ["CYBERFORGE_PRINCIPALS_JSON"]=json.dumps([original,original])
+            with self.assertRaises(ValueError):
+                access.authenticate(header)
+            os.environ["CYBERFORGE_PRINCIPALS_JSON"]=json.dumps([rotated])
+            self.assertIsNone(access.authenticate(header))
+            self.assertEqual(access.authenticate("Bearer "+"b"*32),access.Principal("alice","b","viewer"))
+
     def test_tenants_and_read_only(self):
         principals=[record("alice","a","editor","a"*32),record("bob","b","editor","b"*32),record("viewer","a","viewer","v"*32)]
         with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{"CYBERFORGE_DB":d+"/db","CYBERFORGE_DATABASE_URL":"","CYBERFORGE_PRINCIPALS_JSON":json.dumps(principals),"CYBERFORGE_TOKEN":"x"*32}):

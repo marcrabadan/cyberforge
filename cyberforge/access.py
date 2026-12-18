@@ -1,4 +1,5 @@
 """Operator-configured bearer principals; fail closed on invalid configuration."""
+from functools import lru_cache
 import hashlib
 import hmac
 import json
@@ -18,6 +19,22 @@ class Principal:
 current = ContextVar("principal", default=None)
 operation = ContextVar("operation", default=None)
 
+@lru_cache(maxsize=1)
+def _validated_principals(raw):
+    """Cache only operator configuration, never a request token or an auth decision."""
+    records=json.loads(raw)
+    if not isinstance(records,list) or not records or len(records)>1000:
+        raise ValueError("Invalid principal configuration")
+    principals={}
+    for row in records:
+        user,tenant,role,expected=(row[k] for k in ("user","tenant","role","sha256"))
+        if (not valid_id(user) or not valid_id(tenant) or role not in ("admin","editor","viewer")
+                or not isinstance(expected,str) or len(expected)!=64
+                or any(c not in "0123456789abcdef" for c in expected) or expected in principals):
+            raise ValueError("Invalid principal record")
+        principals[expected]=Principal(user,tenant,role)
+    return tuple(principals.items())
+
 def authenticate(header):
     raw=os.getenv("CYBERFORGE_PRINCIPALS_JSON","")
     supplied=header.removeprefix("Bearer ") if header.startswith("Bearer ") else ""
@@ -29,19 +46,11 @@ def authenticate(header):
             return None
         return Principal(user,tenant,role)
     if raw:
-        records=json.loads(raw)
-        if not isinstance(records,list) or not records or len(records)>1000:
-            raise ValueError("Invalid principal configuration")
-        seen=set()
         found=None
         digest=hashlib.sha256(supplied.encode()).hexdigest()
-        for row in records:
-            user,tenant,role,expected=(row[k] for k in ("user","tenant","role","sha256"))
-            if not valid_id(user) or not valid_id(tenant) or role not in ("admin","editor","viewer") or not isinstance(expected,str) or len(expected)!=64 or any(c not in "0123456789abcdef" for c in expected) or expected in seen:
-                raise ValueError("Invalid principal record")
-            seen.add(expected)
+        for expected,principal in _validated_principals(raw):
             if supplied and hmac.compare_digest(digest,expected):
-                found=Principal(user,tenant,role)
+                found=principal
         return found
     token=os.getenv("CYBERFORGE_TOKEN","")
     if len(token)<24: raise ValueError("Configure operator authentication")

@@ -16,6 +16,12 @@
 
 The supported console uses the project API. [ADR-0013 compatibility routes](../cyberforge/retired.py) for quick drills, standalone mentor, triage and framework views remain deprecated and hidden. Recovery runs are logical or fixed controller workloads, including a gateway/backend HTTP range. The separate Docker protocol suite checks SQL, AMQP and OIDC. No arbitrary infrastructure deployment, general SIEM/ticketing integration or complete clause mapping is claimed. The optional versioned workspace schemas and grants have separate test coverage. Project backup checks do not establish recovery of that additional deployment.
 
+## Reproduce the local estate latency check
+
+On Linux as an unprivileged user, activate the Python 3.12 environment from the README and put PostgreSQL 16 `initdb` and `pg_ctl` on PATH. Run `python scripts/local_estate_load.py` from the repository root. This creates a temporary loopback PostgreSQL cluster with a generated password and a four-worker development API. It ignores existing CyberForge environment settings. Allow up to 32 pooled project connections plus startup connections. Development API workers initialize their schema once at startup. Production still requires the separate migration step.
+
+The check provisions 100 distinct synthetic editor identities, seven Order Platform projects and 20 logical recovery exercises. Each client rotates through project, inventory, impact and exercise status reads. After one warm-up round, three measured rounds give 300 samples per operation. Inspect the JSON and exit status. Incorrect responses, failed cleanup or any unrounded p95 at or above 500 ms fail this local check. Record the SHA, environment and output in the PR. This omits ingress, production authentication and rate limiting, controller workloads, sustained operation and independent tenant checks. The representative staging gate below remains mandatory.
+
 ## Automated gates
 
 Require all five jobs of [CI](../.github/workflows/ci.yml) green on the recorded candidate. Check the push **and** PR results, including the actual steps and artifacts. No skipped required jobs, blanket exceptions or reliance on an earlier green SHA.

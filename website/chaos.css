@@ -41,3 +41,4 @@ li + li { margin-top: 8px }
 
 #explore { margin-bottom: 20px }
 #restore:disabled { opacity: .6; cursor: default }
+textarea, #edit-group { width:100%; color:var(--text); background:var(--bg); border:1px solid #354c69; padding:12px; margin:8px 0 16px; font-size:16px }

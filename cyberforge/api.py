@@ -17,18 +17,21 @@ from typing import Literal
 from . import sbom, core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning, webhooks, ai_providers, envelope, retired
 from .httpguard import HTTPGuard
 from .temporal import sessions as flows
+from . import case_coach, estate_practice, operator_cases
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
 
 @asynccontextmanager
 async def lifespan(app):
     settings.validate()
-    await run_in_threadpool(store.ready)
-    telemetry.configure()
-    try: yield
+    try:
+        await run_in_threadpool(store.start_api)
+        telemetry.configure()
+        try: yield
+        finally:
+            await run_in_threadpool(telemetry.shutdown)
+            await run_in_threadpool(api_v2.reset)
     finally:
-        await run_in_threadpool(telemetry.shutdown)
-        await run_in_threadpool(api_v2.reset)
         await run_in_threadpool(store.close_pools)
 
 app = FastAPI(title="CyberForge", version="1.0.0-rc.1", lifespan=lifespan,
@@ -42,7 +45,7 @@ ROOT = Path(__file__).parent / "static"
 # Reuse the public, standalone drills without serving the rest of the site.
 TRAINING = ROOT.parents[1] / "website"
 TRAINING_ASSETS = frozenset({
-    "labs.html", "labs.js", "labs.css", "operations.js",
+    "labs.html", "labs.js", "local-formats.js", "labs.css", "operations.js",
     "chaos.html", "chaos.css", "chaos.js", "demo.html", "demo.css", "demo.js",
     "practice.js", "scenarios.js", "assessment.js", "assessments.js", "site.css", "mark.svg",
     "fonts/inter.woff2", "fonts/space-grotesk.woff2", "fonts/inter-OFL.txt", "fonts/space-grotesk-OFL.txt",
@@ -280,6 +283,7 @@ class ProjectPolicy(BaseModel):
 class RecoveryCheckpoint(BaseModel):
     label: str=Field(min_length=1,max_length=80)
 class IncidentDecision(BaseModel):
+    reason: str = Field(default="", max_length=500)
     revision: int = Field(ge=0,le=12)
     action: str = Field(max_length=40)
 
@@ -363,10 +367,11 @@ def create(p: Project):
 @api.get("/projects/{pid}")
 def project(pid: str):
     p=get(pid)
-    private = {"snapshots", "audit", "incidents", "flow_runs", "authored_scenarios", "learning_assignments",
+    private = {"snapshots", "audit", "incidents", "flow_runs", "operator_runs", "authored_scenarios", "learning_assignments",
                "project_acl", "control_evidence", "regression_plans", "sdk_labs", "webhook_outbox",
                "webhook_enabled", "webhook_overflow"}
     return {k: v for k, v in p.items() if k not in private} | {
+        "my_cases": [operator_cases.summary(r) for r in operator_cases.own(p)],
         "my_flows": [flows.summary(r) for r in flows.own(p)],
         "snapshots": [{"id": k, "created": v["created"], "digest": snapshot_digest(v)}
                       for k, v in p["snapshots"].items()],
@@ -633,6 +638,41 @@ def flow_compare(pid: str, rid: str, other: str):
     return flows.guarded(lambda: flows.compare(flows.find(p, rid), flows.find(p, other)))
 
 
+@api.get("/operator-cases")
+def operator_catalog():
+    return operator_cases.catalog()
+
+
+@api.get("/projects/{pid}/operator-cases/targets")
+def operator_targets(pid: str):
+    return [{"key": key, "asset": item["asset_id"], "advisory": item["advisory_id"],
+             "product": item["product"], "version": item["version"], "fixed": item["fixed_version"]}
+            for key, item in estate_practice.candidates(get(pid)).items()]
+
+
+@api.post("/projects/{pid}/operator-cases")
+def operator_start(pid: str, body: operator_cases.Start):
+    return flows.guarded(lambda: mutate(pid, lambda p: operator_cases.apply(p, body)))
+
+
+@api.get("/projects/{pid}/operator-cases/{rid}")
+def operator_read(pid: str, rid: str):
+    return operator_cases.view(operator_cases.find(get(pid), rid))
+
+
+@api.post("/projects/{pid}/operator-cases/{rid}/reflection")
+def operator_reflection(pid: str, rid: str, body: case_coach.Request):
+    # No project lock during inference. Recheck permissions before returning.
+    result = case_coach.select(operator_cases.find(get(pid), rid), body)
+    operator_cases.find(get(pid), rid)
+    return result
+
+
+@api.post("/projects/{pid}/operator-cases/{rid}/decisions")
+def operator_decide(pid: str, rid: str, body: operator_cases.Decision):
+    return flows.guarded(lambda: mutate(pid, lambda p: operator_cases.apply(p, body, rid)))
+
+
 def report_exercises(p):
     """Use the incident read ACL. Never copy a private scenario, team roster or answer key."""
     actor = access.current.get()
@@ -664,11 +704,12 @@ def report_exercises(p):
             entry.pop("score", None)
         recovery.append(entry)
     flow_runs = [flows.view(r) for r in flows.own(p)]
-    runs = visible + missions + recovery + flow_runs
+    cases = [operator_cases.view(r) for r in operator_cases.own(p)]
+    runs = visible + missions + recovery + flow_runs + cases
     finished = sum(r["state"] == "completed" for r in runs)
-    return {"incidents": visible, "missions": missions, "recovery": recovery, "flow_runs": flow_runs,
+    return {"operator_cases": cases, "incidents": visible, "missions": missions, "recovery": recovery, "flow_runs": flow_runs,
             "exercise_summary": {"completed": finished, "incomplete": len(runs) - finished,
-                                 "scope": "Participant incidents and flow exercises, project missions and recovery labs. Completion does not imply success. Progress is provisional."}}
+                                 "scope": "Personal incidents, operator cases and flow exercises, project missions and recovery labs. Completion does not imply success. Progress is provisional."}}
 
 @api.get("/projects/{pid}/report")
 def report(pid:str, printable:bool=False):
@@ -1023,7 +1064,12 @@ def incident_decide(pid:str,rid:str,body:IncidentDecision):
         if r["state"]=="completed":
             r["completed_at"]=now()
             webhooks.enqueue(p,"incident.completed",r["id"],datetime.now(timezone.utc))
-        r["timeline"][before]["actor"]=actor.user
+        event = r["timeline"][before]
+        event["actor"] = actor.user
+        if r.get("team_enabled"):
+            event["role"] = collaboration.role(r, actor)
+            if body.reason.strip():
+                event["reason"] = body.reason.strip()
         return incident_view(r)
     return mutate(pid,action)
 

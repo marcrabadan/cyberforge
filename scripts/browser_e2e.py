@@ -220,7 +220,30 @@ def main():
             page.locator("#projects").select_option(project_id)
             expect(page.locator("#projects")).to_have_value(project_id)
 
+        # Select a real project finding and resume the private rehearsal after sign-in.
         sample_id=page.locator("#projects").input_value()
+        tab("exposure")
+        page.locator("#patchTable").get_by_role("button",name="Rehearse patch").first.click()
+        expect(page.locator("#estateTarget")).to_be_visible()
+        assert page.locator("#estateTarget").input_value().startswith("sha256:")
+        expect(page.locator("#estateStatus")).to_contain_text("candidate updates available")
+        click("estateStart")
+        expect(page.locator("#operatorStage")).to_contain_text("Project patch rehearsal")
+        expect(page.locator("#operatorStage")).to_contain_text("Inventory candidate unchanged")
+        option=page.locator("#operatorAnswer option",has_text="Compare the module")
+        page.select_option("#operatorAnswer",option.get_attribute("value"))
+        fill("operatorReason","Verify the module and declared dependency paths")
+        click("operatorSubmit")
+        expect(page.locator("#operatorStage")).to_contain_text("Predict the impact")
+        reopen(sample_id)
+        tab("exercises")
+        expect(page.locator("#operatorOpen")).to_be_enabled()
+        click("operatorOpen")
+        expect(page.locator("#operatorStage")).to_contain_text("Predict the impact")
+        page.locator("#operatorStage").get_by_role("button",name="Abandon attempt").click()
+        expect(page.locator("#operatorStage")).to_contain_text("Incomplete attempt")
+        patch_report=export()["operator_cases"][0]
+        assert patch_report["estate"]["source"]=="Project" and "score" not in patch_report
         fill("projectName","Session evidence");click("create");done()
         session_id=page.locator("#projects").input_value()
         data=export()
@@ -345,6 +368,67 @@ def main():
         tab("exercises")
         expect(page.locator("#flowOpen")).to_be_disabled()
         expect(page.locator("#flowStage")).to_be_hidden()
+
+        # Server-graded cases remain private and incomplete until submission.
+        page.select_option("#operatorMode","exam")
+        page.select_option("#operatorCase","dns")
+        click("operatorStart")
+        stage=page.locator("#operatorStage")
+        expect(stage).to_contain_text("The Broken DNS")
+        expect(stage.get_by_role("button",name="Ask for a hint")).to_have_count(0)
+        answers=["Compare client reproduction","Stale DNS record","Request the owner to implement · Publish",
+                 "Two resolvers return", "Report impact"]
+        for n,answer in enumerate(answers):
+            if n==2:
+                reopen(session_id)
+                tab("exercises")
+                expect(page.locator("#operatorOpen")).to_be_enabled()
+                click("operatorOpen")
+            option=page.locator("#operatorAnswer option",has_text=answer)
+            expect(option).to_have_count(1)
+            page.select_option("#operatorAnswer",option.get_attribute("value"))
+            fill("operatorReason","Observed client and resolver evidence")
+            click("operatorSubmit")
+            expect(stage).to_contain_text("T+"+str(2*n+2)+" min")
+        expect(stage).to_contain_text("Passed · 100/100")
+        page.select_option("#operatorMode","practice")
+        click("operatorStart")
+        stage.get_by_role("button",name="Ask for a hint").click()
+        expect(stage).to_contain_text("Which observation")
+        stage.get_by_role("button",name="Abandon attempt").click()
+        expect(stage).to_contain_text("Incomplete attempt")
+        data=export()
+        assert data["operator_cases"][0]["passed"]
+        assert "score" not in data["operator_cases"][1]
+        expect(page.locator("#reportView")).to_contain_text("Operator case")
+        expect(page.locator("#reportView")).to_contain_text("Observed client and resolver evidence")
+        expect(page.locator("#reportView")).to_contain_text("operator-v1/support")
+
+        tab("exercises")
+        page.select_option("#operatorLevel","Mid")
+        page.locator("#estatePractice summary").click()
+        page.select_option("#estateTarget","")
+        click("estateStart")
+        expect(stage).to_contain_text("16 assets")
+        for answer in ["Compare the module","Reduced redundancy without","Implement · Test rollback",
+                       "Check active 1.1","Report impact"]:
+            option=page.locator("#operatorAnswer option",has_text=answer)
+            page.select_option("#operatorAnswer",option.get_attribute("value"))
+            fill("operatorReason","Pilot isolated. Peer still serves orders.")
+            click("operatorSubmit")
+            expect(stage).to_contain_text(answer)
+        expect(stage).to_contain_text("Passed · 100/100")
+        expect(stage).to_contain_text("Reduced redundancy · orders")
+        page.select_option("#incidentTemplate","black-horizon")
+        page.check("#incidentTeam")
+        click("incidentStart");done()
+        view.get_by_label("Decision rationale",exact=False).fill("Protect checkout after a failed pilot")
+        view.get_by_role("button",name="Contain affected asset").click()
+        expect(view).to_contain_text("Protect checkout after a failed pilot")
+        data=export()
+        expect(page.locator("#reportView")).to_contain_text("Protect checkout after a failed pilot")
+        assert data["operator_cases"][-1]["estate"]["running"]=="1.1"
+        assert data["incidents"][-1]["assessment_scope"]=="team"
 
         if errors: raise AssertionError(errors)
         browser.close()

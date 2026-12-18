@@ -33,7 +33,7 @@ function parseCSV(text) {
     throw Error('Expected source_id,target_id with optional relation_type and group columns. See CSV format.');
   }
   if (lines.length > 200) throw Error('Use at most 200 relationship rows.');
-  const graph = new Map();
+  const graph = new Map(), groups = new Map();
   let skipped = 0;
   lines.forEach((line, i) => {
     const row = fields(line);
@@ -41,7 +41,7 @@ function parseCSV(text) {
     const invalid = reason => { throw Error(`Row ${i + 2} · ${reason}`); };
     if (row.length !== header.length) invalid('Column count differs from the header.');
     if (![source, target].every(id => /^[A-Za-z0-9][A-Za-z0-9_.-]{0,47}$/.test(id))) invalid('Invalid asset ID.');
-    if (group) invalid('Dependency groups require the full app.');
+    if (group && !/^[a-zA-Z0-9_.-]{1,48}$/.test(group)) invalid('Invalid dependency group.');
     if (['hosts', 'connects_to'].includes(type)) {
       skipped++;
       return;
@@ -52,12 +52,13 @@ function parseCSV(text) {
     if (graph.size > 50) invalid('Use at most 50 assets.');
     if (graph.get(source).has(target)) invalid('Duplicate dependency.');
     graph.get(source).add(target);
+    if (group) groups.set(source+'|'+target,group);
   });
   if (!graph.size) throw Error('No required dependencies found. Include at least one source and target.');
   const services = [...graph.keys()].filter(id => graph.get(id).size);
   const orders = new Map(services.map(id => [id, dependencyOrder(graph, id)]));
   services.sort((a, b) => orders.get(b).length - orders.get(a).length);
-  return {graph, services, orders, skipped};
+  return {graph, groups, services, orders, skipped};
 }
 
 let model, run, generation = 0;
@@ -67,7 +68,11 @@ function clearData() {
   generation++;
   practiceFaults.clear();
   $('preview-status').textContent = '';
-  model = run = undefined;
+  original = model = run = pilot = undefined;
+  $('patch-lab').open=false;
+  $('metadata').hidden=true;
+  $('edit-group').value=$('declarations').value='';
+  for(const id of ['pilot','patch-status','patch-events','resources','unresolved','edit-from','edit-to','edit-result'])$(id).replaceChildren();
   $('file').value = '';
   $('level').selectedIndex = 0;
   for (const id of ['service','standby','summary','brief','target','assets','wave','status','message','log','steps','error']) {
@@ -79,14 +84,132 @@ function clearData() {
   for (const id of ['clear','design','map','mission','solution']) $(id).hidden = true;
 }
 
-function loadModel(text) {
-  model = parseCSV(text);
-  $('summary').textContent = `${model.graph.size} assets · ${model.services.length} services · ${model.skipped} informational links skipped`;
-  $('service').replaceChildren(...model.services.map(id => new Option(id, id)));
+// The editor operates on a disposable working copy. A failed edit never replaces the graph.
+let original;
+function installGraph(next) {
+  model=next;
+  $('summary').textContent = model.graph.size+' assets · '+model.services.length+' services · '+model.skipped+' informational links skipped';
+  for (const id of ['edit-from','edit-to']) $(id).replaceChildren(...[...model.graph.keys()].map(x=>new Option(x,x)));
+  $('service').replaceChildren(...model.services.map(id=>new Option(id,id)));
   $('clear').hidden = $('options').disabled = false;
+  $('edit-result').textContent='';
   configure();
+}
+function loadModel(text) {
+  original=parseCSV(text);
+  installGraph(original);
   $('service').focus();
 }
+
+function blockedBy(id, down) {
+  const missing=[], groups=new Map();
+  for(const dep of model.graph.get(id)){
+    const group=model.groups.get(id+'|'+dep);
+    if(!group){if(down.has(dep))missing.push(dep);continue;}
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group).push(dep);
+  }
+  let reduced=false;
+  for(const members of groups.values()){
+    if(members.every(dep=>down.has(dep))) missing.push('one of '+members.join(' or '));
+    else if(members.some(dep=>down.has(dep))) reduced=true;
+  }
+  return {missing,reduced};
+}
+
+$('edit-undo').onclick=()=>installGraph(original);
+$('edit-apply').onclick=()=>{
+  const from=$('edit-from').value,to=$('edit-to').value;
+  const rows=['source_id,target_id,relation_type,group'];
+  for(const [source,targets] of model.graph) for(const target of targets){
+    if(source===from&&target===to)continue;
+    rows.push([source,target,'depends_on',model.groups.get(source+'|'+target)||''].join(','));
+  }
+  const link=$('edit-kind').value, group=$('edit-group').value.trim();
+  if(link==='group'&&!/^[A-Za-z0-9_.-]{1,48}$/.test(group)){
+    $('edit-result').textContent='Enter a group ID.';return;
+  }
+  if(link!=='remove')rows.push([from,to,'depends_on',link==='group'?group:''].join(','));
+  try{
+    const draft=parseCSV(rows.join('\n'));
+    draft.skipped=model.skipped;
+    for(const node of model.graph.keys())if(!draft.graph.has(node))draft.graph.set(node,new Set());
+    installGraph(draft);
+    $('edit-result').textContent='Working copy updated. Reset to compare with the original.';
+  }catch(error){$('edit-result').textContent=error.message;}
+};
+
+// Allow only selected metadata, never plan values, secret resources or user variables.
+function previewMetadata(data) {
+  const names=new Set(), links=[];
+  const id=value=>{
+    if(typeof value!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,47}$/.test(value))throw Error();
+    return value;
+  };
+  function add(name){names.add(id(name));if(names.size>50)throw Error();}
+  function link(from,to){links.push([id(from),id(to)]);if(links.length>200)throw Error();}
+  if(data.services){
+    for(const [name,body] of Object.entries(data.services)){
+      if(!body||typeof body!=='object'||Array.isArray(body))throw Error();
+      add(name);
+      const deps=body.depends_on||[];
+      if(typeof deps!=='object')throw Error();
+      for(const dep of Array.isArray(deps)?deps:Object.keys(deps))link(name,dep);
+    }
+  }else if(Array.isArray(data.resource_changes)){
+    for(const r of data.resource_changes) if(r.mode==='managed'&&r.change?.actions?.join()!=='delete')add(r.address);
+    for(const r of data.configuration?.root_module?.resources||[])if(names.has(r.address))
+      for(const dep of r.depends_on||[])link(r.address,dep);
+  }else if(data.kind){
+    const workloads=[],services=[];
+    for(const r of data.kind==='List'?data.items:[data]){
+      if(!['Deployment','StatefulSet','DaemonSet','Service','Ingress','Job','CronJob','Pod'].includes(r.kind))continue;
+      const zone=id(r.metadata.namespace||'default'),name=[zone,r.kind,id(r.metadata.name)].join('.');
+      add(name);
+      if(r.kind==='Service')services.push({zone,name,selector:r.spec?.selector});
+      if(['Deployment','StatefulSet','DaemonSet','Pod'].includes(r.kind))
+        workloads.push({zone,name,labels:(r.kind==='Pod'?r.metadata:r.spec?.template?.metadata)?.labels});
+    }
+    for(const service of services){
+      const keys=Object.keys(service.selector||{});
+      if(!keys.length)continue;
+      const matches=workloads.filter(w=>w.zone===service.zone&&keys.every(k=>
+        w.labels&&Object.hasOwn(w.labels,k)&&w.labels[k]===service.selector[k]));
+      if(matches.length===1)link(service.name,matches[0].name);
+      else links.push([service.name,null]);
+    }
+  }else if(data.all){
+    function group(node,depth){
+      if(depth>15)throw Error();
+      for(const name of Object.keys(node.hosts||{}))add(name);
+      for(const child of Object.values(node.children||{}))group(child,depth+1);
+    }
+    group(data.all,0);
+  }else{
+    for(const asset of data.assets||[])add(asset.asset_id);
+    for(const rel of data.relationships||[]){
+      if(rel.relation_type!=='depends_on'||rel.group)throw Error();
+      link(rel.source_id,rel.target_id);
+    }
+  }
+  if(!names.size)throw Error();
+  $('metadata').hidden=false;
+  $('resources').textContent=[...names].join(' · ');
+  const known=links.filter(([a,b])=>names.has(a)&&names.has(b));
+  $('declarations').value=['source_id,target_id',...known.map(pair=>pair.join(','))].join('\n');
+  $('unresolved').textContent=known.length+' proposed links · '+(links.length-known.length)+' unresolved. Other relationships are unknown. Review and declare required links before starting.';
+}
+$('accept-metadata').onclick=()=>{
+  try{
+    const draft=parseCSV($('declarations').value);
+    const allowed=new Set($('resources').textContent.split(' · '));
+    if([...draft.graph.keys()].some(id=>!allowed.has(id)))throw Error('Use only the identifiers in the preview.');
+    original=draft;
+    installGraph(original);
+    $('metadata').hidden=true;
+    $('error').textContent='';
+  }catch(error){$('error').textContent=error.message;}
+};
 
 $('clear').onclick = () => { clearData(); $('sample').focus(); };
 window.addEventListener('pagehide', clearData);
@@ -100,18 +223,92 @@ $('file').onchange = async () => {
   const ticket = generation;
   $('clear').hidden = false;
   try {
-    if (file.size > 65536) throw Error('Use a CSV of 64 KiB or less.');
+    if (file.size > 65536) throw Error('Use a file of 64 KiB or less.');
     let text;
     try {
       text = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
     } catch {
-      throw Error('Could not read the file. Choose a UTF-8 CSV.');
+      throw Error('Could not read the file. Choose a UTF-8 file.');
     }
-    if (ticket === generation) loadModel(text);
+    if (ticket !== generation) return;
+    const ext=file.name.toLowerCase().split('.').pop();
+    if(ext==='csv')loadModel(text);
+    else try{
+      if(ext==='json')previewMetadata(JSON.parse(text));
+      else if(['yaml','yml'].includes(ext))previewMetadata(localFormats.yaml(text));
+      else if(ext==='mmd')previewMetadata(localFormats.diagram(text));
+      else throw Error();
+    }catch{throw Error('Unsupported or invalid metadata. Use simple JSON, YAML or Mermaid dependencies.');}
   } catch (error) {
     if (ticket === generation) $('error').textContent = error.message;
   }
 };
+
+// Separate pilot state from practice faults. A failed dependency cannot pass a service check.
+let pilot;
+function resetPilot(){
+  pilot={reviewed:false,saved:false,staged:false,restarting:false,running:false,interrupted:false};
+  $('patch-status').textContent='Candidate only. Verify the installed and running versions.';
+  $('patch-events').replaceChildren();
+}
+$('pilot').onchange=()=>{
+  resetPilot();
+  showMap(model.orders.get($('service').value));
+};
+function rehearse(action){
+  const id=$('pilot').value, service=$('service').value, order=model.orders.get(service);
+  function result(text){
+    entry($('patch-events'),id+' · '+text,true);
+    const risk=!pilot.reviewed?'Candidate':pilot.running?'Fixed runtime':pilot.restarting?'Activation pending':'Affected';
+    $('patch-status').textContent=risk+' · installed '+(pilot.staged?'1.1':'1.0')+
+      ' · running '+(pilot.restarting?'offline':pilot.running?'1.1':'1.0');
+  }
+  if(action==='inspect'){
+    pilot.reviewed=true;
+    const down=new Set([id,...practiceFaults]);
+    for(const node of order)if(blockedBy(node,down).missing.length)down.add(node);
+    return result('Simulated restart forecast · '+service+(down.has(service)?' would be unavailable. Review redundancy.':' would remain available.'));
+  }
+  if(!pilot.reviewed)return result('Confirm the affected runtime first.');
+  if(action==='save-pilot'){
+    if(pilot.staged)return result('Keep the original rollback point.');
+    if(showMap(order).has(id))return result('Restore the pilot before testing a backup.');
+    pilot.saved=true;
+    return result('Test restore passed on the baseline.');
+  }
+  if(!pilot.saved)return result('Test a backup before changing the pilot.');
+  if(action==='rollback-pilot'){
+    pilot.staged=pilot.restarting=pilot.running=false;
+    showMap(order);
+    return result('Restored baseline. Exposure reopened. Independent faults remain in effect.');
+  }
+  if(action==='stage-pilot'){
+    if(pilot.staged)return result('Update already installed.');
+    if(showMap(order).has(id))return result('Pilot unavailable.');
+    pilot.staged=true;
+    return result('Build installed. Restart required to close exposure.');
+  }
+  if(!pilot.staged)return result('Install the approved build first.');
+  if(action==='activate-pilot'){
+    if(pilot.running||pilot.restarting)return result('Run verification.');
+    if(showMap(order).has(id))return result('Repair the pilot path first.');
+    pilot.restarting=true;
+    pilot.interrupted=showMap(order).has(service);
+    return result(pilot.interrupted?'Service interruption during restart.':'Service available during restart.');
+  }
+  if(!pilot.restarting&&!pilot.running)return result('Old runtime still active. Restart the pilot.');
+  pilot.restarting=false;
+  const down=showMap(order);
+  if(down.has(id)||down.has(service)){
+    if(!pilot.running)pilot.restarting=true;
+    showMap(order);
+    return result('Verification failed. Restore dependencies or roll back.');
+  }
+  pilot.running=true;
+  result('Verified 1.1 and '+service+(pilot.interrupted?' after an interruption.':' with no restart outage.'));
+}
+for(const action of ['inspect','save-pilot','stage-pilot','activate-pilot','check-pilot','rollback-pilot'])
+  $(action).onclick=()=>rehearse(action);
 
 function configure() {
   practiceFaults.clear();
@@ -120,6 +317,8 @@ function configure() {
   $('mission').hidden = $('solution').hidden = true;
   $('map').hidden = false;
   const order = model.orders.get($('service').value);
+  $('pilot').replaceChildren(...order.slice(0,-1).map(id=>new Option(id,id)));
+  resetPilot();
   const level = $('level').value;
   $('design').hidden = level !== 'Architect';
   $('standby').replaceChildren(...order.slice().reverse().map(id => new Option(id, id)));
@@ -151,21 +350,23 @@ function showMap(order, focusId) {
   $('assets').replaceChildren();
   for (const id of order) {
     const needs = [...model.graph.get(id)];
-    const fault = faults.has(id);
-    const blocked = needs.some(dep => down.has(dep));
+    const restarting = !run && pilot.restarting && id===$('pilot').value;
+    const fault = faults.has(id) || restarting;
+    const {missing,reduced}=blockedBy(id,down);
+    const blocked=missing.length>0;
     if (fault || blocked) down.add(id);
     const row = document.createElement('div');
     row.className = 'node';
     const name = document.createElement('div');
     name.textContent = id;
     const detail = document.createElement('small');
-    detail.textContent = needs.length ? 'Requires → ' + needs.join(', ') : 'No prerequisites';
+    detail.textContent = needs.length ? 'Requires → ' + needs.map(dep=>dep+(model.groups.has(id+'|'+dep)?' [any '+model.groups.get(id+'|'+dep)+']':'')).join(', ') : 'No prerequisites';
     name.append(detail);
     const state = document.createElement('span');
-    state.className = fault ? 'fault' : blocked ? 'blocked' : 'ok';
-    state.textContent = fault ? (blocked ? 'Fault + blocked' : 'Fault') : blocked ? 'Blocked' : 'Healthy';
+    state.className = fault ? 'fault' : blocked || reduced ? 'blocked' : 'ok';
+    state.textContent = restarting ? 'Restarting' : fault ? (blocked ? 'Fault + blocked' : 'Fault') : blocked ? 'Blocked' : reduced ? 'Reduced redundancy' : 'Healthy';
     row.append(name, state);
-    if (!run || (!run.ended && (fault || blocked))) {
+    if (!restarting && (!run || (!run.ended && (fault || blocked)))) {
       const repair = document.createElement('button');
       repair.className = 'btn secondary';
       repair.textContent = run || fault ? 'Repair' : 'Inject fault';
@@ -178,11 +379,12 @@ function showMap(order, focusId) {
       row.append(repair);
     }
     $('assets').prepend(row);
-    if (id === focusId) row.querySelector('button').focus({preventScroll: true});
+    if (id === focusId) row.querySelector('button')?.focus({preventScroll: true});
   }
   if (!run) {
-    $('restore').disabled = !faults.size;
-    $('preview-status').textContent = `${faults.size} direct fault${faults.size === 1 ? '' : 's'} · ${down.size - faults.size} blocked`;
+    const direct=faults.size+Number(pilot.restarting);
+    $('restore').disabled = !direct;
+    $('preview-status').textContent = `${direct} direct fault${direct === 1 ? '' : 's'} · ${down.size - direct} blocked`;
   }
   return down;
 }
@@ -195,6 +397,7 @@ function beginWave() {
 }
 
 $('restore').onclick = () => {
+  resetPilot();
   practiceFaults.clear();
   showMap(model.orders.get($('service').value));
 };
@@ -233,7 +436,7 @@ function act(id) {
       outcome = 'Check passed. ' + beginWave();
     }
   } else {
-    const missing = [...model.graph.get(id)].filter(dep => run.down.has(dep));
+    const {missing} = blockedBy(id,run.down);
     if (missing.length) outcome = `${id} is blocked. Restore ${missing.join(', ')} first.`;
     else {
       if (run.minutes < 2) {
@@ -256,7 +459,7 @@ function update(event) {
   $('log').scrollTop = 0;
   $('wave').textContent = `${run.level} / Wave ${run.index + 1} of ${run.waves.length} / ${run.minutes} min left`;
   $('status').textContent = run.ended ? (run.won ? 'Service verified' : 'Recovery incomplete') :
-    run.down.size ? `${run.service} offline · ${run.down.size} affected` : `Verify ${run.service}`;
+    run.down.size ? `${run.service} ${run.down.has(run.service)?'offline':'available with faults'} · ${run.down.size} affected` : `Verify ${run.service}`;
   $('message').textContent = run.ended ? event : !run.down.size ? 'All dependencies are healthy. Run the service check.' :
     run.level === 'Junior' ? `Find ${[...run.faults][0]} on the map and repair it first.` : 'Repair direct faults in dependency order, then check the service.';
   $('verify').hidden = run.ended;
