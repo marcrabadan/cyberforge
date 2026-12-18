@@ -171,13 +171,20 @@
       <h2>Practice with your team.</h2>
       <p>Want to rehearse a change together? Tell us which role or outage you want to practice. Use fictional examples only.</p>
       <div class="actions">
-        <a class="btn" data-demo href="https://github.com/marcrabadan/cyberforge/issues/new?title=Team%20demo%20request">Request a team demo (public issue)</a>
-        <a class="btn secondary" href="https://github.com/marcrabadan/cyberforge">Watch releases on GitHub</a>
+        <a class="btn" data-demo href="https://github.com/marcrabadan/cyberforge/issues/new?title=Team%20demo%20request&amp;body=Public%20request%20-%20no%20personal%20or%20infrastructure%20data.%0A%0ARole%20to%20practice%3A%20%0AFictional%20scenario%3A%20">Request a team demo (public issue)</a>
+        <a class="btn secondary" id="watch" href="https://github.com/marcrabadan/cyberforge">Watch releases on GitHub</a>
       </div>
       <p>On GitHub, choose Watch → Custom → Releases. GitHub sign-in required. Public issues are visible to everyone.</p>
       <details><summary>What can I practice for free?</summary><p>All 13 browser scenarios are free. The terminal supports the listed simulated commands. The infrastructure workbench models dependencies. Optional Kubernetes exercises require a separate installation and use synthetic workloads. The self-hosted release is still under review.</p></details>
       <details><summary>How do I send feedback?</summary><p><a href="https://github.com/marcrabadan/cyberforge/issues/new?title=Lab%20feedback">Open a public issue</a> with the scenario, expected outcome and what surprised you. Never include private data or security findings.</p></details>
-      <details id="privacy"><summary>Privacy and local progress</summary><p>Labs run in this browser. Use synthetic data. Reports may contain your notes. Share cards include only the lab, level, score, hint count and public challenge link. Progress is optional and stored on this device for the last 100 attempts. Clear it in the lab catalog. Anyone using this browser profile may see it.</p><p>Hosting providers may log page requests. GitHub handles issues and subscriptions under its own <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>. No analytics are sent by default.</p></details>
+      <details id="metrics">
+        <summary>Optional beta feedback · activity counts</summary>
+        <p>Help us test the learning path. Count actions on this device only, across visits. No names, lab content, scores, identifiers or timestamps. Review the counts and share them manually if you choose. Switching this off deletes the counters.</p>
+        <label><input id="count-actions" type="checkbox"> Count my actions locally</label>
+        <pre id="totals" aria-live="polite"></pre>
+        <button class="btn secondary" id="export-counts" hidden>Download anonymous counts</button>
+      </details>
+      <details id="privacy"><summary>Privacy and local progress</summary><p>Labs run in this browser. Use synthetic data. Reports may contain your notes. Share cards include only the lab, level, score, hint count and public challenge link. Progress is optional and stored on this device for the last 100 attempts. Clear it in the lab catalog. Anyone using this browser profile may see it.</p><p>Hosting providers may log page requests. GitHub handles issues and subscriptions under its own <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>. Activity counts are optional and never sent automatically.</p></details>
     </section>
   </main>
   <footer>

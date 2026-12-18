@@ -16,6 +16,22 @@ const progressKey = 'cyberforge.practice.v1';
 const embedded = location.pathname.startsWith('/static/training/');
 const levels = new Set(['Junior', 'Mid', 'Senior', 'Architect']);
 let runs = [];
+function countAction(name) {
+  if (embedded) return;
+  try {
+    const key = 'cyberforge.counts.v1';
+    const counts = JSON.parse(localStorage.getItem(key));
+    if (!counts || typeof counts !== 'object') return;
+    counts[name] = Number.isSafeInteger(counts[name]) ? counts[name] + 1 : 1;
+    localStorage.setItem(key, JSON.stringify(counts));
+  } catch { /* Optional counters never interrupt a lab. */ }
+}
+function leaveAttempt() {
+  if (active && !report) countAction('lab_abandoned');
+}
+el('continue-lab').onclick = () => countAction('next_lab_started');
+el('feedback').onclick = () => countAction('feedback_clicked');
+el('community-actions').querySelector('a').onclick = () => countAction('github_clicked');
 function validRun(r) {
   return r && Object.hasOwn(operations, r.id) && levels.has(r.level) &&
     Number.isInteger(r.score) && r.score >= 0 && r.score <= 100 && typeof r.verified === 'boolean';
@@ -28,7 +44,19 @@ function showProgress() {
   if (wins.length) badges.push('First recovery');
   if (wins.some(r => r.score === 100)) badges.push('Perfect run');
   if (completed.size === cases.length) badges.push('All scenarios');
-  el('milestones').textContent = badges.join(' · ') || 'Verify recovery to earn your first badge.';
+  const roles = new Set(cases.filter(item => completed.has(item.id)).map(item => item.role));
+  const pending = cases.filter(item => !completed.has(item.id));
+  const byLevel = Array.from(levels, level => {
+    const group = cases.filter(item => item.level === level);
+    return level + ' ' + group.filter(item => completed.has(item.id)).length + '/' + group.length;
+  });
+  const practice = pending.find(item => roles.has(item.role)) || pending[0];
+  el('milestones').textContent = [
+    badges.join(' · ') || 'Verify recovery to earn your first badge.',
+    'Original scenario levels: ' + byLevel.join(' · '),
+    'Roles practiced: ' + ([...roles].join(', ') || 'none yet'),
+    practice ? 'Recommended: ' + practice.title : 'All scenarios verified. Try a higher difficulty.'
+  ].join('\n');
   el('attempts').replaceChildren(...runs.slice().reverse().map(r =>
     tag('li', operations[r.id]().title + ' · ' + r.level + ' · ' + r.score + '/100 · ' +
       (r.verified ? 'Verified' : 'Incomplete'))));
@@ -65,6 +93,7 @@ function recommend(id) {
   el('continue-lab').textContent = 'Next → ' + next.title;
 }
 function resultActions(id, verified, score, level, hints) {
+  countAction(verified ? 'lab_completed' : 'lab_abandoned');
   runs.push({id, verified, score, level});
   runs = runs.slice(-100);
   if (el('remember').checked) persist();
@@ -272,6 +301,7 @@ function variant(id, level) {
 }
 
 function requestHint() {
+  countAction('hint_requested');
   const {lab,seen} = active;
   const missing = Object.keys(lab.reads).find(key=>!seen.has(key));
   const unanswered = missing && active.hints.at(-1)?.command!==missing;
@@ -284,6 +314,9 @@ function requestHint() {
 
 el('hint').onclick = requestHint;
 function start(id) {
+  leaveAttempt();
+  if (active?.id === id || runs.some(run => run.id === id)) countAction('lab_replayed');
+  countAction('lab_started');
   const lab = variant(id,el('variant').value);
   el('advice').textContent = '';
   active = {lab, id, minutes:0, seen:new Set(), events:lab.logs.slice(), history:[], hints:[], tip:0};
@@ -358,8 +391,9 @@ el('verify').onclick = () => {
 };
 el('give-up').onclick = () => finish(false);
 el('restart').onclick = el('retry').onclick = () => start(active.id);
-el('print').onclick = () => window.print();
+el('print').onclick = () => { countAction('report_exported'); window.print(); };
 el('download').onclick = () => {
+  countAction('report_exported');
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], {type:'application/json'}));
   link.download = 'cyberforge-' + active.id + '.json';
@@ -558,6 +592,7 @@ function route() {
   el('session').hidden = !opened;
   if (opened) start(id);
   else {
+    leaveAttempt();
     active = report = null;
     el('notes').value = el('command').value = el('query').value = '';
     for (const key of ['history','handover','solution']) el(key).replaceChildren();
@@ -568,6 +603,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('pagehide', () => {
+  leaveAttempt();
   clearFile();
   previous.clear();
   el('notes').value = el('command').value = el('query').value = '';

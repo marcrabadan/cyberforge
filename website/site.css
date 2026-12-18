@@ -227,3 +227,4 @@ footer .brand { margin-right: auto; font-size: 21px; color: white }
 .launch p a, #community-actions a { color: var(--cyan); text-decoration: underline }
 .launch .btn { white-space: normal; text-align: center; height: auto; padding-block: .9rem }
 @media print { #community-actions, .journey, #continue-lab { display: none } }
+#totals { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem }

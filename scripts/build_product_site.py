@@ -399,6 +399,23 @@ def check_operations(browser, width):
           }
         }""", paths)
     assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    if width == 1440:
+        page.locator(".journey summary").click()
+        page.check("#remember")
+        stored = page.evaluate("JSON.parse(localStorage.getItem('cyberforge.practice.v1'))")
+        assert stored and all(set(r) == {"id", "level", "score", "verified"} for r in stored)
+        page.reload()
+        expect(page.locator("#summary-count")).to_have_text("13/13 verified")
+        page.locator(".journey summary").click()
+        page.click("#forget")
+        expect(page.locator("#summary-count")).to_have_text("0/13 verified")
+        assert page.evaluate("!localStorage.length")
+        page.goto((OUT / "index.html").as_uri())
+        page.locator("#metrics summary").click()
+        page.check("#count-actions")
+        expect(page.locator("#totals")).to_contain_text('"landing_view": 1')
+        page.uncheck("#count-actions")
+        assert page.evaluate("!localStorage.length")
     assert not errors, errors
     page.close()
 

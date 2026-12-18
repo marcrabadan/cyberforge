@@ -69,3 +69,4 @@ ol { padding-left: 23px }
 .journey label { display: inline-block; margin: 1rem 1rem 1rem 0 }
 #community-actions { margin-top: 1rem; overflow-wrap: anywhere }
 #continue-lab { white-space: normal; height: auto; padding-block: .8rem }
+#milestones { white-space: pre-line }
