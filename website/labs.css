@@ -65,3 +65,7 @@ ol { padding-left: 23px }
 #reader .filters label { min-width: 0; max-width: 100% }
 #local-tools button { margin: 12px 0 }
 @media print { #reader { display: none } }
+.journey input[type=checkbox] { width: auto; min-height: auto }
+.journey label { display: inline-block; margin: 1rem 1rem 1rem 0 }
+#community-actions { margin-top: 1rem; overflow-wrap: anywhere }
+#continue-lab { white-space: normal; height: auto; padding-block: .8rem }

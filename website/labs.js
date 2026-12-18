@@ -11,7 +11,109 @@ const cases = Object.entries(operations).map(([id, build]) => ({id, ...build()})
 for (const name of new Set(cases.map(item => item.role))) el('role').add(new Option(name));
 for (const level of new Set(cases.map(item => item.level))) el('difficulty').add(new Option(level));
 
+// The public site and the embedded training page share the same lab bundle.
+const progressKey = 'cyberforge.practice.v1';
+const embedded = location.pathname.startsWith('/static/training/');
+const levels = new Set(['Junior', 'Mid', 'Senior', 'Architect']);
+let runs = [];
+function validRun(r) {
+  return r && Object.hasOwn(operations, r.id) && levels.has(r.level) &&
+    Number.isInteger(r.score) && r.score >= 0 && r.score <= 100 && typeof r.verified === 'boolean';
+}
+function showProgress() {
+  const wins = runs.filter(r => r.verified);
+  const completed = new Set(wins.map(r => r.id));
+  el('summary-count').textContent = completed.size + '/' + cases.length + ' verified';
+  const badges = [];
+  if (wins.length) badges.push('First recovery');
+  if (wins.some(r => r.score === 100)) badges.push('Perfect run');
+  if (completed.size === cases.length) badges.push('All scenarios');
+  el('milestones').textContent = badges.join(' · ') || 'Verify recovery to earn your first badge.';
+  el('attempts').replaceChildren(...runs.slice().reverse().map(r =>
+    tag('li', operations[r.id]().title + ' · ' + r.level + ' · ' + r.score + '/100 · ' +
+      (r.verified ? 'Verified' : 'Incomplete'))));
+}
+function persist() {
+  try {
+    if (el('remember').checked) localStorage.setItem(progressKey, JSON.stringify(runs));
+    else localStorage.removeItem(progressKey);
+    el('memory-status').textContent = el('remember').checked ? 'Saved on this device.' : 'Device history removed.';
+  } catch {
+    el('remember').checked = false;
+    el('memory-status').textContent = 'Storage unavailable. Check your browser settings to remove saved data.';
+  }
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(progressKey));
+  if (Array.isArray(saved)) {
+    runs = saved.slice(-100).filter(validRun).map(({id, level, score, verified}) => ({id, level, score, verified}));
+    el('remember').checked = true;
+  }
+} catch { /* Storage is optional. */ }
+el('remember').onchange = persist;
+el('forget').onclick = () => {
+  runs = [];
+  previous.clear();
+  el('remember').checked = false;
+  persist();
+  catalog();
+};
+function recommend(id) {
+  const others = cases.filter(item => item.id !== id);
+  const next = others.find(item => !runs.some(r => r.id === item.id && r.verified)) || others[0];
+  el('continue-lab').href = '#' + next.id;
+  el('continue-lab').textContent = 'Next → ' + next.title;
+}
+function resultActions(id, verified, score, level, hints) {
+  runs.push({id, verified, score, level});
+  runs = runs.slice(-100);
+  if (el('remember').checked) persist();
+  recommend(id);
+  el('community-actions').hidden = embedded;
+  el('sharing').hidden = !verified;
+  el('share-status').textContent = '';
+  const title = operations[id]().title;
+  el('feedback').href = 'https://github.com/marcrabadan/cyberforge/issues/new?title=' +
+    encodeURIComponent('Lab feedback — ' + title);
+  const url = 'https://marcrabadan.github.io/cyberforge/labs.html#' + id;
+  const text = 'CyberForge · ' + title + ' · ' + level + ' · ' + score + '/100 · ' + hints + ' hints';
+  el('share').onclick = async () => {
+    try {
+      if (navigator.share) await navigator.share({title:'CyberForge', text, url});
+      else {
+        await navigator.clipboard.writeText(text + ' ' + url);
+        el('share-status').textContent = 'Copied. Paste into LinkedIn or send to a teammate.';
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') el('share-status').textContent = text + ' ' + url;
+    }
+  };
+  el('card').onclick = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 630;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#050a14';
+    ctx.fillRect(0,0,1200,630);
+    function line(value, y, size, color = '#41e7ff') {
+      ctx.font = 'bold ' + size + 'px Arial';
+      ctx.fillStyle = color;
+      ctx.fillText(value, 70, y, 1060);
+    }
+    line('CYBERFORGE   /   VERIFIED SIMULATION', 95, 32);
+    line(title, 205, 62, '#fff');
+    line(score + '/100', 375, 140);
+    line(level + '   ·   Hints used: ' + hints, 465, 40, '#fff');
+    line(url, 565, 28);
+    const link = document.createElement('a');
+    link.download = 'cyberforge-' + id + '.png';
+    link.href = canvas.toDataURL();
+    link.click();
+  };
+}
+
 function catalog() {
+  showProgress();
   const matches = cases.filter(item => (!el('role').value || item.role === el('role').value) &&
     (!el('difficulty').value || item.level === el('difficulty').value));
   el('cases').replaceChildren();
@@ -22,6 +124,8 @@ function catalog() {
     link.className = 'pane';
     link.append(tag('small', item.level + ' / ' + item.duration), tag('h2', item.title),
       tag('b', item.role), tag('p', item.objective), tag('strong', 'Start challenge →'));
+    const best = runs.filter(r => r.id === item.id && r.verified).sort((a,b) => b.score - a.score)[0];
+    if (best) link.append(tag('small', 'Best verified · ' + best.score + '/100 · ' + best.level));
     el('cases').append(link);
   }
 }
@@ -243,6 +347,7 @@ function finish(verified) {
   previous.set(key,{actions,status,score,evidence:report.evidence});
   el('solution').replaceChildren(...lab.solution.map(line => tag('li',line)));
   el('handover').textContent = notes ? 'Handover · ' + notes : 'No handover notes recorded.';
+  resultActions(id, verified, score, lab.level, active.hints.length);
   el('verdict').focus();
 }
 el('verify').onclick = () => {

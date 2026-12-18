@@ -27,6 +27,22 @@ jobs:
       - run: python -m pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
       - run: python scripts/build_product_site.py
+      - name: Create launch gallery and walkthrough
+        if: github.event_name == 'pull_request'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python scripts/launch_media.py
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: cyberforge-launch
+          path: |
+            launch-media/0*.png
+            launch-media/logo.png
+            launch-media/*.gif
+            launch-media/*.mp4
+            docs/launch.md
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

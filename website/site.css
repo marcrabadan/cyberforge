@@ -218,3 +218,12 @@ footer .brand { margin-right: auto; font-size: 21px; color: white }
 .lab-links small { text-transform: uppercase; font: 600 13px var(--mono); color: var(--cyan) }
 @media (max-width: 980px) { .lab-links { grid-template-columns: repeat(2,minmax(0,1fr)) } }
 @media (max-width: 620px) { .lab-links { grid-template-columns: 1fr } }
+
+.hero .facts { color: var(--cyan); font-size: 1rem; line-height: 1.6 }
+.launch { padding-block: 4rem; max-width: 860px }
+.launch details, .journey { margin-block: 1rem; border-top: 1px solid var(--line); padding-block: 1rem }
+.launch summary, .journey summary { cursor: pointer; font-weight: bold }
+.launch p, .journey p, #community-actions p { line-height: 1.65; color: var(--muted) }
+.launch p a, #community-actions a { color: var(--cyan); text-decoration: underline }
+.launch .btn { white-space: normal; text-align: center; height: auto; padding-block: .9rem }
+@media print { #community-actions, .journey, #continue-lab { display: none } }
