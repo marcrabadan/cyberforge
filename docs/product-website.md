@@ -76,6 +76,14 @@ python -m http.server 8080 --directory _site
 Open http://localhost:8080.
 
 ## Enable GitHub Pages
-The [public website](https://marcrabadan.github.io/cyberforge/) is served through Pages. Only main deploys. See [launch instructions](launch.md) for promotion, opt-in progress and measurement.
+The [Vargr Labs website](https://vargr-labs.pages.dev/) runs on Cloudflare Pages. [GitHub Pages](https://marcrabadan.github.io/cyberforge/) is the fallback. Only main deploys. See [launch instructions](launch.md) for promotion, opt-in progress and measurement.
 
 The workflow generates three illustrative demo screenshots and an Open Graph PNG, checks basic browser rendering on desktop and mobile, and uploads only the generated static site. Review the workflow results and published URL before sharing externally. The MP4 teaser remains a separate promotional asset.
+
+## Vargr Labs publishing
+
+The build applies public branding to the generated copies. The installed CyberForge console and source repository keep their names. Browser storage is origin-specific. History from the GitHub site stays there. Use synthetic data on both sites.
+
+The existing Cloudflare Direct Upload project is `vargr-labs`, production branch `main`. In GitHub Settings → Secrets and variables → Actions, set repository secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Use a dedicated API token limited to Cloudflare Pages Edit for the target account. Never copy a personal OAuth session into CI. Rerun Product website on main using workflow_dispatch. Pull requests never publish. Without either secret the Cloudflare step emits a warning and GitHub Pages continues independently.
+
+Check the deployment URL, /labs#patch, /robots.txt and /sitemap.xml. Verify CSP and a 404 for an unknown path. For rollback, select the last good production deployment in Cloudflare Pages and revert the offending source change before the next release. Rebuild the campaign from the same commit using scripts/launch_media.py.

@@ -1,23 +1,23 @@
-# CyberForge public beta launch
+# Vargr Labs public beta launch
 
-Lead with the free [rolling patch challenge](https://marcrabadan.github.io/cyberforge/labs.html#patch). Keep the self-hosted release candidate separate from the public browser experience. No claim of production approval, live shell access or certification. Do not select open source or announce paid plans until the owner approves distribution terms and pricing.
+Lead with the free [rolling patch challenge](https://vargr-labs.pages.dev/labs.html#patch). Keep the self-hosted release candidate separate from the public browser experience. No claim of production approval, live shell access or certification. Do not select open source or announce paid plans until the owner approves distribution terms and pricing.
 
 ## Preview and media
 
-Run the build in [product website](product-website.md), then run `python scripts/launch_media.py` with FFmpeg (libx264, drawtext). The Product website PR workflow attaches cyberforge-launch. Review all frames, logo, GIF and 60-second silent captioned MP4. Use the five numbered images in order. Never use private workspaces. Rebuild after UI changes.
+Run the build in [product website](product-website.md), then run `python scripts/launch_media.py` with FFmpeg (libx264, drawtext). The Product website PR workflow attaches vargr-labs-launch. Review all frames, logo, GIF and 60-second silent captioned MP4. Use the five numbered images in order. Never use private workspaces. Rebuild after UI changes.
 
 ## Product Hunt draft
 
-- Name — CyberForge
+- Name — Vargr Labs
 - Tagline — Practice cyber incidents without risking production
-- Link — https://marcrabadan.github.io/cyberforge/
+- Link — https://vargr-labs.pages.dev/
 - Pricing — Free browser labs
 - Tags — Cybersecurity, Developer Tools, Education (closest available)
-- Description — Can you patch two vulnerable servers while keeping checkout online? CyberForge lets engineers rehearse defensive decisions in 13 browser simulations at four difficulty levels. Investigate logs, diagnose network failures and verify recovery. Review your score, replay the incident or try a harder challenge. Free, with no installation or account required.
+- Description — Can you patch two vulnerable servers while keeping checkout online? Vargr Labs lets engineers rehearse defensive decisions in 13 browser simulations at four difficulty levels. Investigate logs, diagnose network failures and verify recovery. Review your score, replay the incident or try a harder challenge. Free, with no installation or account required.
 
 ### Maker comment
 
-Hi Product Hunt! I'm Marc, a software engineer in Barcelona. I built CyberForge because I wanted a place to practice decisions that are hard to rehearse on a live system.
+Hi Product Hunt! I'm Marc, a software engineer in Barcelona. I built Vargr Labs because I wanted a place to practice decisions that are hard to rehearse on a live system.
 
 Try The Critical Security Patch. You have two servers behind a load balancer. Both need an update and checkout has to stay online. What would you check before taking the first one out of rotation?
 
@@ -25,11 +25,11 @@ The labs use simulated systems and a limited command set. You can compare your c
 
 ## Other channels
 
-**LinkedIn** — Your maintenance window just opened. Two servers need a patch. Checkout has to stay online. What would you check first? I built CyberForge to practice that decision in a browser. Try the free 10-minute simulation and tell me what felt different from your last deployment. https://marcrabadan.github.io/cyberforge/labs.html#patch
+**LinkedIn** — Your maintenance window just opened. Two servers need a patch. Checkout has to stay online. What would you check first? I built Vargr Labs to practice that decision in a browser. Try the free 10-minute simulation and tell me what felt different from your last deployment. https://vargr-labs.pages.dev/labs.html#patch
 
-**Dev Hunt** — CyberForge • Infrastructure incident simulations for engineers. Explore dependencies, rehearse a rolling patch and verify service recovery. Try 13 scenarios with scored reviews in your browser.
+**Dev Hunt** — Vargr Labs • Infrastructure incident simulations for engineers. Explore dependencies, rehearse a rolling patch and verify service recovery. Try 13 scenarios with scored reviews in your browser.
 
-**Show HN: CyberForge – Practice security patches and infrastructure failures** — I built a browser simulator for defensive operations. The models use fictional data and deterministic state transitions. I'm interested in cases where a correct operational choice would produce a different outcome in your environment. https://marcrabadan.github.io/cyberforge/labs.html
+**Show HN: Vargr Labs – Practice security patches and infrastructure failures** — I built a browser simulator for defensive operations. The models use fictional data and deterministic state transitions. I'm interested in cases where a correct operational choice would produce a different outcome in your environment. https://vargr-labs.pages.dev/labs.html
 
 **Community post** — I made a small rolling patch simulator. Which signals would you need before putting a server back in rotation? I've included capacity, application checks and version checks. What would you add? Only post where maker links are welcome. Disclose authorship and tailor the example to each community.
 

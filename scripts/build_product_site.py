@@ -1,5 +1,6 @@
 """Build the static product site and generate illustrative assets from its demo."""
 import json
+import os
 from pathlib import Path
 import shutil
 from playwright.sync_api import sync_playwright, expect
@@ -558,7 +559,7 @@ def check_journey(browser, width):
         assert not errors, errors
 
     page.goto((OUT / "index.html").as_uri())
-    assert "CyberForge" in page.title()
+    assert "Vargr Labs" in page.title()
     page.evaluate("Promise.all(Array.from(document.images, i => i.decode()))")
     check_layout()
     if width <= 900:
@@ -646,18 +647,62 @@ def check_journey(browser, width):
             assert page.locator(".lab .category").all_text_contents() == ["SOC"] * 3
 
     check_practice(page, check_layout)
-    page.get_by_role("link", name="CyberForge home").click()
+    page.get_by_role("link", name="Vargr Labs home").click()
     page.locator("#home").wait_for()
     check_layout()
     page.close()
 
 
+PUBLIC = "https://vargr-labs.pages.dev/"
+PAGES = {
+    "index": "Practice cybersecurity incidents, patch simulated servers and recover from outages with 13 free browser labs. No account or installation needed.",
+    "labs": "Choose a role and difficulty. Investigate logs, patch a simulated service and verify recovery with scored feedback.",
+    "chaos": "Explore dependencies and rehearse service recovery with a fictional topology or an anonymized local file.",
+    "demo": "Explore the infrastructure simulator, incident exercises and operator assessment with fictional data.",
+}
+
+
+def prepare_public_site():
+    """Brand only the published copies. Keep embedded training and existing storage keys intact."""
+    for path in OUT.iterdir():
+        if path.suffix not in (".html", ".js"):
+            continue
+        text = path.read_text(encoding="utf-8")
+        text = (text.replace("CyberForge", "Vargr Labs").replace("CYBERFORGE", "VARGR LABS")
+                .replace("https://marcrabadan.github.io/cyberforge/", PUBLIC)
+                .replace('src="mark.svg"', 'src="wolf.png"')
+                .replace('href="mark.svg"', 'href="wolf.png"')
+                .replace("cyberforge-", "vargr-labs-"))
+        if path.stem in PAGES and path.suffix == ".html":
+            description = PAGES[path.stem]
+            if path.stem == "index":
+                start = text.index('<meta name="description"')
+                end = text.index(">", start)
+                text = text[:start] + f'<meta name="description" content="{description}"' + text[end:]
+                text = text.replace("Install Vargr Labs to save", "Install the CyberForge engine to save")
+                text = text.replace("Star or watch Vargr Labs", "Star or watch the project")
+            else:
+                meta = (f'<meta name="description" content="{description}">\n'
+                        f'<link rel="canonical" href="{PUBLIC}{path.stem}">\n'
+                        f'<meta property="og:image" content="{PUBLIC}media/social-card.png">\n')
+                text = text.replace("</head>", meta + "</head>")
+        path.write_text(text, encoding="utf-8")
+    urls = [PUBLIC + (key if key != "index" else "") for key in PAGES]
+    (OUT / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "".join(f"  <url><loc>{url}</loc></url>\n" for url in urls) + "</urlset>\n")
+    (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {PUBLIC}sitemap.xml\n")
+    with (OUT / "site.css").open("a") as css:
+        css.write("\n.brand img { object-fit: contain; aspect-ratio: 1; height: auto }\n")
+
+
 def main():
     shutil.copytree(ROOT / "website", OUT, dirs_exist_ok=True)
+    prepare_public_site()
     media = OUT / "media"
     media.mkdir(exist_ok=True)
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
         for key, name in [("infra", "01-topology"), ("incident", "02-incident-command"), ("labs", "03-lab-catalog")]:
             page = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
             errors = []
@@ -673,6 +718,7 @@ def main():
         page.evaluate("document.fonts.ready")
         page.screenshot(path=str(media / "social-card.png"))
         page.close()
+        (OUT / "social-card.html").unlink()
         for width in (1440, 900, 390, 320):
             check_operations(browser, width)
             check_journey(browser, width)

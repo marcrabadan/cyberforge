@@ -2,10 +2,10 @@ name: Product website
 on:
   push:
     branches: [main]
-    paths: ['website/**', 'scripts/build_product_site.py', '.github/workflows/pages.yml']
+    paths: ['website/**', 'scripts/build_product_site.py', 'scripts/launch_media.py', '.github/workflows/pages.yml']
   pull_request:
     branches: [main]
-    paths: ['website/**', 'scripts/build_product_site.py', '.github/workflows/pages.yml']
+    paths: ['website/**', 'scripts/build_product_site.py', 'scripts/launch_media.py', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,13 +36,19 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
-          name: cyberforge-launch
+          name: vargr-labs-launch
           path: |
             launch-media/0*.png
             launch-media/logo.png
             launch-media/*.gif
             launch-media/*.mp4
             docs/launch.md
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: vargr-static
+          path: _site
+          retention-days: 2
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
@@ -61,3 +67,31 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+  cloudflare:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vargr-static
+          path: _site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Publish tested static site to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare deployment skipped. Configure the two repository secrets described in docs/product-website.md."
+            echo 'Cloudflare skipped. GitHub Pages remains independent.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          test -s _site/_headers && test -s _site/wolf.png && test -s _site/sitemap.xml
+          npx --yes wrangler@4.176.0 pages deploy _site --project-name=vargr-labs --branch=main --commit-hash="$GITHUB_SHA"
