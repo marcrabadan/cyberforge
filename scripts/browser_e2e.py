@@ -346,6 +346,41 @@ def main():
         expect(page.locator("#flowOpen")).to_be_disabled()
         expect(page.locator("#flowStage")).to_be_hidden()
 
+        # Server-graded cases remain private and incomplete until submission.
+        page.select_option("#operatorMode","exam")
+        page.select_option("#operatorCase","dns")
+        click("operatorStart")
+        stage=page.locator("#operatorStage")
+        expect(stage).to_contain_text("The Broken DNS")
+        expect(stage.get_by_role("button",name="Ask for a hint")).to_have_count(0)
+        answers=["Compare client reproduction","Stale DNS record","Request the owner to implement · Publish",
+                 "Two resolvers return", "Report impact"]
+        for n,answer in enumerate(answers):
+            if n==2:
+                reopen(session_id)
+                tab("exercises")
+                expect(page.locator("#operatorOpen")).to_be_enabled()
+                click("operatorOpen")
+            option=page.locator("#operatorAnswer option",has_text=answer)
+            expect(option).to_have_count(1)
+            page.select_option("#operatorAnswer",option.get_attribute("value"))
+            fill("operatorReason","Observed client and resolver evidence")
+            click("operatorSubmit")
+            expect(stage).to_contain_text("T+"+str(2*n+2)+" min")
+        expect(stage).to_contain_text("Passed · 100/100")
+        page.select_option("#operatorMode","practice")
+        click("operatorStart")
+        stage.get_by_role("button",name="Ask for a hint").click()
+        expect(stage).to_contain_text("Which observation")
+        stage.get_by_role("button",name="Abandon attempt").click()
+        expect(stage).to_contain_text("Incomplete attempt")
+        data=export()
+        assert data["operator_cases"][0]["passed"]
+        assert "score" not in data["operator_cases"][1]
+        expect(page.locator("#reportView")).to_contain_text("Operator case")
+        expect(page.locator("#reportView")).to_contain_text("Observed client and resolver evidence")
+        expect(page.locator("#reportView")).to_contain_text("operator-v1/support")
+
         if errors: raise AssertionError(errors)
         browser.close()
 

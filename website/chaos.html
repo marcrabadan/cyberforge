@@ -22,28 +22,35 @@
   <h1>Survive the <span>chaos.</span></h1>
   <p class="lead">An outage hits your infrastructure. Trace the failures, repair dependencies and verify your service before time runs out. Only your actions advance the clock.</p>
   <div class="privacy">
-    <p id="privacy"><strong>In memory only.</strong> This drill never uploads or saves your CSV or results. Clear, reload or leave this page to discard them. Use anonymous IDs without secrets. Regular project imports in the installed app are saved.</p>
+    <p id="privacy"><strong>In memory only.</strong> This drill never uploads or saves your file or results. Clear, reload or leave this page to discard them. Use anonymous IDs without secrets. Regular project imports in the installed app are saved.</p>
     <button class="btn secondary" id="clear" hidden>Clear data</button>
   </div>
   <section id="setup">
     <div class="pane">
       <div class="kicker">01 / Topology</div>
       <h2>Bring your own infrastructure</h2>
-      <p>Choose a relationships CSV or try the fictional orders platform.</p>
+      <p>Choose a relationships CSV, preview JSON metadata or try the fictional orders platform.</p>
       <div class="row">
         <button class="btn" id="sample">Use example</button>
-        <button class="btn secondary" id="browse" aria-describedby="privacy">Import CSV</button>
-        <input hidden id="file" type="file" accept=".csv,text/csv" autocomplete="off">
+        <button class="btn secondary" id="browse" aria-describedby="privacy">Import CSV or JSON</button>
+        <input hidden id="file" type="file" accept=".csv,.json" autocomplete="off">
+      </div>
+      <div id="metadata" hidden>
+        <h3>Review metadata</h3>
+        <p id="resources"></p><p id="unresolved"></p>
+        <label>Confirmed dependencies<textarea id="declarations" rows="5" autocomplete="off" spellcheck="false"></textarea></label>
+        <button id="accept-metadata" class="btn">Use reviewed links</button>
       </div>
       <p role="alert" id="error"></p>
       <details>
-        <summary>CSV format and limits</summary>
+        <summary>CSV and JSON formats and limits</summary>
+        <p>JSON previews support simple Compose services, managed Terraform resources, Kubernetes workloads, rendered Helm manifests, Ansible all.hosts and asset_id inventories. Use anonymized identifiers. Only explicit, reviewed links drive recovery.</p>
         <pre>source_id,target_id
 portal,api
 api,db
 db,volume</pre>
         <p>Each source requires its target. Use UTF-8, up to 64 KiB, 50 assets and 200 rows. IDs start with a letter or digit and use up to 48 letters, digits, dots, underscores or hyphens.</p>
-        <p>Optional columns in order are <code>relation_type</code> and <code>group</code>. Use depends_on, runs_on or attached_to. The drill skips hosts and connects_to. Leave groups empty. Use the full app for redundancy or cycles.</p>
+        <p>Optional columns in order are <code>relation_type</code> and <code>group</code>. Use depends_on, runs_on or attached_to. The drill skips hosts and connects_to. A nonempty group requires any one member for that source. Cycles are rejected.</p>
       </details>
     </div>
     <div class="pane" id="config">
@@ -85,6 +92,31 @@ db,volume</pre>
     <div class="kicker">Dependency map / selected service</div>
     <h2 id="target"></h2>
     <div id="explore">
+      <details>
+        <summary>Edit dependencies in a working copy</summary>
+        <label>Source<select id="edit-from"></select></label>
+        <label>Prerequisite<select id="edit-to"></select></label>
+        <label>Requirement<select id="edit-kind"><option value="required">Required</option><option value="group">Any one in group</option><option value="remove">Remove link</option></select></label>
+        <label>Group ID<input id="edit-group" maxlength="48" autocomplete="off"></label>
+        <button class="btn" id="edit-apply">Preview change</button>
+        <button class="btn secondary" id="edit-undo">Reset original</button>
+        <p role="status" id="edit-result"></p>
+      </details>
+      <details id="patch-lab">
+        <summary>Rehearse a security patch on this map</summary>
+        <p>Fictional advisory CF-DEMO-7 affects runtime 1.0. Choose a dependency, confirm the running version and predict the impact of its restart. Preserve service if possible. No software is inspected or changed.</p>
+        <label>Pilot asset<select id="pilot" autocomplete="off"></select></label>
+        <div class="row">
+          <button class="btn secondary" id="inspect">Check runtime</button>
+          <button class="btn secondary" id="save-pilot">Test backup</button>
+          <button class="btn secondary" id="stage-pilot">Install 1.1</button>
+          <button class="btn secondary" id="activate-pilot">Restart pilot</button>
+          <button class="btn secondary" id="check-pilot">Verify service</button>
+          <button class="btn secondary" id="rollback-pilot">Roll back</button>
+        </div>
+        <p id="patch-status" role="status"></p>
+        <ol id="patch-events" reversed></ol>
+      </details>
       <p>Try failures before the drill. Inject a fault on any asset and see which services it blocks. Starting the timed drill clears these practice faults.</p>
       <div class="row">
         <strong role="status" id="preview-status"></strong>

@@ -4,6 +4,12 @@
 
 `cyberforge/retired.py` marks the previous mentor as deprecated. Keep that decision in place until an architecture review approves a new integration. Exercise state and scoring must always work without an AI provider.
 
+## Implemented without a provider
+
+The browser labs use hints tied to unread commands and authored solution steps. The saved case studies offer three optional prompts in practice mode. Each is recorded with its timestamp and simulated minute. The server refuses requests for exam hints and withholds the reference sequence until submission. The debrief contrasts a competing cause with a second observation. Progress by competency suggests the next practice case. No model receives files, project data or decision text.
+
+Run `python -m unittest discover -s tests -p test_inc1_operator_cases.py`. The suite checks all response strategies, cross-participant access, retries, pinned choices and hint timing. Instructor validation of the authored prompts and new provider integration are still open.
+
 ## Remaining work
 
 1. Have specialists review explanations for the Windows, Oracle, Linux and network events in [P1](P1-operaciones.md). Link each hint to visible evidence and start with investigative questions.

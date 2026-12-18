@@ -4,19 +4,26 @@ The static site and the installed console share the same training pages. Open **
 
 ## Interactive Labs
 
-Open **Launch interactive labs** from the homepage or **Exercises → Interactive Labs** in the installed app. Five self-contained examples use synthetic data. Pick a role and difficulty or open a case directly. Choose a command or type its exact text. The terminal normalizes whitespace and respects case. Enter `help` for the current list. It never runs a shell or contacts infrastructure.
+Open **Launch interactive labs** from the homepage or **Exercises → Interactive Labs** in the installed app. Twelve self-contained examples use synthetic data. Filter by role and original difficulty. **Play at** changes the challenge independently. Junior offers guided practice, Mid requires every diagnostic source, Senior adds telemetry loss and an independent final reading, and Architect adds a verified handover. The higher patch levels introduce a compatibility check. Choose a command or type its exact text. The terminal normalizes whitespace and respects case. Enter `help` for the current list. It never runs a shell or contacts infrastructure.
 
 | Fragment | Scenario | Supported simulated reads |
 |---|---|---|
 | `labs.html#account` | Windows sign-in | `events 4625 4740`, `inspect ws-025`, `tasks ws-025`, `history jsmith` |
-| `labs.html#patch` | Fictional ShopWeb advisory | `show advisory`, `show versions`, `check capacity` |
-| `labs.html#network` | VLAN, router, DNS and firewall | `show vlan`, `ip neigh`, `ip route`, `dig orders.example`, `iptables -S`, `check path` |
+| `labs.html#patch` | Fictional ShopWeb advisory | `show sbom`, `show exposure`, `show advisory`, `show versions`, `check capacity` |
+| `labs.html#network` | VLAN, router, DNS and firewall | `show vlan`, `show interfaces`, `show return route`, `ip neigh`, `ip route`, `dig orders.example`, `iptables -S`, `check path` |
 | `labs.html#friday` | Deployment regression | `kubectl get pods`, `show releases`, `show trace`, `show sql`, `show pool`, `show ledger` |
 | `labs.html#crisis` | Nine continuity decisions | `show continuity`, `show services`, `show risks` |
+| `labs.html#linux` | Inode exhaustion | `journalctl -u writer`, `df -i`, `systemctl status writer`, `show requests` |
+| `labs.html#oracle` | Billing outage | `lsnrctl status`, `show processes`, `show account`, `show ledger` |
+| `labs.html#edge` | Branch isolation | `show dhcp`, `show ntp`, `dig +dnssec`, `show certificate`, `nft list ruleset` |
+| `labs.html#cluster` | Kubernetes collapse | `show rollout`, `kubectl get pods`, `show limits`, `show pvc`, `show voters`, `show receipts` |
+| `labs.html#continuity` | Two-site recovery | `show ledger`, `show writers`, `show capacity`, `show impact` |
+| `labs.html#campus` | Dual-stack VPN | `show interfaces trunk`, `show spanning-tree`, `show lacp`, `ip -6 neigh`, `show aaa`, `show ipv6 route`, `show translations`, `show tunnel`, `show queues`, `show proxy`, `check dual stack` |
+| `labs.html#maintenance` | Layered upgrade | `show manifest`, `show compatibility`, `show inventory`, `show availability` |
 
-Readings are free. Changes advance the simulated clock by a minute or to the next crisis event. Friday estimates sales impact from the pre-change error rate and €1,000 per degraded minute. These numbers illustrate a scenario. They are not measurements. Recovery verification earns 50 points, distinct reads earn up to 30 and changes earn up to 20 after deductions. Ending early records an incomplete run. Reports include notes and can be downloaded as JSON or printed using the browser’s PDF option. Scores compare the last attempt per scenario while the page remains open.
+Readings are free. Changes advance the simulated clock by their modeled cost. The layered upgrade closes after 40 simulated minutes. Friday estimates sales impact from the pre-change error rate and €1,000 per degraded minute. These numbers illustrate a scenario. They are not measurements. Recovery verification earns 50 points, distinct reads earn up to 30 and changes earn up to 20 after deductions. Ending early records an incomplete run. Reports include notes and can be downloaded as JSON or printed using the browser’s PDF option. Compare the first changed decision, score and recovery results with the last attempt per scenario and variant while the page remains open. Browser hints carry no penalty. Saved operator case studies use a [separate assessment rubric](roadmap/operaciones/P2-formacion.md).
 
-The local viewer at `labs.html#reader` searches anonymized UTF-8 .log or .txt files up to 256 KiB. It shows the first 200 matches. Common sensitive lines are hidden, but masking is incomplete. Remove secrets before selecting a file. The viewer does not attach files to reports or send them to a server. Select **Clear log** to discard the file. Saved console evidence follows the project retention policy.
+The local viewer at `labs.html#reader` accepts up to 256 KiB and 5,000 lines or records. Use UTF-8 text (.log, .txt), simple CSV with the header `timestamp,source,message`, a JSON object or array, or one JSON object per line (.jsonl). The message must be a string. Text may start with a timestamp and source, optionally preceded by a syslog priority and version 1. Use ISO timestamps with Z or an explicit offset. UTC ranges include the start and exclude the end and unknown timestamps. Exact repeated inputs are flagged. The viewer shows up to 200 matches and 50 groups. Flag original line IDs to build a timeline and enter a local hypothesis. See the [event and filter guide](roadmap/operaciones/event-reference.md). Common sensitive lines are hidden, but masking is incomplete. Remove secrets before selecting a file. The viewer does not attach files to reports or send them to a server. Select **Clear log** to discard the file. Saved console evidence follows the project retention policy.
 
 Run `node scripts/test_operations.js` for deterministic scenarios and the site build below for Chromium journeys. See the [coverage matrix and pending phases](roadmap/operaciones/README.md).
 
@@ -37,7 +44,11 @@ api,db
 db,volume
 ```
 
-The source requires the target. Optional columns are `relation_type` and then `group`. The drill models mandatory depends_on, attached_to and runs_on edges. It reports skipped connects_to and hosts rows and rejects dependency groups, cycles, duplicate edges and invalid rows. Use UTF-8 up to 64 KiB, 50 modeled assets and 200 rows. Choose a service to see its prerequisites. Only the selected dependency chain participates. All failures and checks are simulated.
+The source requires the target. Optional columns are `relation_type` and then `group`. The drill models mandatory depends_on, attached_to and runs_on edges. It reports skipped connects_to and hosts rows and rejects cycles, duplicate edges and invalid rows. For each source, one healthy member satisfies each named group. A surviving member means reduced redundancy. Use **Edit dependencies in a working copy** to change the group and **Reset original** to undo all edits. Use UTF-8 up to 64 KiB, 50 modeled assets and 200 rows. Choose a service to see its prerequisites. Only the selected dependency chain participates. All failures and checks are simulated.
+
+The JSON preview recognizes Compose services with explicit depends_on, simple Terraform managed addresses with root-module depends_on, Kubernetes objects or Lists including rendered Helm JSON, nested Ansible all.hosts and inventories with asset_id and explicit depends_on relationships. Use short anonymized identifiers. Review the proposed rows before accepting. Only linked nodes enter the drill. Omitted links remain outside the model. Raw YAML, Helm values and binary files are unsupported.
+
+Open **Rehearse a security patch on this map**, select a pilot, check runtime and compare the restart forecast with the active dependencies. Test a backup, install, restart and verify. Roll back to see exposure reopen. This overlays fictional versions on the selected node. It never inspects actual software. Changing selection, resetting the map or entering the timed drill starts separate practice.
 
 The chaos page reads the file into memory, disables network connections via Content Security Policy and clears the model when you leave or choose **Clear data**. It has no project or storage integration. Use anonymized identifiers and omit secrets. Ordinary web page requests can still appear in host logs. Regular console imports persist in the project database.
 

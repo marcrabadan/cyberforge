@@ -47,15 +47,15 @@ class Decision(Request):
     checkpoint: int | None = Field(default=None, ge=0)
 
 
-def own(project):
+def own(project, collection="flow_runs"):
     actor = access.current.get()
-    return [r for r in project.get("flow_runs", [])
+    return [r for r in project.get(collection, [])
             if r["tenant"] == actor.tenant == project.get("tenant", "default")
             and r["project"] == project["id"] and r["participant"] == actor.user]
 
 
-def find(project, rid):
-    for run in own(project):
+def find(project, rid, collection="flow_runs"):
+    for run in own(project, collection):
         if run["id"] == rid:
             return run
     raise HTTPException(404, "Exercise not found")

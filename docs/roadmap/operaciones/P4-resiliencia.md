@@ -4,7 +4,17 @@
 
 The website simulates degraded service across a distributed system and a crisis with nine milestones. Each decision advances the clock. Costs are fictional and the rules cover a limited set of outcomes. CyberForge’s existing Kubernetes deployment and synthetic Jobs support product operations. Exercises for administering an arbitrary cluster remain open.
 
-| Deliverable | Remaining scope | Required outcome |
+## Repeatable local drill
+
+Open `labs.html#continuity`. Read all four diagnostics before acting. Rehearse both plans from the same fixed starting state.
+
+1. Brief leadership, repair locally, recover the missing receipts and reconcile. The expected outage is six minutes.
+2. Restart. Brief leadership, reserve capacity, fence A, recover the journal, promote B, fail back and audit. The expected outage is seven minutes. Promotion before fencing or without capacity or replication evidence must fail.
+3. Compare the JSON reports. Both plans end with A as sole writer and four reconciled receipts. Costs assume €1,000 per unavailable minute. Loss stays unknown until reconciliation. The model assumes buffered writes during failback. It does not measure a real database.
+
+Use `labs.html#cluster` to reproduce image, memory, volume and quorum faults. A probe change alone cannot validate integrity. The synthetic dependency and telemetry cases in the console use shorter decision trees. The following table retains the wider targets, including cloud and observability work beyond these examples.
+
+| Deliverable | Target scope | Required outcome |
 |---|---|---|
 | Hybrid cloud | AWS, Azure and GCP networking, IAM, secrets, regions, load balancing, storage, managed services and cost. | Service survives a zone failure only if the model retains sufficient capacity and critical dependencies. |
 | Kubernetes | Workloads, probes, RBAC, networking, quotas, storage, affinity, scaling, KEDA, PDBs, Helm and Argo CD. | Reproduce memory exhaustion, an invalid image, a full volume and loss of quorum. Fixing a probe must leave data loss unresolved. |

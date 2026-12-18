@@ -4,10 +4,10 @@
    endpoints and only shows numbers computed from project data. */
 let incidentRunsCache=[], queueCache=null, queueTotal=0, queueOwner="", queueSort="score", queueLimit=50;
 
-const KIND_LABEL={flow:"Flow practice",incident:"Incident command",recovery:"Recovery lab",mission:"Decision mission",drill:"Quick drill"};
-const RUNNER={flow:"flowPanel",incident:"incidentRunner",recovery:"recoveryRunner",mission:"missionRunner",drill:"drillRunner"};
+const KIND_LABEL={study:"Operator case",flow:"Flow practice",incident:"Incident command",recovery:"Recovery lab",mission:"Decision mission",drill:"Quick drill"};
+const RUNNER={study:"operatorPanel",flow:"flowPanel",incident:"incidentRunner",recovery:"recoveryRunner",mission:"missionRunner",drill:"drillRunner"};
 
-function exerciseCount(p){return [...(p.missions||[]),...(p.recovery||[]),...incidentRunsCache].filter(r=>r.state==="completed").length}
+function exerciseCount(p){return [...(p.my_cases||[]),...(p.missions||[]),...(p.recovery||[]),...incidentRunsCache].filter(r=>r.state==="completed").length}
 function kevAdvisories(p){return new Set((p.advisories||[]).filter(a=>a.known_exploited).map(a=>a.id))}
 function isKev(row,kev){return !!row.known_exploited||kev.has(row.advisory_id)}
 function latestSnapshot(){return project?.snapshots?.length?project.snapshots[project.snapshots.length-1]:null}
@@ -55,13 +55,14 @@ function renderActivity(p){
   const root=$("homeActivity");root.replaceChildren();
   if(!p){root.append(el("p","No project selected.","summary-line"));return}
   const items=[
+    ...(p.my_cases||[]).map(r=>({kind:"study",id:r.id,title:r.title,state:r.state})),
     ...(p.my_flows||[]).map(r=>({kind:"flow",id:r.id,title:r.title,state:r.state})),
     ...incidentRunsCache.map(r=>({kind:"incident",id:r.id,title:r.title,state:r.state})),
     ...(p.recovery||[]).map(r=>({kind:"recovery",id:r.id,title:r.spec?.title||r.template,state:r.state})),
     ...(p.missions||[]).map(r=>({kind:"mission",id:r.id,title:trainingCatalog.missions.find(m=>m.id===r.template)?.title||r.template,state:r.state})),
   ];
   if(!items.length){root.append(el("p","No exercises yet. Start with one that uses your own model.","summary-line"),button("Browse exercises","",async()=>go("exercises","libraryTitle")));return}
-  const groups={flow:[],incident:[],recovery:[],mission:[],drill:[]};for(const x of items)groups[x.kind].push(x);
+  const groups={study:[],flow:[],incident:[],recovery:[],mission:[],drill:[]};for(const x of items)groups[x.kind].push(x);
   const recent=Object.values(groups).flatMap(g=>g.slice(-3).reverse()).slice(0,8);
   const ul=el("ul",null,"library");
   for(const x of recent){const li=el("li"),text=el("div");text.append(el("div",x.title,"title"));const meta=el("div",null,"detail");meta.append(badge(KIND_LABEL[x.kind]),badge(x.state,x.state==="completed"?"ok":["failed","stopped","expired"].includes(x.state)?"warn":""));text.append(meta);li.append(text,button("Open","",async()=>openRun(x)));ul.append(li)}
@@ -69,7 +70,7 @@ function renderActivity(p){
 }
 function openRun(x){
   go("exercises",RUNNER[x.kind]);
-  const map={flow:["flowRuns","flowOpen"],incident:["incidentRuns","incidentResume"],recovery:["recoveryRuns","recoveryRefresh"],mission:["missionRuns","missionResume"],drill:["runs","refreshLab"]}[x.kind];
+  const map={study:["operatorAttempts","operatorOpen"],flow:["flowRuns","flowOpen"],incident:["incidentRuns","incidentResume"],recovery:["recoveryRuns","recoveryRefresh"],mission:["missionRuns","missionResume"],drill:["runs","refreshLab"]}[x.kind];
   $(map[0]).value=x.id;$(map[1]).click();
 }
 function renderHomeExposure(){
@@ -289,13 +290,16 @@ bind("reportBuild",async()=>{
   const summary=rep.exercise_summary;
   x.append(el("p",summary.completed+" completed, "+summary.incomplete+" incomplete. "+summary.scope));
   const rows=[];
-  for(const [kind,runs] of [["incident",rep.incidents],["mission",rep.missions],["recovery",rep.recovery],["flow",rep.flow_runs||[]]]){
+  for(const [kind,runs] of [["incident",rep.incidents],["mission",rep.missions],["recovery",rep.recovery],["flow",rep.flow_runs||[]],["study",rep.operator_cases||[]]]){
     for(const run of runs){
       const row={exercise:run.title||run.spec?.title||run.template,session:run.id.slice(0,8),
         format:KIND_LABEL[kind]+(run.assessment_scope?" ("+run.assessment_scope+")":""),
         state:run.state,result:"Incomplete",lesson:""};
       if(run.state==="completed"){
-        if(kind==="incident"){
+        if(kind==="study"){
+          row.result=(run.passed?"Passed":"Needs review")+" · "+run.score+"/100";
+          row.lesson=run.outcome;
+        }else if(kind==="incident"){
           const values=Object.values(run.scores);
           const mean=values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length)+"% mean":"Unscored";
           row.result=run.debrief.outcome+" · "+mean;
@@ -309,6 +313,16 @@ bind("reportBuild",async()=>{
   }
   if(rows.length)x.append(simpleTable(rows,["exercise","session","format","state","result","lesson"],["Exercise","Run","Format","State","Result","Debrief lesson"]));
   if(!summary.completed)x.append(el("p","No completed exercises yet."));
+  for(const run of rep.operator_cases||[]){
+    if(run.state!=="completed")continue;
+    const evidence=section(root,run.title+" · "+run.id.slice(0,8));
+    evidence.append(el("p",run.participant+" · "+run.role+" · "+run.mode+" · "+run.rubric+" · "+run.minutes+" simulated minutes"),
+      simpleTable(run.history,["minute","kind","label","reason"]),
+      el("p","Verification · "+run.outcome),
+      simpleTable(Object.entries(run.points).map(([k,v])=>({dimension:humanKey(k),earned:v,maximum:run.possible[k]})),
+        ["dimension","earned","maximum"]),
+      el("p","Alternative · "+run.alternative),el("p",run.metrics.unknown,"hint"));
+  }
   const l=section(root,"Limitations");
   const ul=el("ul");for(const t of ["Vulnerability results are candidates from exact product and version matches and require vendor verification.","Outage simulations follow declared dependencies and redundancy groups; capacity, partial degradation and failover timing are not modeled.","Exercise events, attackers and metrics are simulated. Scores measure decisions in the exercise, not production performance.",rep.limitations])ul.append(el("li",t));l.append(ul);
   $("reportPrint").disabled=false;
@@ -319,6 +333,7 @@ $("reportPrint").addEventListener("click",()=>window.print());
 function visibleTab(){return document.querySelector(".tab:not([hidden])")?.id||"home"}
 function consoleRefresh(p){
   flowRefresh(p);
+  operatorRefresh(p);
   if(!p)incidentRunsCache=[];
   queueCache=null;queueLimit=50;
   renderMetrics(p);renderChecklist(p);renderActivity(p);renderHomeExposure();renderQueue();

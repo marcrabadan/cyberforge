@@ -175,13 +175,13 @@ def check_practice(page, check_layout):
 
 
 def check_operations(browser, width):
-    """Exercise all five static models from the homepage without a server or credentials."""
+    """Exercise all static models from the homepage without a server or credentials."""
     page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce", has_touch=width <= 390)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto((OUT / "index.html").as_uri())
     page.get_by_role("link", name="Launch interactive labs").click()
-    expect(page.locator("#cases a")).to_have_count(5)
+    expect(page.locator("#cases a")).to_have_count(12)
     page.select_option("#role", "Network Operator")
     expect(page.locator("#cases a")).to_have_count(1)
     page.select_option("#difficulty", "Junior")
@@ -200,6 +200,36 @@ def check_operations(browser, width):
     expect(page.locator("#local-count")).to_contain_text("1 matching")
     page.click("#clear-log")
     assert "ORA-00020" not in page.locator("#local-results").text_content()
+    if width == 1440:
+        local = page.locator("#local-file")
+        for raw in [b"", b"bad", b"[]" , b"x"*262145]:
+            local.set_input_files({"name":"events.json","mimeType":"application/json","buffer":raw})
+            expect(page.locator("#local-count")).to_contain_text("Use valid")
+        row={"source":"db","timestamp":"2026-01-01T10:00:00+02:00","message":"offline"}
+        local.set_input_files({"name":"events.json","mimeType":"application/json","buffer":json.dumps([row,row]).encode()})
+        expect(page.locator("#local-count")).to_contain_text("1 duplicates")
+        expect(page.locator("#local-results")).to_contain_text("08:00:00")
+        for syntax in ("grep","awk","journalctl","SQL","LogQL","Kusto","Kibana","SPL","Anchored text"):
+            page.select_option("#local-syntax", syntax)
+            page.fill("#local-query",page.locator("#query-example").inner_text().split(" · ")[1])
+            expect(page.locator("#local-count")).to_contain_text("2 matching")
+            page.fill("#local-query","(a+)+$")
+            expect(page.locator("#local-count")).to_contain_text("Unsupported query")
+        page.select_option("#local-syntax", "Get-WinEvent")
+        page.fill("#local-query","Get-WinEvent -FilterHashtable @{Id=4625}")
+        expect(page.locator("#local-count")).to_contain_text("0 matching")
+        page.select_option("#local-syntax", "")
+        page.fill("#local-line","2")
+        page.click("#local-flag")
+        expect(page.locator("#local-evidence")).to_contain_text("offline")
+        page.fill("#local-hypothesis","private-case")
+        page.select_option("#local-group","source")
+        expect(page.locator("#local-chart meter")).to_have_count(1)
+        page.fill("#local-from","2026-01-01T08:01")
+        expect(page.locator("#local-count")).to_contain_text("0 matching")
+        page.click("#clear-log")
+        assert "offline" not in page.locator("#reader").inner_text()
+        assert not page.locator("#local-hypothesis").input_value()
     assert not requests
 
     def layout():
@@ -207,11 +237,19 @@ def check_operations(browser, width):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, page.url)
 
     layout()
-    rotation = [op + "-web-" + host for host in ("a","b") for op in ("snapshot","drain","patch","restart","check","join")]
+    rotation = ["window"] + [op + "-web-" + host for host in ("a","b") for op in ("snapshot","drain","patch","restart","check","join")]
+    layer = ["prepare","install","activate","validate","rotate"]
     paths = {
+        "campus": ["trunk","stp","bundle","neighbor","wifi","route6","nat","mtu","qos","policy"],
+        "maintenance": ["contain"]+layer*3+layer[:-1]+["rollback","compat"]+layer*2,
+        "linux": ["retain","prune","restart","replay"],
+        "oracle": ["listen","capacity","identity","ledger"],
+        "edge": ["lease","time","dns","tls","acl"],
+        "cluster": ["freeze","image","memory","volume","quorum","audit"],
+        "continuity": ["brief","reserve","fence","sync","promote","return","audit"],
         "account": ["bind","unlock"],
         "patch": rotation,
-        "network":["vlan","arp","route","dns","scope"],
+        "network":["vlan","arp","route","return","dns","scope"],
         "friday":["limit","revert","unlock","reconcile","transaction"],
         "crisis":["decision-" + str(i) for i in [0,1,1,0,1,1,0,0,1]],
     }
@@ -249,6 +287,7 @@ def check_operations(browser, width):
                 control.click()
         page.fill("#notes","Evidence checked")
         page.click("#verify")
+        expect(page.locator("#review")).to_be_visible()
         expect(page.locator("#verdict")).to_have_text("Verified · 100/100")
         assert page.locator("#solution li").count() >= 4
         layout()
@@ -258,12 +297,36 @@ def check_operations(browser, width):
             report = json.loads(downloaded.value.path().read_text())
             assert report["status"] == "Verified" and report["notes"] == "Evidence checked"
             assert report["history"][-1]["label"] == "Verify recovery"
+            assert "private-case" not in json.dumps(report)
         page.locator('a[href="#catalog"]').click()
         page.locator("#catalog").wait_for()
+    if width == 1440:
+        # Use the actual operator controls to verify the additional level constraints.
+        for level in ("Junior", "Mid", "Senior", "Architect"):
+            page.select_option("#variant",level)
+            page.locator('#cases a[href="#patch"]').click()
+            page.click("#hint")
+            expect(page.locator("#advice")).to_contain_text("hypothesis")
+            for read in page.locator("#reads button").all():
+                read.click()
+            rotation_steps = rotation.copy()
+            if level in ("Senior","Architect"):
+                rotation_steps.insert(1, "adapter")
+            for key in rotation_steps:
+                page.click(f'[data-action="{key}"]')
+            if level in ("Senior","Architect"):
+                page.click("#verify")
+                expect(page.locator("#outcome")).to_contain_text("independent")
+                page.locator("#reads button",has_text="check independently").click()
+            if level=="Architect":
+                page.click('[data-action="brief-owner"]')
+            page.click("#verify")
+            expect(page.locator("#review")).to_be_visible()
+            expect(page.locator("#comparison")).to_contain_text("Hints requested · 1")
+            page.locator('a[href="#catalog"]').click()
     assert page.evaluate("!localStorage.length && !sessionStorage.length")
     assert not errors, errors
     page.close()
-
 
 
 def check_chaos(page, check_layout):
@@ -283,12 +346,47 @@ def check_chaos(page, check_layout):
     for content, expected in [
         (b"source_id,target_id\nsvc,<img>", "Row 2"),
         (b"source_id,target_id\na,b\nb,a", "Circular"),
-        (b"source_id,target_id,relation_type,group\na,b,runs_on,ha", "groups"),
+        (b"source_id,target_id,relation_type,group\na,b,runs_on,ha?", "Invalid dependency group"),
         (b"x" * 65537, "64 KiB"),
     ]:
         upload(content)
         expect(page.locator("#error")).to_contain_text(expected)
         assert page.locator("#start").is_disabled()
+
+    if page.viewport_size["width"] == 1440:
+        page.locator("#file").set_input_files({
+            "name":"services.json", "mimeType":"application/json",
+            "buffer":b'{"services":{"api":{"depends_on":["db","db2"],"environment":{"SECRET":"private-123"}},"db":{},"db2":{}}}'})
+        page.click("#accept-metadata")
+        assert "private-123" not in page.content()
+        page.locator("#explore summary").first.click()
+        for target in ["db","db2"]:
+            page.select_option("#edit-from","api")
+            page.select_option("#edit-to",target)
+            page.select_option("#edit-kind","group")
+            page.fill("#edit-group","ha")
+            page.click("#edit-apply")
+        page.get_by_role("button", name="Inject fault db",exact=True).click()
+        expect(page.locator("#assets")).to_contain_text("Reduced redundancy")
+        page.get_by_role("button", name="Inject fault db2").click()
+        expect(page.locator("#assets")).to_contain_text("Blocked")
+        page.click("#restore")
+        page.click("#patch-lab summary")
+        page.select_option("#pilot","db")
+        for action in ("inspect","save-pilot","stage-pilot","check-pilot"):
+            page.click("#"+action)
+        expect(page.locator("#patch-status")).to_contain_text("Affected")
+        page.click("#activate-pilot")
+        expect(page.locator("#assets")).to_contain_text("Reduced redundancy")
+        page.click("#check-pilot")
+        expect(page.locator("#patch-status")).to_contain_text("Fixed runtime")
+        page.click("#rollback-pilot")
+        expect(page.locator("#patch-status")).to_contain_text("Affected")
+        page.click("#edit-undo")
+        page.click("#inspect")
+        expect(page.locator("#patch-events")).to_contain_text("would be unavailable")
+        expect(page.locator("#assets")).not_to_contain_text("[any ha]")
+        page.click("#clear")
 
     upload(b'\xef\xbb\xbfsource_id,target_id,relation_type\r\n"store-42",api,depends_on\r\n'
            b'api,db,runs_on\r\napi,net,connects_to\r\n')

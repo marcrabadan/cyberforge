@@ -422,3 +422,7 @@ svg .edge.faint{opacity:.12}
 #flowPanel .metrics{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 #flowPanel .flow-path{overflow-wrap:anywhere;font-weight:600}
 #flowMessage:empty{display:none}
+#operatorPanel .fields>label{min-width:0;max-width:100%}
+#operatorPanel select,#operatorPanel textarea{display:block;width:100%;margin-top:5px}
+#operatorStage label{display:block;margin:12px 0}
+#operatorStage select{white-space:normal;height:auto}

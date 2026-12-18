@@ -20,26 +20,46 @@
 </nav></header>
 <main class="wrap">
   <section id="catalog">
-    <div class="kicker">Hands-on training / 01–05</div>
+    <div class="kicker">Hands-on training / 12 scenarios</div>
     <h1 tabindex="-1" id="catalog-title">Interactive <span>Labs.</span></h1>
     <p>Investigate an alert, make a change and prove the service recovered. All systems and logs are simulated. No account or installation required.</p>
     <div class="row filters">
       <label>Professional role<select id="role"><option value="">All roles</option></select></label>
-      <label>Difficulty<select id="difficulty"><option value="">All levels</option></select></label>
+      <label>Original difficulty<select id="difficulty"><option value="">All levels</option></select></label>
+      <label>Play at<select id="variant"><option value="">Original challenge</option><option>Junior</option><option>Mid</option><option>Senior</option><option>Architect</option></select></label>
       <button class="btn secondary" id="reset-filter">Show all</button>
     </div>
     <div id="cases"></div>
     <section class="pane" id="reader">
       <div class="kicker">Log analysis / Local file</div>
       <h2>Explore your own logs</h2>
-      <p>Use anonymized UTF-8 .log or .txt files up to 256 KiB. Remove secrets first. Basic masking cannot detect every secret. This viewer never uploads or saves your file. Clear or leave the page to discard it. Files stay separate from scores and reports.</p>
+      <p>Use anonymized UTF-8 text, CSV, JSON or JSONL logs up to 256 KiB. Remove secrets first. Basic masking cannot detect every secret. This viewer never uploads or saves your file. Clear or leave the page to discard it. Files stay separate from scores and reports.</p>
       <div class="row">
-        <input type="file" id="local-file" accept=".log,.txt" aria-label="Local text log" autocomplete="off">
+        <input type="file" id="local-file" accept=".log,.txt,.csv,.json,.jsonl" aria-label="Local text log" autocomplete="off">
         <button class="btn secondary" id="clear-log">Clear log</button>
       </div>
-      <label>Search lines<input id="local-query" type="search" autocomplete="off" spellcheck="false" placeholder="Hostname, error message or event ID"></label>
+      <label>Filter syntax<select id="local-syntax" autocomplete="off">
+        <option value="">Plain text</option><option>grep</option><option>awk</option><option>journalctl</option>
+        <option>Get-WinEvent</option><option>SQL</option><option>LogQL</option><option>Kusto</option>
+        <option>Kibana</option><option>SPL</option><option>Anchored text</option>
+      </select></label>
+      <p id="query-example">Only the displayed pattern is supported. Queries run on sanitized rows.</p>
+      <label>Search lines<input id="local-query" maxlength="160" type="search" autocomplete="off" spellcheck="false" placeholder="Hostname, error message or event ID"></label>
+      <div class="row filters">
+        <label>From (UTC)<input id="local-from" type="datetime-local" autocomplete="off"></label>
+        <label>Until (UTC)<input id="local-to" type="datetime-local" autocomplete="off"></label>
+        <label>Group by<select id="local-group"><option value="">Timeline</option><option value="source">Source</option><option value="minute">Minute</option></select></label>
+      </div>
+      <p>For structured files use timestamp, source and message. Include a timezone for time filtering. Unknown times are excluded when a time filter is active.</p>
       <p role="status" id="local-count"></p>
       <pre id="local-results" hidden tabindex="0"></pre>
+      <div id="local-chart"></div>
+      <div id="local-tools" hidden>
+        <label>Evidence line number<input id="local-line" min="1" type="number" autocomplete="off"></label>
+        <button class="tool" id="local-flag">Add or remove evidence</button>
+        <ol id="local-evidence"></ol>
+        <label>Working hypothesis and next check (local only)<textarea id="local-hypothesis" spellcheck="false" autocomplete="off" maxlength="800"></textarea></label>
+      </div>
     </section>
   </section>
   <section id="session" hidden>
@@ -75,6 +95,8 @@
         <section class="pane">
           <div class="kicker">02 / Respond</div>
           <h2 id="prompt"></h2>
+          <button class="tool" id="hint">Request a hint</button>
+          <p role="status" id="advice"></p>
           <p id="action-result"></p>
           <div id="choices"></div>
           <label>Handover notes<textarea id="notes" rows="3" maxlength="1200" autocomplete="off" spellcheck="false" placeholder="Hypothesis, evidence and residual risk. No secrets."></textarea></label>

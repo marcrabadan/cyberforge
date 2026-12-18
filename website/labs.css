@@ -60,3 +60,8 @@ ol { padding-left: 23px }
   main * { color: black !important }
   li { break-inside: avoid }
 }
+#local-chart label { overflow-wrap: anywhere }
+#local-chart meter { width: min(60%, 420px); accent-color: var(--cyan) }
+#reader .filters label { min-width: 0; max-width: 100% }
+#local-tools button { margin: 12px 0 }
+@media print { #reader { display: none } }

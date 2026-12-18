@@ -17,6 +17,7 @@ from typing import Literal
 from . import sbom, core, store, labs, intelligence, scenarios, access, correlation, training, evidence as triage, mentor, settings, incidents, designer, authoring, collaboration, resilience, investigation, learning, iac, regression, controls, organization, lab_sdk, telemetry, provisioning, webhooks, ai_providers, envelope, retired
 from .httpguard import HTTPGuard
 from .temporal import sessions as flows
+from . import operator_cases
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
 
@@ -363,10 +364,11 @@ def create(p: Project):
 @api.get("/projects/{pid}")
 def project(pid: str):
     p=get(pid)
-    private = {"snapshots", "audit", "incidents", "flow_runs", "authored_scenarios", "learning_assignments",
+    private = {"snapshots", "audit", "incidents", "flow_runs", "operator_runs", "authored_scenarios", "learning_assignments",
                "project_acl", "control_evidence", "regression_plans", "sdk_labs", "webhook_outbox",
                "webhook_enabled", "webhook_overflow"}
     return {k: v for k, v in p.items() if k not in private} | {
+        "my_cases": [operator_cases.summary(r) for r in operator_cases.own(p)],
         "my_flows": [flows.summary(r) for r in flows.own(p)],
         "snapshots": [{"id": k, "created": v["created"], "digest": snapshot_digest(v)}
                       for k, v in p["snapshots"].items()],
@@ -633,6 +635,26 @@ def flow_compare(pid: str, rid: str, other: str):
     return flows.guarded(lambda: flows.compare(flows.find(p, rid), flows.find(p, other)))
 
 
+@api.get("/operator-cases")
+def operator_catalog():
+    return operator_cases.catalog()
+
+
+@api.post("/projects/{pid}/operator-cases")
+def operator_start(pid: str, body: operator_cases.Start):
+    return flows.guarded(lambda: mutate(pid, lambda p: operator_cases.apply(p, body)))
+
+
+@api.get("/projects/{pid}/operator-cases/{rid}")
+def operator_read(pid: str, rid: str):
+    return operator_cases.view(operator_cases.find(get(pid), rid))
+
+
+@api.post("/projects/{pid}/operator-cases/{rid}/decisions")
+def operator_decide(pid: str, rid: str, body: operator_cases.Decision):
+    return flows.guarded(lambda: mutate(pid, lambda p: operator_cases.apply(p, body, rid)))
+
+
 def report_exercises(p):
     """Use the incident read ACL. Never copy a private scenario, team roster or answer key."""
     actor = access.current.get()
@@ -664,11 +686,12 @@ def report_exercises(p):
             entry.pop("score", None)
         recovery.append(entry)
     flow_runs = [flows.view(r) for r in flows.own(p)]
-    runs = visible + missions + recovery + flow_runs
+    cases = [operator_cases.view(r) for r in operator_cases.own(p)]
+    runs = visible + missions + recovery + flow_runs + cases
     finished = sum(r["state"] == "completed" for r in runs)
-    return {"incidents": visible, "missions": missions, "recovery": recovery, "flow_runs": flow_runs,
+    return {"operator_cases": cases, "incidents": visible, "missions": missions, "recovery": recovery, "flow_runs": flow_runs,
             "exercise_summary": {"completed": finished, "incomplete": len(runs) - finished,
-                                 "scope": "Participant incidents and flow exercises, project missions and recovery labs. Completion does not imply success. Progress is provisional."}}
+                                 "scope": "Personal incidents, operator cases and flow exercises, project missions and recovery labs. Completion does not imply success. Progress is provisional."}}
 
 @api.get("/projects/{pid}/report")
 def report(pid:str, printable:bool=False):
