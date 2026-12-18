@@ -24,6 +24,14 @@
     <div class="kicker">Hands-on training / 13 scenarios</div>
     <h1 tabindex="-1" id="catalog-title">Interactive <span>Labs.</span></h1>
     <p>Investigate an alert, make a change and prove the service recovered. All systems and logs are simulated. No account or installation required.</p>
+    <details class="pane journey">
+      <summary>My progress · <span id="summary-count">This visit</span></summary>
+      <p>Optionally remember up to 100 attempts on this device. Only scenario, level, score and verification status are saved. No logs or notes.</p>
+      <label><input id="remember" type="checkbox"> Remember progress on this device</label>
+      <button class="btn secondary" id="forget">Clear progress</button>
+      <p id="memory-status" role="status"></p>
+      <p id="milestones"></p><ol id="attempts"></ol>
+    </details>
     <div class="row filters">
       <label>Professional role<select id="role"><option value="">All roles</option></select></label>
       <label>Original difficulty<select id="difficulty"><option value="">All levels</option></select></label>
@@ -104,7 +112,7 @@
           <p id="action-result"></p>
           <div id="choices"></div>
           <label>Handover notes<textarea id="notes" rows="3" maxlength="1200" autocomplete="off" spellcheck="false" placeholder="Hypothesis, evidence and residual risk. No secrets."></textarea></label>
-          <p>Notes are included in your local report. This page discards your run when you leave.</p>
+          <p>Notes are included in your local report. Notes stay out of progress and share cards. Save your report before leaving.</p>
         </section>
       </div>
     </div>
@@ -118,9 +126,18 @@
       <ol id="solution"></ol>
       <p id="handover"></p>
       <div class="row">
-        <button class="btn" id="retry">Try again</button>
+        <a class="btn" id="continue-lab" href="#catalog">Next challenge</a>
+        <button class="btn secondary" id="retry">Try again</button>
         <button class="btn secondary" id="download">Export JSON</button>
         <button class="btn secondary" id="print">Print / Save PDF</button>
+      </div>
+      <div id="community-actions">
+        <div class="row" id="sharing">
+          <button class="btn secondary" id="card">Download score card</button>
+          <button class="btn secondary" id="share">Share challenge</button>
+        </div>
+        <p id="share-status" role="status"></p>
+        <p><a href="https://github.com/marcrabadan/cyberforge">Star or watch CyberForge</a> · <a id="feedback" href="https://github.com/marcrabadan/cyberforge/issues/new">Send public feedback</a> · <a href="index.html#community">Team demos and updates</a> · <a href="index.html#privacy">Privacy</a></p>
       </div>
     </section>
     <section class="pane" id="journal">
