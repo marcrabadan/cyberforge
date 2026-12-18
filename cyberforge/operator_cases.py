@@ -9,7 +9,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from pydantic import Field
 
-from . import access, designer
+from . import access, case_coach, designer, estate_practice
 from .model.canon import digest
 from .temporal import sessions
 
@@ -48,6 +48,8 @@ STAGES = ("Select your evidence", "Identify the cause", "Choose a response",
 
 class Start(sessions.Inputs):
     case: str = Field(max_length=32)
+    estate_level: Literal["Junior", "Mid", "Senior", "Architect"] | None = None
+    target: str | None = Field(default=None, pattern=r"^sha256:[0-9a-f]{64}$")
     mode: Literal["practice", "exam"]
     revision: str = Field(pattern=r"^[0-9a-f]{64}$")
     key: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
@@ -83,9 +85,13 @@ def plan(case):
         "escalate": "Apply the proposed repair yourself without handing it to the designated owner",
         "authorize": "Implement the change directly using the response team's identity",
     }[authority]
+    causes = [case["cause"], case["alternative"]]
+    if "estate" in case:
+        evidence = "the module, vendor conditions, return path and declared dependencies"
+        causes.extend(x for x in case["impact_options"] if x not in causes)
     return [
         [f"Compare {evidence}", "Use only the first alert"],
-        [case["cause"], case["alternative"]],
+        causes,
         [verb + " · " + case["repair"], verb + " · " + case["unsafe"],
          verb + " · " + case["fallback"] + " (5 min)", overreach],
         [case["proof"], "The alert has disappeared from the dashboard"],
@@ -99,8 +105,8 @@ def stamp():
 
 def create(project, body):
     case = CASES.get(body.case)
-    if not case:
-        raise HTTPException(404, "Case not found")
+    if body.case != "estate" and (body.estate_level or body.target):
+        raise HTTPException(422, "Select a patch rehearsal for estate options")
     actor = access.current.get()
     if actor.tenant != project.get("tenant", "default"):
         raise HTTPException(404, "Project not found")
@@ -109,6 +115,10 @@ def create(project, body):
     runs = project.setdefault("operator_runs", [])
     if len(runs) >= 256:
         raise HTTPException(409, "Project case limit reached")
+    if body.case == "estate":
+        case = estate_practice.prepare(project, body.estate_level or "Junior", body.target)
+    if not case:
+        raise HTTPException(404, "Case not found")
     choices_by_stage = plan(case)
     order = [list(range(len(options))) for options in choices_by_stage]
     for choices in order:
@@ -119,6 +129,10 @@ def create(project, body):
                role=role, level=case["level"], authority=authority, evidence=evidence, spec=case,
                rubric=VERSION + "/" + case["role"], choices=choices_by_stage, weights=WEIGHTS.copy(), order=order, state="active", minutes=0, version=0,
                answers=[], history=[], hints=0, requests={})
+    if "estate" in case:
+        run["evidence"] = "the module, vendor conditions, return path and declared dependencies"
+    if body.target:
+        run["target"] = body.target
     runs.append(run)
     return run
 
@@ -161,8 +175,12 @@ def view(run):
     result = summary(run) | {"authority": run["authority"], "history": run["history"],
                              "alert": case["alert"], "signal": case["signal"], "context": case["context"],
                              "hint_count": run["hints"], "simulated": True}
+    if "estate" in case:
+        result["estate"] = estate_practice.evidence(run)
     if run["state"] == "active":
         result.update(prompt=STAGES[step], options=[options[step][n] for n in run["order"][step]])
+        if "estate" in case and step == 1:
+            result["prompt"] = "Predict the impact"
     elif run["state"] == "completed":
         result.update(solution=[choices[0] for choices in options], alternative=options[2][2],
                       contradiction=case["alternative"] + " does not explain both observations. " + case["context"],
@@ -171,6 +189,13 @@ def view(run):
                                "exercise_budget_min": 12, "simulated_effort_units": run["minutes"] * 5,
                                "unknown": "No incident start, service denominator or recovery-point timestamps. "
                                           "MTTD, SLA and data loss cannot be inferred."})
+        if run["mode"] == "practice" and case_coach.enabled():
+            result["reflection_topic"] = case_coach.topic(run)
+        if "estate" in case:
+            fixture = case["estate"]
+            result["contradiction"] = (f"Predicted restart · {len(fixture['predicted_down'])} additional "
+                                       f"dependents offline and {len(fixture['reduced'])} with reduced redundancy. "
+                                       "The forecast assumes an immediate stop before mitigation.")
     return result
 
 
@@ -199,7 +224,7 @@ def decide(run, body):
         run["answers"].append(answer)
         event = {"kind": "choice", "label": run["choices"][step][answer], "reason": body.reason,
                  "stage": STAGES[step]}
-        run["minutes"] += 5 if answer == 2 else 2
+        run["minutes"] += 5 if step == 2 and answer == 2 else 2
     run["version"] += 1
     run["history"].append({"at": stamp(), "minute": run["minutes"], **event})
     if len(run["answers"]) == len(STAGES):
@@ -208,7 +233,7 @@ def decide(run, body):
 
 def apply(project, body, rid=None):
     run = find(project, rid) if rid else None
-    fingerprint = digest([rid, body.model_dump()])
+    fingerprint = digest([rid, body.model_dump(exclude_none=True) if rid is None else body.model_dump()])
     for other in own(project):
         prior = other["requests"].get(body.key)
         if prior is not None:
@@ -221,6 +246,8 @@ def apply(project, body, rid=None):
         # Cases use a self-contained synthetic fixture. Permit abandonment after a project edit.
         if body.action != "abandon" and run["revision"] != designer.revision(project):
             raise HTTPException(409, "Historical inventory. Start a new attempt.")
+        if body.action != "abandon" and run.get("target") and run["target"] not in estate_practice.candidates(project):
+            raise HTTPException(409, "Candidate changed. Start a new rehearsal.")
         decide(run, body)
     run["requests"][body.key] = fingerprint
     return view(run)

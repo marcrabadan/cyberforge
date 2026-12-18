@@ -71,11 +71,13 @@ For saved practice, open **Exercises → PostgreSQL flow interruption**. Choose 
 
 For an assessed exercise, open **Exercises → Operator case studies** in a project. Choose a level, a case and practice or exam mode. Record your evidence, diagnosis, change, verification and handover. Use **Resume or review** to continue a saved attempt. The 35 cases use synthetic observations and 20 simulated roles. The console saves decisions and rationales in the project database. Only your own attempts appear in your reports. [Read the rubric](docs/roadmap/operaciones/P2-formacion.md) before interpreting scores.
 
+To practice with your own saved infrastructure, open **Exposure → Rehearse patch** on a candidate with a known update. Choose a level and start the rehearsal. Predict downstream impact and verify the simulated runtime. The real finding remains open. **Exercises → Operator case studies → Rehearse a patch** also offers synthetic estates of 4, 16, 48 or 128 assets. Team incidents can record shared rationales alongside each participant's decision.
+
 Choose **Exercises → Interactive Labs** or run the [standalone website](docs/product-website.md). Try any of 13 scenarios at four levels. Investigate Windows or Oracle events, patch a redundant stack, trace a dual-stack network path or compare recovery plans after a partition. Each simulation includes a practice score, replay and a worked solution. See the [training coverage and remaining phases](docs/roadmap/operaciones/README.md).
 
 ### Try a private recovery drill
 
-Open **Exercises → Survive the chaos** or [run the standalone drill](docs/product-website.md). Choose the example or load a small, anonymized [relationships CSV](cyberforge/static/samples/relationships.csv). You can also preview selected JSON metadata, review links, edit redundancy groups and rehearse a fictional runtime patch. Pick a service and a level from Junior to Architect. Restore prerequisites first and verify the service after every wave. Review the solution when the run ends.
+Open **Exercises → Survive the chaos** or [run the standalone drill](docs/product-website.md). Choose the example or load a small, anonymized [relationships CSV](cyberforge/static/samples/relationships.csv). You can also preview selected JSON, YAML and Mermaid metadata, review links, edit redundancy groups and rehearse a fictional runtime patch. Pick a service and a level from Junior to Architect. Restore prerequisites first and verify the service after every wave. Review the solution when the run ends.
 
 The drill uses only page memory. It never uploads or saves the CSV or results. Clear, reload or leave to discard them. Regular project imports and project exercises are saved. **Operator assessment** and **Guided practice** keep separate progress in their browser tab and offer local downloads. None of these browser drills contributes to governance reports.
 

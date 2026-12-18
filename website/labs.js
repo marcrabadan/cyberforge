@@ -269,9 +269,9 @@ function clearFile() {
   generation++;
   lines = [];
   marked.clear();
-  for (const id of ['local-file','local-syntax','local-query','local-from','local-to','local-group','local-hypothesis','local-line'])
+  for (const id of ['local-file','local-syntax','local-query','local-from','local-to','local-group','local-hypothesis','local-next','local-line'])
     el(id).value = '';
-  for (const id of ['local-count','local-results','local-evidence','local-chart']) el(id).replaceChildren();
+  for (const id of ['local-count','local-results','local-evidence','local-chart','local-debrief']) el(id).replaceChildren();
   el('query-example').textContent = 'Search sanitized rows. Choose a syntax for a simulated query.';
   el('local-results').hidden = el('local-tools').hidden = true;
 }
@@ -283,6 +283,7 @@ function sanitize(text) {
 }
 
 function decodeLogs(text, ext) {
+  if(ext==='evtx')return normalizeEntries(localFormats.evtx(text));
   if (!text.trim() || text.includes('\0')) throw Error();
   const raw = text.trimEnd().split(/\r?\n/);
   if (raw.length>5000) throw Error();
@@ -310,9 +311,19 @@ function decodeLogs(text, ext) {
       return parts?{timestamp:parts[1],source:parts[2],message:parts[3]}:{message:line};
     });
   }
+  return normalizeEntries(entries);
+}
+
+function normalizeEntries(entries) {
   if(!entries.length||entries.length>5000) throw Error();
   const seen=new Set();
   return entries.map((item,i)=>{
+    let eventId;
+    if (Number.isInteger(item?.Id)&&item.Id>=0&&item.Id<=65535&&typeof item.TimeCreated==='string'){
+      eventId=String(item.Id);
+      const provider=typeof item.ProviderName==='string'?item.ProviderName:'Windows';
+      item={source:provider,timestamp:item.TimeCreated,message:'Event ID '+item.Id+' · '+(typeof item.Message==='string'?item.Message:'')};
+    }
     if (!item || typeof item.message!=='string') throw Error();
     const source=typeof item.source==='string'?sanitize(item.source).slice(0,80):'unknown';
     const stamp=typeof item.timestamp==='string'?item.timestamp:'';
@@ -322,7 +333,7 @@ function decodeLogs(text, ext) {
     const key=JSON.stringify([stamp,item.source,item.message]);
     const duplicate=seen.has(key);
     seen.add(key);
-    return {id:i+1,source,message,at,minute:time.slice(0,16),duplicate,
+    return {id:i+1,source,message,eventId,binary:source==='EVTX',at,minute:time.slice(0,16),duplicate,
       label:'#'+(i+1)+' · '+time+' · '+source+' · '+message+(duplicate?' [duplicate]':'')};
   }).sort((a,b)=>(Number.isNaN(a.at)?Infinity:a.at)-(Number.isNaN(b.at)?Infinity:b.at)||a.id-b.id);
 }
@@ -333,7 +344,7 @@ const filters = new Map([
   ['awk', ["awk '$1 == \"db\"'", /^awk '\$1 == "([^"]+)"'$/]],
   ['journalctl', ['journalctl -u db', /^journalctl -u ([\w.@-]+)$/]],
   ['Get-WinEvent', ['Get-WinEvent -FilterHashtable @{Id=4625}', /^Get-WinEvent -FilterHashtable @\{Id=(\d{1,5})\}$/,
-    value=>row=>row.message.split(/\D+/).includes(value)]],
+    value=>row=>!row.binary&&(row.eventId!==undefined?row.eventId===value:row.message.split(/\D+/).includes(value))]],
   ['SQL', ["SELECT * FROM events WHERE source = 'db'", /^SELECT \* FROM events WHERE source = '([^']+)'$/]],
   ['LogQL', ['{source="db"} |= "offline"', /^\{source="([^"]+)"\} \|= "([^"]+)"$/,
     (source,text)=>row=>row.source===source && row.message.includes(text)]],
@@ -388,7 +399,26 @@ function filterFile() {
     if(counts.size>50)chart.append(tag('p','Showing the first 50 groups.'));
   }
 }
+function invalidateReview(){el('local-debrief').textContent='';}
+el('local-next').oninput=el('local-hypothesis').oninput=invalidateReview;
+el('local-review').onclick=()=>{
+  const evidence=lines.filter(x=>marked.has(x.id));
+  const sources=new Set(evidence.map(x=>x.source).filter(x=>x!=='unknown'&&x!=='[Sensitive line hidden]'));
+  const timed=evidence.filter(x=>Number.isFinite(x.at));
+  const feedback=[];
+  if(!evidence.length)feedback.push('Mark the observations you want to test.');
+  if(evidence.some(x=>x.duplicate))feedback.push('Check duplicate delivery before counting events.');
+  if(sources.size<2)feedback.push('Corroborate the observation with a second independent source.');
+  if(timed.length!==evidence.length)feedback.push('Resolve unknown timestamps before inferring event order.');
+  if(!el('local-hypothesis').value.trim()||!el('local-next').value.trim())
+    feedback.push('Record a hypothesis and one check that could disprove it.');
+  const span=timed.length>1?' · '+((timed.at(-1).at-timed[0].at)/1000)+' s between timed observations':'';
+  el('local-debrief').textContent=evidence.length+' marked · '+sources.size+' named sources'+span+'. '+
+    (feedback.join(' ')||'Review clock skew and common data sources before deciding whether the events are related.')+
+    ' Unverified local exercise. No incident classification or score.';
+};
 el('local-flag').onclick=()=>{
+  invalidateReview();
   const id=el('local-line').valueAsNumber;
   if(!lines.some(x=>x.id===id)){el('local-count').textContent='Enter an existing line number.';return;}
   if(!marked.delete(id))marked.add(id);
@@ -402,14 +432,16 @@ el('local-file').onchange = async () => {
   if (!file) return;
   const ticket = generation;
   try {
-    if (file.size > 262144 || !/\.(txt|log|jsonl?|csv)$/i.test(file.name)) throw Error();
-    const text = new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer());
+    const binary=/\.evtx$/i.test(file.name);
+    if(binary?file.size>8388608:file.size>262144||!/\.(txt|log|jsonl?|csv)$/i.test(file.name))throw Error();
+    const buffer=await file.arrayBuffer();
+    const text=binary?buffer:new TextDecoder('utf-8', {fatal:true}).decode(buffer);
     if (ticket !== generation) return;
     lines=decodeLogs(text,file.name.split('.').pop().toLowerCase());
     el('local-tools').hidden=false;
     filterFile();
   } catch {
-    if (ticket === generation) el('local-count').textContent = 'Use valid UTF-8 logs up to 256 KiB and 5,000 lines. CSV header must be timestamp,source,message. JSON records need a message string.';
+    if (ticket === generation) el('local-count').textContent = /\.evtx$/i.test(file.name)?'Unsupported or truncated EVTX. Use complete EVTX 3.x chunks up to 8 MiB and 5,000 records.':'Use valid UTF-8 logs up to 256 KiB and 5,000 lines. CSV header must be timestamp,source,message. JSON records need a message string.';
   }
 };
 

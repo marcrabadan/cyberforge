@@ -205,6 +205,29 @@ def check_operations(browser, width):
         for raw in [b"", b"bad", b"[]" , b"x"*262145]:
             local.set_input_files({"name":"events.json","mimeType":"application/json","buffer":raw})
             expect(page.locator("#local-count")).to_contain_text("Use valid")
+        import struct
+        evtx=bytearray(4096+65536)
+        struct.pack_into("<8s",evtx,0,b"ElfFile")
+        struct.pack_into("<IHHHH",evtx,32,128,1,3,4096,1)
+        struct.pack_into("<8s",evtx,4096,b"ElfChnk")
+        struct.pack_into("<III",evtx,4096+40,128,512,544)
+        struct.pack_into("<IIQQII",evtx,4096+512,0x2a2a,32,4625,116444736000000000,0,32)
+        def binary(data):
+            local.set_input_files({"name":"audit.evtx","mimeType":"application/octet-stream","buffer":bytes(data)})
+        binary(evtx)
+        expect(page.locator("#local-results")).to_contain_text("Record 4625")
+        expect(page.locator("#local-results")).to_contain_text("1970-01-01")
+        page.select_option("#local-syntax","Get-WinEvent")
+        page.fill("#local-query","Get-WinEvent -FilterHashtable @{Id=4625}")
+        expect(page.locator("#local-count")).to_contain_text("0 matching")
+        binary(evtx[:-1])
+        expect(page.locator("#local-count")).to_contain_text("Unsupported")
+        evtx[4096+512+28]=0
+        binary(evtx)
+        expect(page.locator("#local-count")).to_contain_text("Unsupported")
+        local.set_input_files({"name":"windows.json","mimeType":"application/json","buffer":
+            b'{"TimeCreated":"2026-01-01T10:00:00Z","Id":4625,"Message":"Logon failed","ProviderName":"Security"}'})
+        expect(page.locator("#local-results")).to_contain_text("Event ID 4625")
         row={"source":"db","timestamp":"2026-01-01T10:00:00+02:00","message":"offline"}
         local.set_input_files({"name":"events.json","mimeType":"application/json","buffer":json.dumps([row,row]).encode()})
         expect(page.locator("#local-count")).to_contain_text("1 duplicates")
@@ -223,6 +246,10 @@ def check_operations(browser, width):
         page.click("#local-flag")
         expect(page.locator("#local-evidence")).to_contain_text("offline")
         page.fill("#local-hypothesis","private-case")
+        page.fill("#local-next","Check the independent ledger")
+        page.click("#local-review")
+        expect(page.locator("#local-debrief")).to_contain_text("duplicate delivery")
+        expect(page.locator("#local-debrief")).to_contain_text("second independent source")
         page.select_option("#local-group","source")
         expect(page.locator("#local-chart meter")).to_have_count(1)
         page.fill("#local-from","2026-01-01T08:01")
@@ -401,6 +428,20 @@ def check_chaos(page, check_layout):
         assert page.locator("#start").is_disabled()
 
     if page.viewport_size["width"] == 1440:
+        page.locator("#file").set_input_files({
+            "name":"bad.yaml","mimeType":"text/yaml","buffer":b"services:\n  api: &ref test\n  api: *ref"})
+        expect(page.locator("#error")).to_contain_text("Unsupported")
+        for filename,content,expected in [
+            ("links.mmd",b"flowchart LR\ncheckout --> db","checkout,db"),
+            ("workload.yml",b"services:\n  shop:\n    depends_on:\n      - db\n  db: {}","shop,db"),
+            ("k8s.yaml",b"kind: Service\nmetadata:\n  name: api\nspec:\n  selector:\n    app: web\n---\n"
+             b"kind: Pod\nmetadata:\n  name: server\n  labels:\n    app: web","default.Service.api,default.Pod.server")
+        ]:
+            page.locator("#file").set_input_files({"name":filename,"mimeType":"text/plain","buffer":content})
+            expect(page.locator("#declarations")).to_have_value("source_id,target_id\n"+expected)
+            page.click("#accept-metadata")
+            expect(page.locator("#start")).to_be_enabled()
+            page.click("#clear")
         page.locator("#file").set_input_files({
             "name":"services.json", "mimeType":"application/json",
             "buffer":b'{"services":{"api":{"depends_on":["db","db2"],"environment":{"SECRET":"private-123"}},"db":{},"db2":{}}}'})

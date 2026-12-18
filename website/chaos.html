@@ -8,6 +8,7 @@
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="chaos.css">
+  <script defer src="local-formats.js"></script>
   <script defer src="chaos.js"></script>
 </head>
 <body>
@@ -29,11 +30,11 @@
     <div class="pane">
       <div class="kicker">01 / Topology</div>
       <h2>Bring your own infrastructure</h2>
-      <p>Choose a relationships CSV, preview JSON metadata or try the fictional orders platform.</p>
+      <p>Choose a relationships CSV, review JSON, YAML or Mermaid metadata or try the fictional orders platform.</p>
       <div class="row">
         <button class="btn" id="sample">Use example</button>
-        <button class="btn secondary" id="browse" aria-describedby="privacy">Import CSV or JSON</button>
-        <input hidden id="file" type="file" accept=".csv,.json" autocomplete="off">
+        <button class="btn secondary" id="browse" aria-describedby="privacy">Import topology</button>
+        <input hidden id="file" type="file" accept=".csv,.json,.yaml,.yml,.mmd" autocomplete="off">
       </div>
       <div id="metadata" hidden>
         <h3>Review metadata</h3>
@@ -43,8 +44,8 @@
       </div>
       <p role="alert" id="error"></p>
       <details>
-        <summary>CSV and JSON formats and limits</summary>
-        <p>JSON previews support simple Compose services, managed Terraform resources, Kubernetes workloads, rendered Helm manifests, Ansible all.hosts and asset_id inventories. Use anonymized identifiers. Only explicit, reviewed links drive recovery.</p>
+        <summary>Topology formats and limits</summary>
+        <p>JSON and restricted YAML previews support simple Compose services, managed Terraform resources, Kubernetes workloads, rendered Helm manifests, Ansible all.hosts and asset_id inventories. Use anonymized identifiers. For Helm values use a services mapping with depends_on. Mermaid .mmd accepts a flowchart header and one source --> prerequisite per line. Review arrow direction before accepting. Only reviewed links drive recovery.</p>
         <pre>source_id,target_id
 portal,api
 api,db

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="labs.css">
   <script defer src="operations.js"></script>
+  <script defer src="local-formats.js"></script>
   <script defer src="labs.js"></script>
 </head>
 <body>
@@ -33,9 +34,9 @@
     <section class="pane" id="reader">
       <div class="kicker">Log analysis / Local file</div>
       <h2>Explore your own logs</h2>
-      <p>Use anonymized UTF-8 text, CSV, JSON or JSONL logs up to 256 KiB. Remove secrets first. Basic masking cannot detect every secret. This viewer never uploads or saves your file. Clear or leave the page to discard it. Files stay separate from scores and reports.</p>
+      <p>Use anonymized UTF-8 text, CSV, JSON or JSONL logs up to 256 KiB, or EVTX up to 8 MiB and 5,000 records. EVTX shows unverified record numbers and write times only. Use exported Windows JSON for event IDs. Remove secrets first. Basic masking cannot detect every secret. This viewer never uploads or saves your file. Clear or leave the page to discard it. Files stay separate from scores and reports.</p>
       <div class="row">
-        <input type="file" id="local-file" accept=".log,.txt,.csv,.json,.jsonl" aria-label="Local text log" autocomplete="off">
+        <input type="file" id="local-file" accept=".log,.txt,.csv,.json,.jsonl,.evtx" aria-label="Local text log" autocomplete="off">
         <button class="btn secondary" id="clear-log">Clear log</button>
       </div>
       <label>Filter syntax<select id="local-syntax" autocomplete="off">
@@ -58,7 +59,10 @@
         <label>Evidence line number<input id="local-line" min="1" type="number" autocomplete="off"></label>
         <button class="tool" id="local-flag">Add or remove evidence</button>
         <ol id="local-evidence"></ol>
-        <label>Working hypothesis and next check (local only)<textarea id="local-hypothesis" spellcheck="false" autocomplete="off" maxlength="800"></textarea></label>
+        <label>Working hypothesis (local only)<textarea id="local-hypothesis" spellcheck="false" autocomplete="off" maxlength="800"></textarea></label>
+        <label>What evidence would disprove it?<textarea id="local-next" autocomplete="off" spellcheck="false" maxlength="400"></textarea></label>
+        <button class="tool" id="local-review">Review investigation</button>
+        <p id="local-debrief" role="status"></p>
       </div>
     </section>
   </section>

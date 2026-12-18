@@ -8,6 +8,12 @@
 
 Review the [Windows and Oracle evidence guide and query examples](event-reference.md). The simulated terminal accepts only listed commands. The viewer supports bounded patterns over sanitized rows. Run `node scripts/test_operations.js` for failure and recovery paths, then `python scripts/build_product_site.py` for end-to-end checks.
 
+## Rehearse a project change
+
+Load **Order platform**, open **Exposure** and select **Rehearse patch**. Choose the level and mode before starting. The server recalculates candidate identifiers from current evidence and rejects stale submissions. Only local exact candidates with a distinct recorded fixed version qualify. This includes matching installed components. Unknown versions and OSV records without a precise fix remain in the investigation queue.
+
+The exercise uses `core.impact` on the project dependency graph with a ceiling of 500 assets and 2,000 links. It compares a pilot outage against any pre-existing simulated peer fault. The predicted count excludes the pilot and already unavailable assets. The table shows up to 40 relevant links. An absent dependency gives no proof of availability. The result remains private to the project participant. Staging changes only the simulated installed version. Verification changes the modeled running version. An unsafe attempt rolls back. The candidate in Exposure stays unchanged in all cases. Exams withhold the outcome until submission.
+
 ## Scope still to validate or extend
 
 These targets include the completed examples above. Shared topology and configuration state across the terminal, saved inventory and arbitrary imported assets remains open. The browser cases have authored inputs. Full operating system, database and vendor networking coverage is pending.

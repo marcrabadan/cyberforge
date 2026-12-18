@@ -34,10 +34,16 @@ Passing requires at least 80 points, correct evidence and cause, a safe change, 
 - **Senior** · The Connection Storm, The Oracle Outage, The Kubernetes Collapse, The Silent Failure, The Broken Upgrade, The Replication Crisis, The Message Backlog, The Lost Quorum, The Vulnerable Dependency.
 - **Architect** · The Invisible Incident, The Datacenter Blackout, Zero Trust Migration, The Broken Supply Chain, The Global Outage, The Disaster Recovery Test, The Human Factor, Sovereign Shield, The Impossible Deadline.
 
+## Estate variants and team incidents
+
+The optional `estate-v1` rehearsal uses the same five graded steps and a pinned dependency forecast. **Junior** has four assets and a mandatory worker. **Mid** has 16 and a redundant pair. **Senior** has 48 with one worker already down. **Architect** has 128 with a concurrent outage and an approval constraint. The latter two apply a peer outage to a project only when a group member exists. Compare the projected outage with the individual and grouped failures in Impact. Synthetic counts are scenario inputs, not load results.
+
+For teamwork, open **Exercises → Incident command**, enable **Collaborative exercise**, start an incident and assign another project member by subject. The facilitator can assign commander, analyst, containment, recovery or observer. Enter a rationale before acting. Participants see the actor, role at decision time, rationale and outcome in the timeline and report. Team scores remain separate from personal practice. Removing a member revokes access to that incident. Never enter private credentials. Verify with `python -m unittest discover -s tests -p test_p4_p5.py`.
+
 ## Remaining work
 
 1. The console has twenty role profiles with a shared scoring algorithm. Extend the authority model to independent role-specific actions. The separate assessment covers networking, infrastructure and SOC operations at four levels.
-2. Version each difficulty variant. Start with a guided incident involving 3–5 assets. Progress to 10–20 assets with partial information, 30–100 with concurrent incidents and more than 100 with business constraints. These design targets still need validation.
+2. Validate the four estate sizes with instructors and extend variable estate sizes beyond patch rehearsals.
 3. Provide distinct modes for learning, practice, experimentation, investigation, diagnosis, challenges, crisis response, exams, architecture reviews, disaster recovery, teamwork and exercises using participants’ own infrastructure or logs. Withhold hints and solutions until assessment submission. Retain evidence for each participant’s attempt.
 4. Calibrate role-specific variants with instructors. The website currently uses a shorter 30/20/50 rubric and compares attempts with the previous run while the page remains open.
 5. Use timestamped events to calculate MTTD, MTTA, MTTR, SLA compliance, RTO, RPO, exposure, cost and residual risk. Explain unknown values and how hints, induced incidents and unnecessary changes affect the results. Include progress by competency, recommendations, alternatives and verifiable evidence in JSON and PDF reports.

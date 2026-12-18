@@ -24,6 +24,10 @@ Use `labs.html#cluster` to reproduce image, memory, volume and quorum faults. A 
 | Observability | Correlate logs, traces and metrics for resources, connections, queues, latency, p50/p95/p99, SLOs and error budgets. | Trace a request through the gateway, pod and database using one identifier. Missing telemetry must never imply a healthy service. |
 | Continuity | Conditional and simultaneous events, limited staffing, regional failures, corruption, defective backups, replication, certificates, DNS, graceful degradation and failback. | Compare two plans using the same seed. Record downtime intervals, RTO, RPO, losses, costs and the status of each write. Block any promotion that would leave two active writers. |
 
+## Team decision evidence
+
+Exercise participants can record the reason for a decision in collaborative incidents. The server captures the actor and effective role when the event occurs. Review the timeline and printable report for ownership and rationale. The [scaled patch exercise](P2-formacion.md) also models loss of a redundant peer before a maintenance change. These simulations do not change the live controller configuration.
+
 ## Acceptance test
 
 Run the same scenario twice with a network partition between data centers, a lagging replica, partial loss of metrics and pressure from management. Issue a status report that identifies uncertainties, decide whether to activate disaster recovery and demonstrate reconciliation during failback. Compare predictions with observations from a disposable environment and document discrepancies. Measure load and validate CNI behavior against the [release acceptance criteria](../../release-acceptance.md).

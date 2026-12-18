@@ -18,10 +18,12 @@ function operatorRefresh(p){
     operatorEpoch++;
     operatorOwner=p?.id;
     operatorRetry=null;
+    $("estateStatus").textContent="";
+    $("estateTarget").replaceChildren(new Option("Synthetic estate",""));
     $("operatorPanel").inert=false;
     for(const id of ["operatorStage","operatorMessage","operatorProgress","operatorAttempts"])$(id).replaceChildren();
   }
-  $("operatorStart").disabled=!p;
+  $("estateStart").disabled=$("estateLoad").disabled=$("operatorStart").disabled=!p;
   $("operatorOpen").disabled=!p?.my_cases?.length;
   if(!p)return;
   const attempts=[...p.my_cases].reverse();
@@ -64,6 +66,17 @@ function showOperatorCase(r){
   heading.tabIndex=-1;
   root.append(heading,el("p","T+"+r.minutes+" min · "+r.level+" · Simulated authority to "+r.authority,"hint"),
     notice(r.alert),simpleTable([{source:"Primary observation",event:r.signal},{source:"Cross-check",event:r.context}],["source","event"]));
+  if(r.estate){
+    const e=r.estate;
+    root.append(el("h4",e.source+" · "+e.assets+" assets · "+e.version),
+      notice(e.change+" · installed "+e.installed+" · running "+e.running+" · "+e.exposure),
+      el("p","A source requires its target. A named group needs one available member. An empty group is mandatory.","hint"));
+    if(e.dependencies.length)root.append(simpleTable(e.dependencies,["source_id","relation_type","target_id","group"]));
+    else root.append(el("p","No dependent path established in the selected model."));
+    if(e.omitted_links)root.append(notice(e.omitted_links+" additional links in the simulation. Review the full model in Impact.","warn"));
+    if(e.predicted_down)root.append(el("p","Predicted downstream outage · "+(e.predicted_down.join(", ")||"none")+
+      ". Reduced redundancy · "+(e.reduced.join(", ")||"none")));
+  }
   if(r.history.length)root.append(simpleTable(r.history,["minute","kind","label","reason"]));
   if(r.state==="active"){
     const label=el("label",r.prompt),select=el("select");
@@ -92,6 +105,7 @@ function showOperatorCase(r){
     root.append(steps,el("p","Alternative · "+r.alternative),
       simpleTable(Object.entries(r.points).map(([k,v])=>({dimension:humanKey(k),earned:v,maximum:r.possible[k]})),["dimension","earned","maximum"]),
       summarize(r.metrics),rawDetails(r,"Assessment record · "+r.rubric));
+    if(r.reflection_topic)reflectionControl(root,r);
   }else root.append(notice("Incomplete attempt. No grade issued.","warn"));
   heading.focus();
 }
@@ -130,3 +144,71 @@ async function operatorRequest(operation,r,data){
 }
 $("operatorStart").onclick=()=>operatorRequest("start",null,{case:$("operatorCase").value,mode:$("operatorMode").value,revision:project.revision});
 $("operatorOpen").onclick=()=>operatorRequest("open",{id:$("operatorAttempts").value});
+
+$("estateStart").onclick=()=>operatorRequest("start",null,{case:"estate",estate_level:$("operatorLevel").value,
+  mode:$("operatorMode").value,target:$("estateTarget").value||null,revision:project.revision});
+$("estateLoad").onclick=()=>loadEstateTargets();
+async function loadEstateTargets(finding){
+  const epoch=operatorEpoch;
+  try{
+    const rows=await api(endpoint("/operator-cases/targets"));
+    if(epoch!==operatorEpoch)return;
+    const select=$("estateTarget");
+    select.replaceChildren(new Option("Synthetic estate",""),...rows.map(r=>
+      new Option(r.asset+" · "+r.advisory+" · "+r.product+" "+r.version+" → "+r.fixed,r.key)));
+    if(finding){
+      const matches=rows.filter(r=>r.asset===finding.asset_id&&r.advisory===finding.advisory_id&&
+        r.product===finding.product&&r.version===finding.version&&r.fixed===finding.fixed_version);
+      if(matches.length!==1){
+        message("Candidate changed or ambiguous. Refresh Exposure and retry.",true);
+        return;
+      }
+      select.value=matches[0].key;
+      $("estatePractice").open=true;
+      go("exercises","estatePractice");
+      select.focus();
+    }else if(rows.length)select.selectedIndex=1;
+    $("estateStatus").textContent=rows.length?rows.length+" candidate updates available.":
+      "No exact candidates with a distinct fixed version. Review Exposure or use the synthetic estate.";
+  }catch(error){
+    if(epoch===operatorEpoch){
+      $("estateStatus").textContent=error.message;
+      if(finding)message(error.message,true);
+    }
+  }
+}
+
+async function reflectionControl(root,run){
+  const area=el("div"),epoch=operatorEpoch;
+  root.append(area);
+  try{
+    const rows=(await api(endpoint("/ai-providers"))).filter(p=>p.id!=="legacy");
+    if(!rows.length||epoch!==operatorEpoch||!area.isConnected)return;
+    const label=el("label","Optional reflection provider"),provider=el("select");
+    for(const row of rows)provider.add(new Option(row.label+" · "+row.model,row.id));
+    label.append(provider);
+    const confirm=el("label"),consent=el("input");
+    consent.type="checkbox";
+    confirm.append(consent," Share only the competency “"+run.reflection_topic+"” and predefined questions with this provider.");
+    const output=el("p");
+    output.setAttribute("role","status");
+    const ask=el("button","Choose a reflection question");
+    ask.type="button";
+    ask.disabled=true;
+    consent.onchange=()=>{ask.disabled=!consent.checked};
+    provider.onchange=()=>{consent.checked=false;ask.disabled=true;output.textContent=""};
+    ask.onclick=async()=>{
+      if(!consent.checked||!area.isConnected||epoch!==operatorEpoch)return;
+      const body={provider:provider.value,consent:true};
+      consent.checked=false;
+      ask.disabled=consent.disabled=provider.disabled=true;
+      output.textContent="Selecting…";
+      try{
+        const result=await api(endpoint("/operator-cases/"+run.id+"/reflection"),"POST",body);
+        output.textContent=result.question+" ("+result.source+")";
+      }catch{output.textContent="Question unavailable. Your assessment is unchanged."}
+      finally{consent.disabled=provider.disabled=false}
+    };
+    area.append(label,confirm,ask,output);
+  }catch{area.textContent="Optional question selection unavailable. Your debrief is complete."}
+}

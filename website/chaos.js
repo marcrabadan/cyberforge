@@ -140,8 +140,7 @@ $('edit-apply').onclick=()=>{
 };
 
 // Allow only selected metadata, never plan values, secret resources or user variables.
-function previewJSON(text) {
-  const data=JSON.parse(text);
+function previewMetadata(data) {
   const names=new Set(), links=[];
   const id=value=>{
     if(typeof value!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,47}$/.test(value))throw Error();
@@ -151,6 +150,7 @@ function previewJSON(text) {
   function link(from,to){links.push([id(from),id(to)]);if(links.length>200)throw Error();}
   if(data.services){
     for(const [name,body] of Object.entries(data.services)){
+      if(!body||typeof body!=='object'||Array.isArray(body))throw Error();
       add(name);
       const deps=body.depends_on||[];
       if(typeof deps!=='object')throw Error();
@@ -161,9 +161,22 @@ function previewJSON(text) {
     for(const r of data.configuration?.root_module?.resources||[])if(names.has(r.address))
       for(const dep of r.depends_on||[])link(r.address,dep);
   }else if(data.kind){
+    const workloads=[],services=[];
     for(const r of data.kind==='List'?data.items:[data]){
-      if(['Deployment','StatefulSet','DaemonSet','Service','Ingress','Job','CronJob','Pod'].includes(r.kind))
-        add([r.metadata.namespace||'default',r.kind,id(r.metadata.name)].join('.'));
+      if(!['Deployment','StatefulSet','DaemonSet','Service','Ingress','Job','CronJob','Pod'].includes(r.kind))continue;
+      const zone=id(r.metadata.namespace||'default'),name=[zone,r.kind,id(r.metadata.name)].join('.');
+      add(name);
+      if(r.kind==='Service')services.push({zone,name,selector:r.spec?.selector});
+      if(['Deployment','StatefulSet','DaemonSet','Pod'].includes(r.kind))
+        workloads.push({zone,name,labels:(r.kind==='Pod'?r.metadata:r.spec?.template?.metadata)?.labels});
+    }
+    for(const service of services){
+      const keys=Object.keys(service.selector||{});
+      if(!keys.length)continue;
+      const matches=workloads.filter(w=>w.zone===service.zone&&keys.every(k=>
+        w.labels&&Object.hasOwn(w.labels,k)&&w.labels[k]===service.selector[k]));
+      if(matches.length===1)link(service.name,matches[0].name);
+      else links.push([service.name,null]);
     }
   }else if(data.all){
     function group(node,depth){
@@ -184,7 +197,7 @@ function previewJSON(text) {
   $('resources').textContent=[...names].join(' · ');
   const known=links.filter(([a,b])=>names.has(a)&&names.has(b));
   $('declarations').value=['source_id,target_id',...known.map(pair=>pair.join(','))].join('\n');
-  $('unresolved').textContent=known.length+' explicit links · '+(links.length-known.length)+' unresolved. Other relationships are unknown. Review and declare required links before starting.';
+  $('unresolved').textContent=known.length+' proposed links · '+(links.length-known.length)+' unresolved. Other relationships are unknown. Review and declare required links before starting.';
 }
 $('accept-metadata').onclick=()=>{
   try{
@@ -218,9 +231,14 @@ $('file').onchange = async () => {
       throw Error('Could not read the file. Choose a UTF-8 file.');
     }
     if (ticket !== generation) return;
-    if(file.name.toLowerCase().endsWith('.json')){
-      try {previewJSON(text);} catch {throw Error('Unsupported or invalid JSON metadata. Check names and limits.');}
-    }else loadModel(text);
+    const ext=file.name.toLowerCase().split('.').pop();
+    if(ext==='csv')loadModel(text);
+    else try{
+      if(ext==='json')previewMetadata(JSON.parse(text));
+      else if(['yaml','yml'].includes(ext))previewMetadata(localFormats.yaml(text));
+      else if(ext==='mmd')previewMetadata(localFormats.diagram(text));
+      else throw Error();
+    }catch{throw Error('Unsupported or invalid metadata. Use simple JSON, YAML or Mermaid dependencies.');}
   } catch (error) {
     if (ticket === generation) $('error').textContent = error.message;
   }

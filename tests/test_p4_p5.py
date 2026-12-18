@@ -54,8 +54,14 @@ class CollaborationTest(unittest.TestCase):
             self.assertEqual([x["id"] for x in c.get(url).json()["choices"]],["preserve"])
             self.assertEqual(c.post(url+"/decision",json={"revision":0,"action":"isolate"}).status_code,403)
             self.assertEqual(c.put(url+"/members",json={"user":"viewer","role":"commander"}).status_code,403)
-            r=c.post(url+"/decision",json={"revision":0,"action":"preserve"}).json()
+            r=c.post(url+"/decision",json={"revision":0,"action":"preserve","reason":"Preserve trace 917"}).json()
             self.assertEqual(r["timeline"][1]["actor"],"bob")
+            self.assertEqual(r["timeline"][1]["role"],"analyst")
+            self.assertEqual(r["timeline"][1]["reason"],"Preserve trace 917")
+            team = next(row for row in c.get(base + "/report").json()["incidents"] if row["id"] == run["id"])
+            self.assertEqual(team["assessment_scope"],"team")
+            self.assertNotIn("scores", team)
+            self.assertEqual(team["timeline"][1], r["timeline"][1])
             login("o");self.assertEqual(c.get(url).status_code,404)
             login("v");self.assertEqual(c.post(url+"/decision",json={"revision":1,"action":"preserve"}).status_code,403)
             login("a")
@@ -66,7 +72,10 @@ class CollaborationTest(unittest.TestCase):
                 self.assertEqual(r.status_code,200,r.text)
             self.assertEqual(r.json()["state"],"completed")
             self.assertEqual(c.get(base+"/competency").json()["completed"],0)
+            team = next(row for row in c.get(base + "/report").json()["incidents"] if row["id"] == run["id"])
+            self.assertEqual(team["timeline"][1]["role"], "analyst")
             login("b");self.assertEqual(c.get(url).status_code,404)
+            self.assertNotIn("Preserve trace 917", c.get(base + "/report").text)
 
     def test_production_provider_opt_in(self):
         env={"CYBERFORGE_ENV":"production","CYBERFORGE_AUTHORING_URL":"https://model.example/api/chat","CYBERFORGE_AUTHORING_MODEL":"approved","CYBERFORGE_AUTHORING_TOKEN":"test-only"}

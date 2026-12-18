@@ -47,14 +47,14 @@ Compare the exact client endpoint, instance, service, timestamp and error stack.
 
 ## Local filter exercises
 
-The [viewer](../../product-website.md) limits input to 256 KiB and 5,000 records. Use a query of at most 160 characters. The browser evaluates one bounded pass per edit, with no wall-clock timeout or user-supplied regex engine. Only the displayed grammar is accepted. Replace the sample values. Comparisons in these simplified filters are case-sensitive. Plain text searches the entire displayed line without regard to case.
+The [viewer](../../product-website.md) limits text input to 256 KiB and binary EVTX to 8 MiB. Both accept up to 5,000 records. Use a query of at most 160 characters. The browser evaluates one bounded pass per edit, with no wall-clock timeout or user-supplied regex engine. Only the displayed grammar is accepted. Replace the sample values. Comparisons in these simplified filters are case-sensitive. Plain text searches the entire displayed line without regard to case.
 
 | Select | Accepted example | Interpretation |
 |---|---|---|
 | grep | `grep -F 'offline'` | Literal substring of message |
 | awk | `awk '$1 == "db"'` | First logical field is source |
 | journalctl | `journalctl -u db` | Source equals unit |
-| Get-WinEvent | `Get-WinEvent -FilterHashtable @{Id=4625}` | Numeric token in message. Confirm it is an event ID and check provider manually. |
+| Get-WinEvent | `Get-WinEvent -FilterHashtable @{Id=4625}` | Matches the numeric Id in exported Windows JSON or a numeric token in plain messages. Check provider and context. EVTX record numbers are excluded. |
 | SQL | `SELECT * FROM events WHERE source = 'db'` | Exact source |
 | LogQL | `{source="db"} \|= "offline"` | Exact source and message substring |
 | Kusto | `events \| where source == "db"` | Exact source |

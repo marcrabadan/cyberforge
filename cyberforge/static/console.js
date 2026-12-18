@@ -115,7 +115,14 @@ function queueList(rows,compact=false){
     tags.append(r.fixed_version?badge("Fixed in "+r.fixed_version,"ok"):badge("No fixed version recorded"));
     body.append(tags);
     li.append(score,body);
-    if(!compact){const actions=el("div",null,"row-actions");actions.append(button("Show blast radius","",async()=>showBlast(r.asset_id)),button("Rehearse incident","",async()=>rehearse(r.asset_id)));li.append(actions)}
+    if(!compact){
+      const actions=el("div",null,"row-actions");
+      actions.append(button("Show blast radius","",async()=>showBlast(r.asset_id)),
+        button("Rehearse incident","",async()=>rehearse(r.asset_id)));
+      if(r.status==="candidate"&&r.version&&r.fixed_version&&r.version!==r.fixed_version)
+        actions.append(button("Rehearse patch","",()=>loadEstateTargets(r)));
+      li.append(actions);
+    }
     ul.append(li);
   }
   return ul;
@@ -313,9 +320,24 @@ bind("reportBuild",async()=>{
   }
   if(rows.length)x.append(simpleTable(rows,["exercise","session","format","state","result","lesson"],["Exercise","Run","Format","State","Result","Debrief lesson"]));
   if(!summary.completed)x.append(el("p","No completed exercises yet."));
+  for(const run of rep.incidents||[]){
+    if(run.assessment_scope!=="team")continue;
+    const actions=run.timeline.filter(event=>event.actor&&event.action);
+    if(!actions.length)continue;
+    const team=section(root,run.title+" · team decisions · "+run.id.slice(0,8));
+    team.append(el("p","Team assessment. Roles reflect the time of each decision. Older entries may have no role or rationale."),
+      simpleTable(actions,["minute","actor","role","action","reason","event"]));
+  }
   for(const run of rep.operator_cases||[]){
     if(run.state!=="completed")continue;
     const evidence=section(root,run.title+" · "+run.id.slice(0,8));
+    if(run.estate){
+      const e=run.estate;
+      evidence.append(el("p",e.source+" · "+e.candidate.advisory_id+" · "+e.candidate.asset_id+" · "+
+        e.change+" · running "+e.running+". "+e.exposure),el("p",run.contradiction),
+        el("p","Predicted downstream outage · "+(e.predicted_down.join(", ")||"none")+
+          ". Reduced redundancy · "+(e.reduced.join(", ")||"none")));
+    }
     evidence.append(el("p",run.participant+" · "+run.role+" · "+run.mode+" · "+run.rubric+" · "+run.minutes+" simulated minutes"),
       simpleTable(run.history,["minute","kind","label","reason"]),
       el("p","Verification · "+run.outcome),
