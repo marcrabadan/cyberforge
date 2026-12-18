@@ -40,7 +40,7 @@ These changes extend P1–P5 in parallel. Each phase page distinguishes the test
 - **Training and security** should run the [grading protocol](P2-formacion.md) with two independent instructors, reconcile disagreement and publish reviewed variants. The local automated checks cover four response paths for each case plus private access, stale revisions, retries and abandonment.
 - **Frontend and privacy** should follow [P3](P3-web.md) on Chrome, Firefox and Safari. Capture keyboard and screen-reader results, redacted network and browser storage traces and a PDF with the selected answers. Require no file content outside the viewer and no inaccessible controls.
 - **Platform and SRE** should repeat the [two recovery plans](P4-resiliencia.md) on an isolated target and attach the measured recovery timeline, write reconciliation, enforced network policy and load results under the [release gates](../../release-acceptance.md).
-- **Architecture and privacy** must review any provider integration before enabling it. Follow the [P5 acceptance test](P5-instructor.md). The optional instructor currently runs entirely on authored rules.
+- **Architecture and privacy** must review any provider integration before enabling it. Follow the [P5 acceptance test](P5-instructor.md). The default instructor uses authored rules. The optional selector can choose only among authored questions.
 
 ## Reproduce the checks
 
@@ -49,7 +49,7 @@ Install the development dependencies and run these commands from the repository 
 ```sh
 node scripts/test_operations.js
 python -m unittest discover -s tests
-python -m pip install playwright==1.51.0
+python -m pip install playwright==1.56.0
 python -m playwright install chromium
 python scripts/build_product_site.py
 python -m http.server 8080 --bind 127.0.0.1 --directory website

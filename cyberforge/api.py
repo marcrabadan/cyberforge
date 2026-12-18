@@ -24,12 +24,14 @@ from starlette.concurrency import run_in_threadpool
 @asynccontextmanager
 async def lifespan(app):
     settings.validate()
-    await run_in_threadpool(store.ready)
-    telemetry.configure()
-    try: yield
+    try:
+        await run_in_threadpool(store.start_api)
+        telemetry.configure()
+        try: yield
+        finally:
+            await run_in_threadpool(telemetry.shutdown)
+            await run_in_threadpool(api_v2.reset)
     finally:
-        await run_in_threadpool(telemetry.shutdown)
-        await run_in_threadpool(api_v2.reset)
         await run_in_threadpool(store.close_pools)
 
 app = FastAPI(title="CyberForge", version="1.0.0-rc.1", lifespan=lifespan,

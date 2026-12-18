@@ -45,6 +45,7 @@ class Connection:
         return self.db.execute(query, args)
 
 _pools={}
+_development_api_dsn=None
 _pool_lock=threading.Lock()
 
 def pool():
@@ -57,7 +58,9 @@ def pool():
         return _pools[dsn]
 
 def close_pools():
+    global _development_api_dsn
     with _pool_lock:
+        _development_api_dsn=None
         for p in _pools.values(): p.close()
         _pools.clear()
 
@@ -66,7 +69,8 @@ atexit.register(close_pools)
 @contextmanager
 def connection(initialize=False):
     pg = postgres()
-    pooled=pg and settings.production() and not initialize
+    pooled=pg and not initialize and (settings.production() or
+        os.environ["CYBERFORGE_DATABASE_URL"] == _development_api_dsn)
     if pg:
         import psycopg
         p=pool() if pooled else None
@@ -76,7 +80,7 @@ def connection(initialize=False):
         db=sqlite().connect(path(),timeout=10)
     try:
         conn=Connection(db,pg)
-        if initialize or not settings.production():
+        if initialize or (not pooled and not settings.production()):
             if pg: conn.execute("SELECT pg_advisory_xact_lock(20481913)")
             else: conn.execute("BEGIN IMMEDIATE")
             migrations.apply(conn)
@@ -89,6 +93,18 @@ def connection(initialize=False):
     finally:
         if p: p.putconn(db)
         else: db.close()
+
+def start_api():
+    """Initialize a development PostgreSQL database once per API process.
+
+    Do not serialize every HTTP read behind the migration lock. CLI tools
+    keep their lazy initialization. Production still requires pre-migration.
+    """
+    global _development_api_dsn
+    if postgres() and not settings.production():
+        initialize()
+        _development_api_dsn=os.environ["CYBERFORGE_DATABASE_URL"]
+    ready()
 
 def ready():
     with connection() as db:
