@@ -13,6 +13,8 @@ def main():
         browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE") or None)
         page=browser.new_page()
         errors=[]
+        requests=[]
+        page.on("request",lambda request: requests.append(request.url.split("?")[0]))
         page.on("pageerror",lambda e: errors.append(str(e)))
         page.goto(BASE)
         def click(id): page.locator("#"+id).click()
@@ -60,9 +62,9 @@ def main():
         page.locator("#invCriticality").select_option("3");click("invSave");done()
         page.locator("#iacFormat").select_option("compose");page.locator("#iacFile").set_input_files({"name":"compose.yaml","mimeType":"text/yaml","buffer":b"services:\n  sample:\n    image: example\n"});click("iacPreview");done();expect(page.locator("#iacOutput")).to_contain_text("sample");click("iacCommit");done()
 
-        # Retired features (ADR-0013) are hidden in the console during their deprecation release.
-        tab("governance")
-        for retired in ("drillRunner","mentorTool","triageTool","controlsPanel"): expect(page.locator("#"+retired)).to_be_hidden()
+        # The deprecated APIs remain available to legacy clients only (ADR-0013).
+        expect(page.locator("[data-retired], #drillRunner, #mentorTool, #triageTool, #controlsPanel")).to_have_count(0)
+        assert not any(url.endswith("/api/lab-templates") for url in requests)
 
         # Impact.
         tab("impact")
@@ -78,6 +80,13 @@ def main():
         # Exercises.
         tab("exercises")
         expect(page.locator("#libraryList")).to_contain_text("Black Horizon")
+        open_tool("studioTool")
+        fill("scenarioTopic","Synthetic outage")
+        click("scenarioManual");done()
+        expect(page.locator("#scenarioField-topic")).to_have_value("Synthetic outage")
+        page.locator("#scenarioConsent").check()
+        page.locator("#scenarioProvider").dispatch_event("change")
+        expect(page.locator("#scenarioConsent")).not_to_be_checked()
         with page.expect_popup() as lab_tab:
             page.get_by_role("link", name="Interactive Labs").click()
         lab=lab_tab.value

@@ -1,7 +1,6 @@
 """Triage supplied evidence, never execute samples or visit URLs."""
 from email import policy
 from email.parser import Parser
-import hashlib
 import re
 
 def email_triage(raw):

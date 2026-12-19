@@ -1,5 +1,5 @@
 """Offline allowlisted metadata import; never execute IaC or retain raw source."""
-import json,re,hashlib
+import re,hashlib
 import yaml
 from yaml.events import AliasEvent
 from . import core,designer

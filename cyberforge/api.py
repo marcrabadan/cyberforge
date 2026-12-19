@@ -1,6 +1,5 @@
 import base64
 import binascii
-import hashlib
 import hmac
 import json
 import re

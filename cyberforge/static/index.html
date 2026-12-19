@@ -681,40 +681,7 @@
     <div id="missionStage" class="stage" aria-live="polite"></div>
   </article>
 
-  <article class="panel runner" id="drillRunner" aria-labelledby="drillTitle" hidden data-retired="quick_drills">
-    <h2 id="drillTitle">Quick drills</h2>
-    <p class="hint">One-question drills. Pick a snapshot and target to set the drill on your own asset.</p>
-    <div class="fields">
-      <label>Drill <select id="templates"></select></label>
-      <label>Snapshot <select id="labSnapshot"></select></label>
-      <label>Target <select id="labTarget"></select></label>
-      <button id="startLab" type="button" class="primary">Start drill</button>
-    </div>
-    <div class="fields">
-      <label>Previous run <select id="runs"></select></label>
-      <button id="refreshLab" type="button">Open run</button>
-      <button id="stopLab" type="button" class="danger">Stop run</button>
-    </div>
-    <div id="question" class="stage"></div>
-    <div id="labResult" class="result"></div>
-  </article>
-
-  <h2 class="group-title">Assist and author</h2>
-
-  <details class="tool" id="mentorTool" hidden data-retired="ai_mentor">
-    <summary>Ask the AI mentor</summary>
-    <div class="tool-body">
-      <p class="hint">Only the question you type is sent, and only to the approved provider you choose. Never include secrets or customer data. Verify answers against evidence.</p>
-      <div class="fields">
-        <label>AI provider <select id="mentorProvider"></select></label>
-      </div>
-      <label for="mentorQuestion">Question</label>
-      <textarea id="mentorQuestion" rows="3"></textarea>
-      <label class="check"><input id="mentorConsent" type="checkbox"> Send this question to the selected provider</label>
-      <button id="mentorAsk" type="button" class="primary">Ask mentor</button>
-      <div id="mentorResult" class="result" aria-live="polite"></div>
-    </div>
-  </details>
+  <h2 class="group-title">Scenario authoring</h2>
 
   <details class="tool" id="studioTool">
     <summary>Write a scenario</summary>
@@ -746,23 +713,6 @@
       <label class="check"><input id="sdkReview" type="checkbox"> I reviewed this fictional lab</label>
       <button id="sdkPublish" type="button" class="primary">Publish version</button>
       <div id="sdkOutput" class="result" aria-live="polite"></div>
-    </div>
-  </details>
-
-  <details class="tool" id="triageTool" hidden data-retired="evidence_triage">
-    <summary>Offline evidence triage</summary>
-    <div class="tool-body">
-      <p class="hint">Hashes a file or extracts email header and attachment metadata. Nothing is executed or sent anywhere, and the result is not a malware verdict. Limit 250 KB.</p>
-      <div class="fields">
-        <label>Evidence file <input id="evidenceFile" type="file"></label>
-        <label>Read as <select id="evidenceKind"><option value="file">File metadata</option><option value="email">Email (EML) metadata</option></select></label>
-        <button id="analyze" type="button">Analyze file</button>
-      </div>
-      <div id="evidenceResult" class="result" aria-live="polite"></div>
-      <label for="behavior">Behavioral events (JSON list)</label>
-      <textarea id="behavior" rows="4"></textarea>
-      <button id="behaviorAnalyze" type="button">Review behavior</button>
-      <div id="behaviorResult" class="result" aria-live="polite"></div>
     </div>
   </details>
 </section>
@@ -802,7 +752,7 @@
 <section id="governance" class="tab" aria-labelledby="governanceTitle" hidden>
   <div class="page-head">
     <h1 id="governanceTitle" tabindex="-1">Governance</h1>
-    <p>Evidence exports, control attestations and project access.</p>
+    <p>Readiness reports, evidence exports, project access and retention.</p>
   </div>
 
   <article class="panel" id="readinessReport" aria-labelledby="readinessReportTitle">
@@ -822,23 +772,6 @@
       <button id="report" type="button" class="primary">Download project report (JSON)</button>
       <button id="integrationExport" type="button">Download integration export (JSON)</button>
     </div>
-  </article>
-
-  <article class="panel" id="controlsPanel" aria-labelledby="controlsTitle" hidden data-retired="framework_views">
-    <h2 id="controlsTitle">Control evidence</h2>
-    <p class="hint">Illustrative framework themes with links to the official references. Record where your evidence lives; never paste secrets. This is not a compliance assessment.</p>
-    <div class="fields">
-      <label>Framework <select id="controlFramework"><option>NIST CSF</option><option>NIS2</option><option>DORA</option><option>CRA</option><option>ISO 27001</option><option>CIS Controls</option></select></label>
-      <button id="controlLoad" type="button">Load controls</button>
-    </div>
-    <div id="controlOutput"></div>
-    <div class="fields">
-      <label>Control <select id="controlKey"></select></label>
-      <label>Status <select id="controlState"><option>unknown</option><option>gap</option><option>reviewed</option></select></label>
-    </div>
-    <label for="controlEvidence">Evidence reference (location or ticket, no secrets)</label>
-    <textarea id="controlEvidence" maxlength="2000"></textarea>
-    <button id="controlSave" type="button" class="primary">Save attestation</button>
   </article>
 
   <article class="panel" aria-labelledby="adminTitle">

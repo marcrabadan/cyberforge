@@ -55,17 +55,6 @@ class Model:
     def critical(self):
         return [a for a in self.ids if self.by_id[a]["criticality"] >= 4]
 
-def spofs(model, targets=None):
-    """{asset: [critical assets it takes down]} for single failures; targets default to critical assets."""
-    targets = set(targets if targets is not None else model.critical())
-    out = {}
-    for a in model.ids:
-        down = model.state({a: DOWN})["paths"]
-        hit = sorted(t for t in targets if t != a and t in down)
-        if hit:
-            out[a] = hit
-    return out
-
 def answer(check, baseline, candidate, budget=None):
     """One check on a baseline and a candidate entity set. Returns a result dict for the verdict layer:
     {"verdict", "evaluated", "total", "witness", "unknowns"}."""

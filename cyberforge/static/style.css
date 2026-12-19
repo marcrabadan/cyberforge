@@ -63,7 +63,7 @@ h2{font-size:19px}
 h3{font-size:15px;font-family:var(--font-ui);font-weight:650;margin-top:16px}
 p{margin:0 0 10px}
 a{color:var(--accent)}
-code,.mono{font-family:var(--font-mono);font-size:.9em}
+code{font-family:var(--font-mono);font-size:.9em}
 .visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .skip{position:absolute;left:12px;top:-60px;background:var(--accent);color:var(--accent-ink);padding:8px 12px;z-index:20;border-radius:var(--radius)}
 .skip:focus{top:12px}
@@ -195,7 +195,6 @@ th{font-weight:600;color:var(--ink-2);font-size:13px;background:var(--surface)}
 .table-toolbar span{color:var(--ink-2);font-size:13px}
 .table-scroll{overflow:auto;max-width:100%}
 .table-scroll th{position:sticky;top:0}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 
 /* State badges: shape plus text, never color alone */
 .badge{display:inline-block;font-size:12px;line-height:1.4;padding:1px 7px;border:1px solid var(--line-strong);border-radius:2px;color:var(--ink-2);white-space:nowrap;margin:0 4px 2px 0}
@@ -242,7 +241,7 @@ main .panel,main details.tool,main h2{scroll-margin-top:96px}
 #scenarioDraft input,#scenarioDraft textarea{width:100%}
 #competencyView progress{width:min(420px,100%);accent-color:var(--accent);display:block;margin:2px 0 10px}
 #compareAlternates{min-height:72px}
-#resilienceOutput,#compareOutput,#learningOutput,#instructorOutput,#competencyView,#controlOutput,#architectureResults,#socNotes{margin-top:12px}
+#resilienceOutput,#compareOutput,#learningOutput,#instructorOutput,#competencyView,#architectureResults,#socNotes{margin-top:12px}
 
 /* Topology map */
 .graph-controls{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;margin:16px 0 8px}
@@ -256,13 +255,10 @@ main .panel,main details.tool,main h2{scroll-margin-top:96px}
 .key-reduced::before{border-color:var(--warning-line);border-style:dashed;background:var(--input)}
 .key-grp::before{height:0;border-width:3px 0 0;border-style:dotted;background:none;border-color:var(--line-strong);vertical-align:3px}
 .key-ctx::before{height:0;border-width:2px 0 0;border-style:dashed;background:none;border-color:var(--line-strong);vertical-align:3px}
-.map,.canvas{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius)}
+.map{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius)}
 .map p{margin:8px 12px}
-.map svg,.canvas svg{display:block;max-width:none}
-svg .zone{fill:var(--surface);stroke:var(--line)}
-svg .zone-label{fill:var(--ink-2);font-size:13px;font-family:var(--font-ui);font-weight:600}
+.map svg{display:block;max-width:none}
 svg .edge{stroke:var(--line-strong);stroke-width:1.5;fill:none}
-svg .edge.ctx{stroke-dasharray:5 5}
 svg .edge.grp{stroke-width:2.6;stroke-dasharray:0 6;stroke-linecap:round}
 svg .edge.hot{stroke:var(--critical);stroke-width:2.5}
 svg .arrow{fill:var(--line-strong)}
@@ -278,8 +274,6 @@ svg .node .name{fill:var(--ink);font-size:12px;font-weight:600;font-family:var(-
 svg .node .meta{fill:var(--ink-2);font-size:10px;font-family:var(--font-ui)}
 svg .node:focus{outline:none}
 svg .node:focus rect,svg .node.selected rect{stroke:var(--accent);stroke-width:3}
-.canvas svg{touch-action:none}
-.canvas .node{cursor:grab}
 
 /* Status bar */
 .statusbar{position:fixed;left:0;right:0;bottom:0;margin:0;padding:9px 24px;background:var(--surface);border-top:1px solid var(--line);font-size:13px;color:var(--ink-2);z-index:10;min-height:40px}

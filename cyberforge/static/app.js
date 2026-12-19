@@ -1,10 +1,9 @@
 "use strict";
 const $=id=>document.getElementById(id);
-let token="", pid="", project=null, templates={}, trainingCatalog={missions:[],recovery:[]}, lastImpact=null;
+let token="", pid="", project=null, trainingCatalog={missions:[],recovery:[]}, lastImpact=null;
 /* A snapshot is stale when its content digest differs from the current model's. The server computes both, so a
    reload or a fresh session sees the same answer (audit A12); nothing is kept in browser memory. */
 function snapshotStale(id){const s=project?.snapshots.find(x=>x.id===id);return !s||s.digest!==project.model_digest}
-function markModelChanged(){}
 
 async function api(path,method="GET",body){
   if(typeof renewBrowserToken==="function")await renewBrowserToken();
@@ -122,26 +121,23 @@ async function refresh(){
   options("failedAsset2",[{asset_id:"",hostname:"None",criticality:0},...[...p.assets].sort((a,b)=>a.hostname.localeCompare(b.hostname))],r=>r.asset_id?r.hostname+" ("+r.asset_id+")":"None",r=>r.asset_id);
   const hostName=id=>p.assets.find(a=>a.asset_id===id)?.hostname||id;
   table("relationsTable",p.relationships.map(r=>({asset:hostName(r.source_id),relation:r.relation_type.replace("_"," "),target:hostName(r.target_id),group:r.group||(["depends_on","runs_on","attached_to"].includes(r.relation_type)?"(mandatory)":"(no failure impact)")})),["asset","relation","target","group"]);
-  options("runs",p.labs,r=>(templates[r.template]?.title||r.template)+", "+r.state+" · "+r.id.slice(0,8),r=>r.id);
   options("recoveryRuns",p.recovery||[],r=>(r.spec?.title||r.template)+", "+r.state+" · "+r.id.slice(0,8),r=>r.id);
   options("missionRuns",p.missions||[],r=>(trainingCatalog.missions.find(m=>m.id===r.template)?.title||r.template)+", "+r.state+" · "+r.id.slice(0,8),r=>r.id);
   options("graphZone",["All zones",...new Set(p.assets.map(a=>a.zone))],x=>x,x=>x);
-  options("labSnapshot",[{id:"",created:""},...p.snapshots],r=>r.id?fmtTime(r.created):"Generic drill (no snapshot)",r=>r.id);
-  options("labTarget",[{asset_id:"",hostname:"No target"},...p.assets],r=>r.hostname,r=>r.asset_id);
   drawGraph();
   if(typeof advancedRefresh==="function")await advancedRefresh(p);
   if(pid!==owner)return;
   const providers=await api(endpoint("/ai-providers"));
-  if(pid===owner){for(const id of ["mentorProvider","scenarioProvider"])options(id,providers,x=>x.label+" ("+x.model+")",x=>x.id);$("mentorConsent").checked=false;$("scenarioConsent").checked=false}
+  if(pid===owner){
+    options("scenarioProvider",providers,x=>x.label+" ("+x.model+")",x=>x.id);
+    $("scenarioConsent").checked=false;
+  }
   if(pid===owner&&typeof inventoryRefresh==="function")inventoryRefresh(p);
   if(pid===owner&&typeof consoleRefresh==="function")consoleRefresh(p);
 }
 async function connectSession(){
   await loadProjects();
   await operatorCatalog();
-  // Quick drills are retired (ADR-0013); the catalogue may already be gone (410).
-  templates=await api("/lab-templates").catch(()=>({}));
-  options("templates",Object.entries(templates),r=>r[1].title,r=>r[0]);
   trainingCatalog=await api("/training/catalog");
   options("missionTemplates",trainingCatalog.missions,r=>r.title,r=>r.id);
   options("recoveryTemplates",trainingCatalog.recovery,r=>r.title,r=>r.id);
@@ -156,7 +152,7 @@ function resetProjectView(){
   operatorRefresh(null);
   lastImpact=null;queueCache=null;incidentRunsCache=[];$("failedAsset2").value="";
   for(const input of document.querySelectorAll('#app input[type="file"]'))input.value="";
-  for(const id of ["question","labResult","missionStage","recoveryStage","patchTable","exposureSummary","impactResult","nodeDetail","assetsResult","relationsResult","componentsResult","intelResult","correlationResult","architectureResults","reportView","graph","inventoryMap"])$(id).replaceChildren();
+  for(const id of ["missionStage","recoveryStage","patchTable","exposureSummary","impactResult","nodeDetail","assetsResult","relationsResult","componentsResult","intelResult","correlationResult","architectureResults","reportView","graph","inventoryMap"])$(id).replaceChildren();
   if(typeof advancedClear==="function")advancedClear();
   if(typeof inventoryReset==="function")inventoryReset();
 }
@@ -191,7 +187,7 @@ async function csvImport(fileId,path,result,commit,noun){
   const r=await api(url,"POST",{text,commit,revision});
   if(pid!==owner)return;
   importResult($(result),r,noun);
-  if(r.committed){markModelChanged();await refresh()}
+  if(r.committed)await refresh();
 }
 bind("previewAssets",()=>csvImport("assetsFile","/assets/import","assetsResult",false,"asset"));bind("commitAssets",()=>csvImport("assetsFile","/assets/import","assetsResult",true,"asset"));
 bind("previewRelations",()=>csvImport("relationsFile","/relationships/import","relationsResult",false,"relationship"));bind("commitRelations",()=>csvImport("relationsFile","/relationships/import","relationsResult",true,"relationship"));
@@ -243,23 +239,7 @@ $("graphGroup").addEventListener("change",drawGraph);
 $("graphSearch").addEventListener("input",drawGraph);
 bind("graphReset",async()=>{$("graphSearch").value="";$("graphZone").value="All zones";$("failedAsset2").value="";lastImpact=null;$("impactResult").replaceChildren();drawGraph()});
 
-/* ---------- Quick drills ---------- */
-function displayLab(run){
-  const q=$("question");q.replaceChildren();$("labResult").replaceChildren();
-  const t=templates[run.template];
-  q.append(el("h3",(t?.title||run.template)+" ("+run.state+")"));
-  if(run.state!=="ready"){if(run.error)q.append(notice(run.error,"bad"));$("labResult").append(summarize(run),rawDetails(run));return}
-  if(!t)return;
-  if(run.scenario)q.append(el("p",run.scenario.objective+" Target: "+run.scenario.hostname+" in "+run.scenario.zone+". Estimated affected assets: "+run.scenario.simulated_affected+"."));
-  q.append(el("p",t.question,"title"));
-  t.choices.forEach((choice,i)=>{let b=el("button",choice,"choice");b.type="button";b.addEventListener("click",async()=>{try{displayLab(await api(endpoint("/labs/"+run.id+"/answer"),"POST",{choice:i}));await refresh()}catch(e){message(e.message,true)}});q.append(b)});
-}
-bind("startLab",async()=>{let r=await api(endpoint("/labs"),"POST",{template:$("templates").value,snapshot_id:$("labSnapshot").value||null,target:$("labSnapshot").value?($("labTarget").value||null):null});await refresh();$("runs").value=r.id;displayLab(r)});
-bind("refreshLab",async()=>{if(!$("runs").value)throw Error("No previous drill runs");displayLab(await api(endpoint("/labs/"+$("runs").value)));await refresh()});
-bind("stopLab",async()=>{if(!$("runs").value)throw Error("No drill run selected");displayLab(await api(endpoint("/labs/"+$("runs").value+"/stop"),"POST"));await refresh()});
-
-/* ---------- Evidence triage and exports ---------- */
-bind("analyze",async()=>{let f=await file("evidenceFile");if(f.size>250000)throw Error("Evidence limit is 250 KB");let bytes=new Uint8Array(await f.arrayBuffer()),raw="";for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));show("evidenceResult",await api(endpoint("/evidence"),"POST",{kind:$("evidenceKind").value,content_base64:btoa(raw)}));await refresh()});
+/* ---------- Report export ---------- */
 function download(data,name){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 bind("report",async()=>download(await api(endpoint("/report")),"cyberforge-report.json"));
 
@@ -311,6 +291,3 @@ function recoveryView(run){
 bind("recoveryStart",async()=>{const owner=pid;let r=await api(endpoint("/recovery"),"POST",{template:$("recoveryTemplates").value});if(pid!==owner)return;await refresh();if(pid!==owner)return;$("recoveryRuns").value=r.id;recoveryView(r)});
 bind("recoveryRefresh",async()=>{const owner=pid;if(!$("recoveryRuns").value)throw Error("No previous recovery runs");const r=await api(endpoint("/recovery/"+$("recoveryRuns").value));if(pid===owner)recoveryView(r)});
 bind("patchPlan",async()=>{if(typeof loadQueue==="function")await loadQueue()});
-bind("behaviorAnalyze",async()=>{let events;try{events=JSON.parse($("behavior").value)}catch(_){throw Error("Behavioral events must be a JSON list")}show("behaviorResult",await api(endpoint("/evidence/behavior"),"POST",{events}))});
-for(const [selectId,consentId] of [["mentorProvider","mentorConsent"],["scenarioProvider","scenarioConsent"]])$(selectId).addEventListener("change",()=>{$(consentId).checked=false});
-bind("mentorAsk",async()=>{const owner=pid,provider=$("mentorProvider").value;if(!provider||!$("mentorConsent").checked)throw Error("Select an approved provider and confirm consent");$("mentorConsent").checked=false;const r=await api(endpoint("/mentor"),"POST",{question:$("mentorQuestion").value,provider,consent:true});if(pid===owner){const root=$("mentorResult");root.replaceChildren();for(const para of String(r.answer||"").split(/\n{2,}/))root.append(el("p",para));root.append(el("p",(r.warning||"AI-generated guidance; verify against evidence.")+(r.model?" Model: "+r.model+".":""),"hint"));$("mentorConsent").checked=false}});
